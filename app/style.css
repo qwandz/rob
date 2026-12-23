@@ -1032,3 +1032,36 @@ label:has(input.sr-only) {
   gap: 10px;
   margin-top: 12px;
 }
+.workshop {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.workshop .paper label {
+  display: block;
+}
+.workshop .sceneCover {
+  width: 100%;
+  height: 190px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.workshop .btn,
+.workshop .outlineBtn,
+.workshop .switch {
+  margin-top: 15px;
+}
+.workshop .split {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.workshop .people section {
+  min-width: 0;
+}
+.workshop .paper p {
+  line-height: 1.55;
+}
+.workshop .tabs button {
+  flex: 1;
+}

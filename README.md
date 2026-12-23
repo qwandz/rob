@@ -2,15 +2,19 @@
 
 ## Shows and episodes
 
-Use **Characters → Create character** to build reusable models without starting a story. Give each a unique name. In **New story**, add a show name, choose the three leads and optionally add two saved guests. The first guest joins the chase and the second joins the breakout.
+1. **Create character** accepts a prompt such as “angry purple vampire with wings” or an existing character. Apply the prompt, adjust the model and save. Choose a role and select **Add to theme**.
+2. **Create theme** accepts a saved theme or a prompt like “a scary mine in a storm”. Choose a setting, intensity, three leads and up to two saved guests. Name and save the theme to reuse its cast.
+3. **Add action** accepts a saved action or a prompt like “Rescue a friend and jump the bridge”. Save the action to reuse it across themes. Choose **Create & rehearse** or **Advanced settings & music**.
+
+Give each actor a unique name. The first guest joins the chase and the second joins the breakout.
 
 Set the location, mission and stunt or leave them on **From prompt**. For example, try “Rescue a missing friend in a mine during a storm. Jump the bridge.” Storm, fire and ice trigger different lighting and particles. Cinematic adds camera movement and impact effects. Nightmare adds an ending scare. Classic reduces the extra motion. These are local, keyword-driven scenes with editable scripts.
 
-**Next episode** copies the cast, sound and direction into a separately numbered story. **Save as template** makes a reusable setup. You can also start from **Templates → New template**. Using a template clears the prompt and script for the new episode. Set a show name to filter episodes together. Stories, templates, uploaded music and characters stay in this browser. Clearing site data removes them.
+**Next episode** copies the cast, sound and direction into a separately numbered story. **Save as theme** makes a reusable setup. You can also start from **Themes → Create theme**. Using a template clears the prompt and script for the new episode. Set a show name to filter episodes together. Stories, templates, uploaded music and characters stay in this browser. Clearing site data removes them.
 
 ## My stories
 
-Choose **New story**, enter a title and an optional hint, then customise the hero, companion and hunter. **Artwork** estimates colours and a head style from a single character on a plain or transparent background. Choose Block, Round, Chibi, Slim or Giant and add a backpack, wings or a tail. Randomise changes the body, head style, accessory and palette locally while keeping the name and script. Undo restores the previous design. Detailed patterns and exact likenesses are not reconstructed. Rotate the preview and adjust the colours and head style before rehearsing. Use **Save character** to keep an independent copy in **Characters**. Older stories with artwork build models when opened. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a unique name.
+In advanced settings, enter a title and an optional hint, then customise the hero, companion and hunter. **Artwork** estimates colours and a head style from a single character on a plain or transparent background. Choose Block, Round, Chibi, Slim or Giant and add a backpack, wings or a tail. Randomise changes the body, head style, accessory and palette locally while keeping the name and script. Undo restores the previous design. Detailed patterns and exact likenesses are not reconstructed. Rotate the preview and adjust the colours and head style before rehearsing. Use **Save character** to keep an independent copy in **Characters**. Older stories with artwork build models when opened. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a unique name.
 
 The hint selects from the existing adventure branches using keywords and a deterministic fallback. It does not generate arbitrary new locations. Edit lines before recording. Changing the hint can regenerate dialogue. Name changes preserve custom lines.
 

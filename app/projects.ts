@@ -18,6 +18,7 @@ export type SoundSettings = {
   effects: number;
 };
 export type Project = {
+  themePrompt?: string;
   series?: string;
   episode?: number;
   template?: boolean;
@@ -83,11 +84,12 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
     branch?.route ?? p.direction?.route,
   );
   const plot = plan.night!.plot;
-  const cue = /storm|lightning|thunder/i.test(p.hint)
+  const atmosphere = p.hint + " " + (p.themePrompt ?? "");
+  const cue = /storm|lightning|thunder/i.test(atmosphere)
     ? "storm"
-    : /fire|lava|burn|explosion/i.test(p.hint)
+    : /fire|lava|burn|explosion/i.test(atmosphere)
       ? "fire"
-      : /ice|freeze|frost|snow/i.test(p.hint)
+      : /ice|freeze|frost|snow/i.test(atmosphere)
         ? "ice"
         : undefined;
   plan.night!.intensity = p.intensity ?? "Classic";

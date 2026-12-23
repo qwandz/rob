@@ -1,0 +1,110 @@
+@import "tailwindcss";
+body {
+  background: #101216;
+  color: #fafafa;
+  font-family: Arial, sans-serif;
+}
+small {
+  font: bold 12px monospace;
+  letter-spacing: 1px;
+  color: #c0fb75;
+}
+h1 {
+  font-size: clamp(34px, 5vw, 58px);
+  letter-spacing: -0.05em;
+  font-weight: 650;
+}
+h2,
+summary {
+  font-size: 20px;
+  font-weight: bold;
+}
+p,
+footer {
+  color: #adb3be;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.btn,
+select,
+input:not([type="checkbox"]) {
+  background: #242730;
+  border-radius: 9px;
+  padding: 12px;
+}
+input:not([type="checkbox"]) {
+  width: 100%;
+  margin-top: 5px;
+}
+button,
+label.btn,
+summary {
+  cursor: pointer;
+}
+.btn {
+  background: #c0fb75;
+  color: #111;
+  font-weight: bold;
+  padding: 12px 20px;
+}
+.btn:hover {
+  background: #daffaf;
+}
+.btn:focus-within {
+  outline: 2px solid white;
+}
+button:disabled {
+  opacity: 0.5;
+}
+.drop {
+  background: radial-gradient(ellipse at top, #262d33, #17191e);
+  border: 1px dashed #59646b;
+  text-align: center;
+  padding: 100px 15px;
+  border-radius: 22px;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  justify-content: center;
+  gap: 4px;
+  transform: rotate(-9deg);
+  margin-bottom: 36px;
+}
+i {
+  border-radius: 4px;
+  background: #525c63;
+  height: 38px;
+}
+i:nth-child(5),
+i:first-child {
+  background: #c0fb75;
+}
+i:nth-child(7),
+i:nth-child(6) {
+  background: #a798fc;
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+.bar .btn {
+  margin-left: auto;
+}
+details {
+  padding: 22px;
+  background: #1a1d23;
+  border-radius: 14px;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+article {
+  border-top: 1px solid #373941;
+  padding-top: 12px;
+}
+input {
+  accent-color: #c0fb75;
+}

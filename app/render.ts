@@ -38,6 +38,7 @@ export async function render(
   plan: Plan,
   signal: AbortSignal,
   progress: (value: number) => void,
+  flyingCap = false,
 ) {
   const fps = 15,
     frames = 30 * fps;
@@ -60,7 +61,7 @@ export async function render(
     keyFrameInterval: 2,
   });
   output.addVideoTrack(track, { frameRate: fps });
-  const studio = stage(plan);
+  const studio = stage(plan, flyingCap);
   try {
     await output.start();
     for (let n = 0; n < frames; n++) {

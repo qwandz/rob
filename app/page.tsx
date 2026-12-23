@@ -7,6 +7,7 @@ import { manifest, pack, parseDraft } from "./bundle";
 import { scan, type Reading } from "./ocr";
 import { Library } from "./library";
 export default function Studio() {
+  const [flyingCap, hat] = useState(false);
   const [preview, view] = useState<ReturnType<typeof mockPlan> | null>(null);
   const [ratio, aspect] = useState(1),
     [src, image] = useState(""),
@@ -159,7 +160,13 @@ export default function Studio() {
   }
   return (
     <main className="mx-auto max-w-6xl px-6 pb-20">
-      {preview && <Preview plan={preview} close={() => view(null)} />}
+      {preview && (
+        <Preview
+          flyingCap={flyingCap}
+          plan={preview}
+          close={() => view(null)}
+        />
+      )}
       <header className="flex items-center justify-between py-6 border-b border-white/10">
         <strong className="text-2xl tracking-tight">◩ ROB</strong>
         <small>● MOCK MODE　 /　 $0.00</small>
@@ -267,8 +274,23 @@ export default function Studio() {
                 #{b.card}　{b.title}
               </summary>
               <div className="bar">
-                <button className="btn" onClick={() => view(b)}>
+                <button
+                  className="btn"
+                  onClick={() => {
+                    hat(false);
+                    view(b);
+                  }}
+                >
                   Render 3D draft
+                </button>
+                <button
+                  className="underline"
+                  onClick={() => {
+                    hat(true);
+                    view(b);
+                  }}
+                >
+                  Render flying cap
                 </button>
                 <span>Silent · 360 × 640 · 15 fps</span>
               </div>

@@ -27,7 +27,12 @@ try {
       await wait(250);
     }
   }
-  for (const path of ["/", "/api/catalog", "/ocr/worker.js"]) {
+  for (const path of [
+    "/",
+    "/api/catalog",
+    "/api/youtube?id=G0Zu4faJv-U",
+    "/ocr/worker.js",
+  ]) {
     const res = await fetch(url + path);
     assert.equal(res.status, 401, path);
     assert.match(res.headers.get("www-authenticate"), /^Basic/);

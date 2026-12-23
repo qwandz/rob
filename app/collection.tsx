@@ -1,4 +1,6 @@
 "use client";
+import { Inbox } from "./inbox";
+import { referencePlans } from "./discovery";
 import { useEffect, useState, useRef } from "react";
 import { cast } from "./cast";
 import { references, youtubeId, type Reference } from "./references";
@@ -59,6 +61,7 @@ function Portrait({ index }: { index: number }) {
 const storage = "rob-library-stars-v1";
 export function Collection({ start }: { start: (plans: Plan[]) => boolean }) {
   const panel = useRef<HTMLDetailsElement>(null);
+  const [shortlist, mark] = useState<string[]>([]);
   const [added, save] = useState<Reference[]>([]);
   const all = [...added, ...references];
   const localKey = "rob-youtube-v1";
@@ -255,6 +258,16 @@ export function Collection({ start }: { start: (plans: Plan[]) => boolean }) {
             cast are our interpretations. Playback and Shorts status were not
             verified. Links open YouTube.
           </p>
+          <Inbox
+            all={all}
+            save={(rows) => {
+              if (!persist([...rows, ...added])) return false;
+              choose(-1);
+              search("");
+              filter(false);
+              return true;
+            }}
+          />
           <details className="bg-black/20">
             <summary>Add a YouTube reference</summary>
             <p>
@@ -338,10 +351,58 @@ export function Collection({ start }: { start: (plans: Plan[]) => boolean }) {
               </div>
             </form>
           </details>
+          <div className="bar">
+            <button
+              onClick={() =>
+                mark(
+                  [...new Set([...shortlist, ...refs.map((r) => r[0])])].slice(
+                    0,
+                    50,
+                  ),
+                )
+              }
+            >
+              Select visible · max 50
+            </button>
+            <button onClick={() => mark([])}>Clear picks</button>
+            <button
+              disabled={!shortlist.length}
+              className="btn"
+              onClick={() => {
+                const picked = shortlist.flatMap((id) =>
+                  all.filter((row) => row[0] === id),
+                );
+                if (picked.length && start(referencePlans(picked))) {
+                  mark([]);
+                  if (panel.current) panel.current.open = false;
+                  window.scrollTo(0, 0);
+                }
+              }}
+            >
+              Draft from hooks ({shortlist.length})
+            </button>
+          </div>
+          <p>
+            Build editable drafts from the hook and character only. Review
+            template dialogue or rewrite it with the chat prompt.
+          </p>
           <div className="catalog-list">
             {refs.map(([id, title, channel, hook, name]) => (
               <article key={id}>
                 <div className="flex gap-3 items-center">
+                  <input
+                    type="checkbox"
+                    aria-label={"Pick " + title}
+                    checked={shortlist.includes(id)}
+                    disabled={shortlist.length >= 50 && !shortlist.includes(id)}
+                    onChange={() =>
+                      mark(
+                        shortlist.includes(id)
+                          ? shortlist.filter((k) => k !== id)
+                          : [...shortlist, id],
+                      )
+                    }
+                  />
                   {favorite(id)}
                   <a
                     target="_blank"
@@ -371,10 +432,11 @@ export function Collection({ start }: { start: (plans: Plan[]) => boolean }) {
                       onClick={() => {
                         if (
                           confirm("Remove this reference from your browser?") &&
-                          persist(added.filter((row) => row[0] !== id)) &&
-                          stars.includes(id)
-                        )
-                          toggle(id);
+                          persist(added.filter((row) => row[0] !== id))
+                        ) {
+                          mark(shortlist.filter((k) => k !== id));
+                          if (stars.includes(id)) toggle(id);
+                        }
                       }}
                     >
                       Remove reference

@@ -63,3 +63,11 @@ Open **Character & title library** to browse eight original block characters and
 The YouTube tab is a curated set of public search results collected on December 23, 2026. Titles and creator names link to the original listings. Hooks and casting suggestions are editorial interpretations, not a ranking or confirmation of playback or Shorts status. Source media is never downloaded. Follow a suggested character to explore original scripts.
 
 Use **Add a YouTube reference** to enter a watch, Shorts or youtu.be URL along with the channel, title and your story idea. Personal entries and favorites stay in the current browser profile. **Export library** saves a JSON reference catalog including these entries. For a file you can reopen as a ROB batch, select the desired scripts, start the batch and use **Export JSON**.
+
+## Discover more YouTube references
+
+Open **Character & title library → YouTube references → Discover & import**. Use **Search YouTube** to open results in another tab, or **Copy research prompt** for a chat with web search. Paste links, a JSON array from the prompt, or the contents of an exported ROB library. The import restores reference rows only.
+
+**Review entries** skips known video IDs, invalid URLs and repeated links. One import accepts up to 100 new rows. For the first 20 missing a title or channel, ROB sends the video ID to its owner-only route, which requests public YouTube oEmbed metadata. No API key, source video or thumbnail is required. Missing fields can be completed manually. Review the title-based suggestions and skip unwanted entries before saving. Personal entries stay in the local browser profile.
+
+Select up to 50 references and click **Draft from hooks**. ROB uses the editable premise and cast assignment to build local five-scene templates. Source titles, links and channel names stay out of the storyboard. Refine the drafts using the script editor or chat handoff. Discovery runs on demand. This is not a continuous crawler or popularity ranking.

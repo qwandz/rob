@@ -1,4 +1,6 @@
 "use client";
+import { Collection } from "./collection";
+import { cast, recast, actor } from "./cast";
 import { Queue } from "./queue";
 import { Scripts } from "./scripts";
 import { Quote } from "./quote";
@@ -209,6 +211,22 @@ export default function Studio() {
           />
         </label>
       </section>
+      <Collection
+        start={(batch) => {
+          if (
+            (src || plans.length) &&
+            !confirm("Start a new library batch? Save any current edits first.")
+          )
+            return false;
+          seq.current++;
+          reset();
+          image("");
+          const width = Math.min(5, batch.length);
+          size([Math.ceil(batch.length / width), width]);
+          set(batch);
+          return true;
+        }}
+      />
       <Library
         draft={{ src, ratio, dims, skip, ideas, plans, readings }}
         restore={(d) => {
@@ -304,6 +322,26 @@ export default function Studio() {
                 <span>Silent · 360 × 640 · 15 fps</span>
               </div>
               <label>
+                Character{" "}
+                <select
+                  aria-label={"Character for card " + b.card}
+                  value={actor(b.hero.id).name}
+                  onChange={(e) =>
+                    set(
+                      plans.map((item) =>
+                        item === b ? recast(item, e.target.value) : item,
+                      ),
+                    )
+                  }
+                >
+                  {cast.map((c) => (
+                    <option key={c.name} value={c.name}>
+                      {c.name} · {c.role}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block mt-4">
                 Title
                 <input
                   maxLength={200}

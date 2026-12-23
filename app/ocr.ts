@@ -1,3 +1,4 @@
+import { titleBand } from "./title-band";
 import { grid } from "./planner";
 export type Reading = { text: string; confidence: number };
 export async function scan(
@@ -5,6 +6,7 @@ export async function scan(
   rows: number,
   cols: number,
   indices: number[],
+  titles: boolean,
   signal: AbortSignal,
   report: (index: number, result: Reading) => void,
 ) {
@@ -22,7 +24,9 @@ export async function scan(
     errorHandler: () => {},
   });
   try {
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    await worker.setParameters({
+      tessedit_pageseg_mode: titles ? PSM.SINGLE_BLOCK : PSM.SPARSE_TEXT,
+    });
     const cells = grid(rows, cols);
     const canvas = document.createElement("canvas");
     const w = img.width / cols,
@@ -47,7 +51,40 @@ export async function scan(
         canvas.width,
         canvas.height,
       );
-      const { data } = await worker.recognize(canvas);
+      let input = canvas;
+      if (titles) {
+        const band = titleBand(
+          ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+          canvas.width,
+          canvas.height,
+        );
+        input = document.createElement("canvas");
+        const factor = Math.min(2.5, 1200 / canvas.width);
+        const height = Math.min(
+          canvas.height - band.top,
+          Math.ceil(canvas.height * 0.12),
+        );
+        input.width = canvas.width * factor + 32;
+        input.height = height * factor + 32;
+        const c = input.getContext("2d")!;
+        c.fillStyle = "white";
+        c.fillRect(0, 0, input.width, input.height);
+        c.filter =
+          (band.dark ? "invert(1) " : "") + "grayscale(1) contrast(155%)";
+        c.imageSmoothingQuality = "high";
+        c.drawImage(
+          canvas,
+          0,
+          band.top,
+          canvas.width,
+          height,
+          16,
+          16,
+          input.width - 32,
+          input.height - 32,
+        );
+      }
+      const { data } = await worker.recognize(input);
       signal.throwIfAborted();
       report(i, {
         text: data.text.replace(/\s+/g, " ").trim().slice(0, 100),

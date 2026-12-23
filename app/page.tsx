@@ -3,7 +3,7 @@ import { Quote } from "./quote";
 import { Preview } from "./preview";
 import { useEffect, useState, useRef } from "react";
 import { grid, detect, mockPlan } from "./planner";
-import { manifest, pack } from "./bundle";
+import { manifest, pack, parseDraft } from "./bundle";
 import { scan, type Reading } from "./ocr";
 import { Library } from "./library";
 export default function Studio() {
@@ -24,7 +24,7 @@ export default function Studio() {
     job.current = null;
     show("");
   }
-  async function recognize() {
+  async function recognize(titles: boolean) {
     cancel();
     const controller = new AbortController();
     job.current = controller;
@@ -32,10 +32,18 @@ export default function Studio() {
     let count = 0;
     show("Loading English OCR…");
     try {
-      await scan(src, r, c, selected, controller.signal, (i, result) => {
-        read((old) => ({ ...old, [i]: result }));
-        show("Read " + ++count + " / " + selected.length);
-      });
+      await scan(
+        src,
+        r,
+        c,
+        selected,
+        titles,
+        controller.signal,
+        (i, result) => {
+          read((old) => ({ ...old, [i]: result }));
+          show("Read " + ++count + " / " + selected.length);
+        },
+      );
     } catch {
       if (!controller.signal.aborted)
         warn("Text scan failed. Retry or enter concepts manually.");
@@ -102,6 +110,35 @@ export default function Studio() {
   const [r, c] = dims,
     cards = grid(r, c),
     selected = cards.flatMap((_, i) => (skip.includes(i) ? [] : [i]));
+  const usable = selected.filter(
+    (i) =>
+      !ideas[i]?.trim() && readings[i]?.text && readings[i].confidence >= 80,
+  );
+  async function importDraft(file?: File) {
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024)
+      return warn("Choose a ROB JSON export under 2 MB.");
+    const id = ++seq.current;
+    try {
+      const batch = parseDraft(await file.text());
+      if (id !== seq.current) return;
+      if (
+        (src || plans.length) &&
+        !confirm(
+          "Replace this workspace with the imported batch? Save any changes first.",
+        )
+      )
+        return;
+      reset();
+      image("");
+      size(batch.grid);
+      set(batch.plans);
+    } catch {
+      warn(
+        "Could not import this file. Select a valid ROB storyboard JSON or extracted manifest.json.",
+      );
+    }
+  }
   function download(zip = false) {
     try {
       const data = manifest(plans, dims);
@@ -138,6 +175,18 @@ export default function Studio() {
                 : "Plan your Shorts"}
           </h1>
         </div>
+        <label className="cursor-pointer rounded-lg border border-white/40 px-4 py-3 focus-within:outline">
+          Import JSON
+          <input
+            className="sr-only"
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => {
+              importDraft(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </label>
         <label className="btn">
           {src ? "Replace screenshot" : "Choose screenshot"} ↑
           <input
@@ -166,7 +215,7 @@ export default function Studio() {
         }}
       />
       {error && <p role="alert">{error}</p>}
-      {!src ? (
+      {!src && !plans.length ? (
         <div
           className="drop"
           onDragOver={(e) => e.preventDefault()}
@@ -188,13 +237,17 @@ export default function Studio() {
           <div className="bar">
             <button
               onClick={() => {
-                if (confirm("Return to the grid? This discards scene edits.")) {
+                if (
+                  confirm(
+                    "Leave these storyboards? Unsaved edits will be discarded.",
+                  )
+                ) {
                   set([]);
                   warn("");
                 }
               }}
             >
-              ← Edit cards
+              {src ? "← Edit cards" : "Close batch"}
             </button>
             <button className="btn" onClick={() => download()}>
               Export JSON ↓
@@ -282,8 +335,9 @@ export default function Studio() {
         <>
           <p>
             Check estimated rows and columns first. Changing the grid resets
-            edits. Scan English text locally, then review suggestions. A scan
-            reads text only. It never replaces your concepts automatically.
+            edits. Scan English text locally, then review suggestions. For a
+            grid with labels beneath the thumbnails, choose the title scan. Tiny
+            text may be inaccurate.
           </p>
           <div className="bar">
             {["Rows", "Columns"].map((name, k) => (
@@ -305,9 +359,20 @@ export default function Studio() {
             {progress ? (
               <button onClick={cancel}>{progress} · Cancel</button>
             ) : (
-              <button disabled={!selected.length} onClick={recognize}>
-                Scan selected text
-              </button>
+              <>
+                <button
+                  disabled={!selected.length}
+                  onClick={() => recognize(true)}
+                >
+                  Scan titles below images
+                </button>
+                <button
+                  disabled={!selected.length}
+                  onClick={() => recognize(false)}
+                >
+                  Scan selected text
+                </button>
+              </>
             )}
             <button
               disabled={!!progress}
@@ -329,6 +394,24 @@ export default function Studio() {
               Plan {selected.length} Shorts →
             </button>
           </div>
+          {!progress && usable.length > 0 && (
+            <div className="bar">
+              <button
+                className="underline"
+                onClick={() =>
+                  edit({
+                    ...ideas,
+                    ...Object.fromEntries(
+                      usable.map((i) => [i, readings[i].text]),
+                    ),
+                  })
+                }
+              >
+                Fill {usable.length} empty concepts with OCR ≥ 80%
+              </button>
+              <p>Review suggested text before planning.</p>
+            </div>
+          )}
           <div className="grid gap-4 grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
             {cards.map((box, i) => (
               <div key={i} style={{ opacity: skip.includes(i) ? 0.5 : 1 }}>
@@ -382,6 +465,9 @@ export default function Studio() {
                       <>
                         {readings[i].text}
                         <br />
+                        {readings[i].confidence < 75 ? (
+                          <strong className="text-amber-300">Review · </strong>
+                        ) : null}
                         OCR {readings[i].confidence}% ·{" "}
                         <button
                           className="underline"

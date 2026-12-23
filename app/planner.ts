@@ -1,3 +1,4 @@
+import { story } from "./story";
 import { z } from "zod";
 export function grid(rows: number, cols: number) {
   return Array.from({ length: rows * cols }, (_, i) => ({
@@ -64,48 +65,14 @@ const props = [
   "a magnetic boot",
   "an invisible ladder",
 ];
-const twists = [
-  "gravity reverses",
-  "the floor folds up",
-  "time freezes",
-  "the walls swap places",
-  "the lights go out",
-];
 export function mockPlan(i: number, concept: string) {
   const setting = places[i % 5],
-    prop = props[Math.floor(i / 5) % 5],
-    twist = twists[(i + Math.floor(i / 25)) % 5];
+    prop = props[Math.floor(i / 5) % 5];
   const hero = {
     id: "Pip-" + (i + 1),
     look: "Blocky courier, mint visor, orange backpack",
   };
-  const beats = [
-    [
-      "Whip pan",
-      "Pip races into " + setting + " carrying " + prop + ".",
-      "Delivery in thirty seconds!",
-      "Footsteps",
-    ],
-    ["Wide", "At the last gate, " + twist + ".", "That’s new.", "Click"],
-    [
-      "Close-up",
-      "The parcel flashes a clue about " + concept + ".",
-      "Wait, I know this one.",
-      "Buzz",
-    ],
-    [
-      "Tracking",
-      "Pip trades " + prop + " for a shortcut through the mail chute.",
-      "Express route!",
-      "Whoosh",
-    ],
-    [
-      "Reverse",
-      "The recipient is Pip at the starting line. The parcel opens.",
-      "Another delivery?!",
-      "Pop",
-    ],
-  ];
+  const beats = story(i, setting, prop, concept);
   return board.parse({
     card: i + 1,
     concept,

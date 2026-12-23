@@ -127,6 +127,7 @@ export function PreviewModel({
   );
 }
 export function ModelCard({
+  standalone = false,
   index,
   person,
   patch,
@@ -134,6 +135,7 @@ export function ModelCard({
   work,
   report,
 }: {
+  standalone?: boolean;
   index: number;
   person: Person;
   patch: (next: Partial<Person>) => void;
@@ -141,7 +143,7 @@ export function ModelCard({
   work: (v: boolean) => void;
   report: (s: string) => void;
 }) {
-  const role = roles[index],
+  const role = standalone ? "Character" : roles[index],
     m = person.model;
   const [undo, remember] = useState<Model>();
   async function upload(file: File) {
@@ -227,7 +229,7 @@ export function ModelCard({
         value={person.name}
         onChange={(e) => patch({ name: e.target.value })}
       />
-      {library.characters.length > 0 && (
+      {!standalone && library.characters.length > 0 && (
         <select
           value=""
           aria-label={"Choose saved " + role}

@@ -1,4 +1,5 @@
 "use client";
+import { Workshop } from "./workshop";
 import { useEffect, useRef, useState } from "react";
 import { createStore, set, del, values } from "idb-keyval";
 import {
@@ -54,15 +55,31 @@ export default function Studio() {
   const renderingNow = rendering >= 0;
   const library = useCharacters();
   const [characters, tab] = useState(false);
-  const [templates, showTemplates] = useState(false);
-  const [creator, create] = useState<Person>();
+  const [templates, showThemes] = useState(false);
+  const [workshop, launch] = useState<{ start: number; seed?: Project }>();
+  const [ready, mounted] = useState(false);
+  useEffect(() => {
+    mounted(true);
+    if (!new URLSearchParams(location.search).get("story"))
+      launch({ start: 0 });
+  }, []);
+  async function saveTheme(item: Project) {
+    try {
+      await set(item.id, item, db());
+      list((old) => [item, ...old]);
+      report(item.title + " saved to Themes.");
+    } catch {
+      report("Unable to save theme. Check browser storage.");
+    }
+  }
+
   function startEpisode(r: Project) {
     const next = nextEpisode(r, rows);
-    edit(next);
+    launch({ start: r.template ? 1 : 2, seed: next });
     report("");
     search("");
     filterSeries("");
-    showTemplates(false);
+    showThemes(false);
     window.scrollTo(0, 0);
   }
   async function snapshot(r: Project) {
@@ -75,7 +92,7 @@ export default function Studio() {
     try {
       await set(item.id, item, db());
       list((old) => [item, ...old]);
-      report(name + " saved to Templates.");
+      report(name + " saved to Themes.");
     } catch {
       report("Template could not be saved. Check browser storage.");
     }
@@ -165,6 +182,7 @@ export default function Studio() {
     );
   }
   async function home() {
+    launch(undefined);
     if (dirty.current && p && complete(p)) {
       work(true);
       await save(p);
@@ -179,8 +197,8 @@ export default function Studio() {
     tab(false);
     search("");
     filterSeries("");
-    showTemplates(!!p?.template);
-    create(undefined);
+    showThemes(!!p?.template);
+
     edit(undefined);
     setMedia(undefined);
     finish(undefined);
@@ -198,7 +216,7 @@ export default function Studio() {
       dirty.current = false;
       report(
         project.template
-          ? "Saved in Templates · This browser"
+          ? "Saved in Themes · This browser"
           : "Saved in Story library · This browser",
       );
     } catch {
@@ -301,12 +319,13 @@ export default function Studio() {
             <span>◩</span> ROB
           </strong>
         </button>
-        {p ? (
+        {p || workshop ? (
           <button disabled={busy || renderingNow} onClick={home}>
             ← Library
           </button>
         ) : (
           <div className="controls">
+            <button onClick={() => launch({ start: 2 })}>Actions</button>
             <a href="/quick">Quick adventure</a>
             <a href="/tools">Thumbnail grid →</a>
           </div>
@@ -317,14 +336,28 @@ export default function Studio() {
           {message}
         </p>
       )}
-      {!p ? (
+      {!p && ready && workshop ? (
+        <Workshop
+          key={workshop.seed?.id ?? "create"}
+          rows={rows}
+          library={library}
+          start={workshop.start}
+          seed={workshop.seed}
+          busy={busy}
+          work={work}
+          report={report}
+          saveTheme={saveTheme}
+          play={open}
+          details={edit}
+        />
+      ) : !p ? (
         <>
           <div className="heading">
             <div>
               <small>STUDIO　 /　 ON THIS DEVICE</small>
               <h1>
                 {templates
-                  ? "Templates"
+                  ? "Themes"
                   : characters
                     ? "Characters"
                     : "Story library"}
@@ -334,29 +367,29 @@ export default function Studio() {
               className="btn"
               disabled={busy}
               onClick={() => {
-                edit({ ...fresh(), template: templates });
+                launch({ start: characters ? 0 : 1 });
                 report("");
               }}
             >
-              {templates ? "＋ New template" : "＋ New story"}
+              {characters ? "＋ Create character" : "＋ Create theme"}
             </button>
           </div>
           <div className="tabs">
             <button
               aria-pressed={templates}
               onClick={() => {
-                showTemplates(true);
+                showThemes(true);
                 tab(false);
                 search("");
               }}
             >
-              Templates · {rows.length - stories.length}
+              Themes · {rows.length - stories.length}
             </button>
             <button
               aria-pressed={!characters && !templates}
               onClick={() => {
                 tab(false);
-                showTemplates(false);
+                showThemes(false);
                 search("");
               }}
             >
@@ -366,7 +399,7 @@ export default function Studio() {
               aria-pressed={characters}
               onClick={() => {
                 tab(true);
-                showTemplates(false);
+                showThemes(false);
               }}
             >
               Characters · {library.characters.length}
@@ -374,32 +407,6 @@ export default function Studio() {
           </div>
           {characters ? (
             <>
-              <button
-                className="btn"
-                disabled={busy}
-                onClick={() =>
-                  create(
-                    creator ? undefined : { ...fresh().people[0], auto: false },
-                  )
-                }
-              >
-                {creator ? "Close editor" : "＋ Create character"}
-              </button>
-              {creator && (
-                <fieldset disabled={busy} className="paper solo">
-                  <ModelCard
-                    person={creator}
-                    index={0}
-                    library={library}
-                    work={work}
-                    report={report}
-                    patch={(v) =>
-                      create((old) => (old ? { ...old, ...v } : old))
-                    }
-                  />
-                </fieldset>
-              )}
-              {library.issue && <p role="status">{library.issue}</p>}
               {!library.characters.length && (
                 <p>
                   Choose Create character, customise a model and select Save
@@ -420,7 +427,7 @@ export default function Studio() {
                             model: c.model,
                             auto: false,
                           };
-                          edit(story);
+                          launch({ start: 1, seed: story });
                           report("");
                         }}
                       >
@@ -434,9 +441,9 @@ export default function Studio() {
             </>
           ) : templates && !selected.length ? (
             <section className="paper">
-              <h2>Build your first template</h2>
+              <h2>Build your first theme</h2>
               <p>
-                Save a story, then choose Save as template on its library card.
+                Save a story, then choose Save as theme on its library card.
                 Each episode gets its own script and a copy of your cast,
                 direction and sound.
               </p>
@@ -525,11 +532,11 @@ export default function Studio() {
                         disabled={busy}
                         onClick={() => startEpisode(r)}
                       >
-                        {r.template ? "Use template →" : "Next episode →"}
+                        {r.template ? "Use theme →" : "Next episode →"}
                       </button>
                       {!r.template && (
                         <button disabled={busy} onClick={() => snapshot(r)}>
-                          Save as template
+                          Save as theme
                         </button>
                       )}
                     </div>
@@ -541,7 +548,7 @@ export default function Studio() {
                         }
                       >
                         {r.template
-                          ? "Edit template"
+                          ? "Edit theme"
                           : r.plan
                             ? "Rehearse →"
                             : "Continue →"}
@@ -583,7 +590,7 @@ export default function Studio() {
                   Bring your artwork, a story idea and a song. Get a timed
                   script and a 40-second adventure ready for your voice.
                 </p>
-                <button className="btn" onClick={() => edit(fresh())}>
+                <button className="btn" onClick={() => launch({ start: 1 })}>
                   Create a story →
                 </button>
               </div>
@@ -784,7 +791,7 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
           <small>STORY SETUP　 /　 40 SEC</small>
           <h1>
             {p.template
-              ? "Edit template"
+              ? "Edit theme"
               : p.episode
                 ? "Episode " + p.episode
                 : p.plan

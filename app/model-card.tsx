@@ -1,7 +1,15 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { createStore, set, del, values } from "idb-keyval";
-import { fromImage, preset, shapes, type Model } from "./character-template";
+import {
+  fromImage,
+  preset,
+  shapes,
+  builds,
+  gear,
+  randomModel,
+  type Model,
+} from "./character-template";
 import { roles, readImage, fresh, type Person } from "./projects";
 export type Character = { id: string; name: string; model: Model };
 const store = () => createStore("rob-character-library-v1", "models");
@@ -130,11 +138,19 @@ export function ModelCard({
 }) {
   const role = roles[index],
     m = person.model;
+  const [undo, remember] = useState<Model>();
   async function upload(file: File) {
     work(true);
     try {
       const image = await readImage(file);
-      patch({ image, model: await fromImage(image, index) });
+      patch({
+        image,
+        model: {
+          ...(await fromImage(image, index)),
+          build: m?.build,
+          gear: m?.gear,
+        },
+      });
     } catch {
       report("Choose a valid PNG, JPEG or WebP up to 10 MB and 24 MP.");
     } finally {
@@ -230,19 +246,78 @@ export function ModelCard({
       )}
       {m && (
         <>
-          <select
-            aria-label={role + " head style"}
-            value={m.shape}
-            onChange={(e) =>
-              patch({
-                model: { ...m, shape: e.target.value as Model["shape"] },
-              })
-            }
-          >
-            {shapes.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+          <div className="split">
+            <button
+              type="button"
+              className="switch"
+              onClick={() => {
+                remember(m);
+                patch({ model: randomModel(m) });
+              }}
+            >
+              ⚄ Randomise
+            </button>
+            {undo && (
+              <button
+                type="button"
+                className="switch"
+                onClick={() => {
+                  patch({ model: undo });
+                  remember(undefined);
+                }}
+              >
+                Undo
+              </button>
+            )}
+          </div>
+          <label>
+            Body
+            <select
+              aria-label={role + " body"}
+              value={m.build ?? "Block"}
+              onChange={(e) =>
+                patch({
+                  model: { ...m, build: e.target.value as Model["build"] },
+                })
+              }
+            >
+              {builds.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Head style
+            <select
+              aria-label={role + " head style"}
+              value={m.shape}
+              onChange={(e) =>
+                patch({
+                  model: { ...m, shape: e.target.value as Model["shape"] },
+                })
+              }
+            >
+              {shapes.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Accessory
+            <select
+              aria-label={role + " accessory"}
+              value={m.gear ?? "Backpack"}
+              onChange={(e) =>
+                patch({
+                  model: { ...m, gear: e.target.value as Model["gear"] },
+                })
+              }
+            >
+              {gear.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
           <div className="inks">
             {(["head", "face", "suit", "accent"] as const).map((key) => (
               <label key={key}>

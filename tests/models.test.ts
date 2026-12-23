@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, Vector3 } from "three";
-import { preset, analyse, shapes } from "../app/character-template";
+import {
+  preset,
+  analyse,
+  shapes,
+  builds,
+  gear,
+  randomModel,
+} from "../app/character-template";
 import { rig } from "../app/rig";
 import { fresh, compose, recastProject } from "../app/projects";
 test("uniform opaque backdrops and transparent backgrounds yield the same palette", () => {
@@ -64,4 +71,21 @@ test("story template data survives serialization and changing the cast preserves
   assert.equal(updated.plan!.scenes[5].speaker, "Zelda");
   assert.equal(updated.plan!.scenes[5].line, "Keep the secret!");
   assert.deepEqual(updated.plan!.night, p.plan.night);
+});
+test("randomise changes silhouette and palette without mutating a saved model", () => {
+  for (const build of builds) {
+    const base = Object.freeze({ ...preset(0), build });
+    const next = randomModel(base);
+    assert.notEqual(next.build, build);
+    assert.notEqual(next.head, base.head);
+    assert.ok(gear.includes(next.gear!));
+    assert.ok(shapes.includes(next.shape));
+    for (const extra of gear) {
+      const actor = rig({ ...base, gear: extra });
+      actor.pose(0.6);
+      const bounds = new Box3().setFromObject(actor.root);
+      assert.ok(bounds.min.y < 0.2 && bounds.max.y > 2.6);
+      actor.dispose();
+    }
+  }
 });

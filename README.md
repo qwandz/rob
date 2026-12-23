@@ -2,7 +2,7 @@
 
 ## My stories
 
-Choose **New story**, enter a title and an optional hint, then customise the hero, companion and hunter. **Artwork** estimates colours and a head style from a single character on a plain or transparent background. A jointed 3D block model uses these settings. Detailed patterns and exact likenesses are not reconstructed. Rotate the preview and adjust the colours and head style before rehearsing. Use **Save character** to keep an independent copy in **Characters**. Older stories with artwork build models when opened. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a unique name.
+Choose **New story**, enter a title and an optional hint, then customise the hero, companion and hunter. **Artwork** estimates colours and a head style from a single character on a plain or transparent background. Choose Block, Round, Chibi, Slim or Giant and add a backpack, wings or a tail. Randomise changes the body, head style, accessory and palette locally while keeping the name and script. Undo restores the previous design. Detailed patterns and exact likenesses are not reconstructed. Rotate the preview and adjust the colours and head style before rehearsing. Use **Save character** to keep an independent copy in **Characters**. Older stories with artwork build models when opened. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a unique name.
 
 The hint selects from the existing adventure branches using keywords and a deterministic fallback. It does not generate arbitrary new locations. Edit lines before recording. Changing the hint can regenerate dialogue. Name changes preserve custom lines.
 

@@ -1,5 +1,9 @@
 export const shapes = ["Hood", "Cat ears", "Hair", "Robot", "Horns"] as const;
+export const builds = ["Block", "Round", "Chibi", "Slim", "Giant"] as const;
+export const gear = ["Backpack", "Wings", "Tail", "None"] as const;
 export type Model = {
+  build?: (typeof builds)[number];
+  gear?: (typeof gear)[number];
   shape: (typeof shapes)[number];
   head: string;
   face: string;
@@ -174,4 +178,32 @@ export async function fromImage(src: string, role: number) {
   const ctx = canvas.getContext("2d")!;
   ctx.drawImage(img, 0, 0, 128, 128);
   return analyse(ctx.getImageData(0, 0, 128, 128).data, 128, 128, role);
+}
+
+const palettes = [
+  ["#232654", "#ffce9d", "#6254dc", "#7fffe1"],
+  ["#9e304a", "#ffe0bd", "#ed6840", "#ffe562"],
+  ["#103e49", "#bdfdee", "#168981", "#ffa641"],
+  ["#39213e", "#df94af", "#7d355e", "#ffdc89"],
+  ["#392853", "#aa8dff", "#202441", "#85ecff"],
+  ["#69372c", "#bd7b52", "#303575", "#ffc756"],
+  ["#335637", "#edf6ab", "#639144", "#ffb663"],
+  ["#d6eaff", "#86dfff", "#3766c8", "#ff98cc"],
+] as const;
+export function randomModel(current: Model): Model {
+  function pick<T>(items: readonly T[]) {
+    return items[Math.floor(Math.random() * items.length)];
+  }
+  const [head, face, suit, accent] = pick(
+    palettes.filter((p) => p[0] !== current.head),
+  );
+  return {
+    head,
+    face,
+    suit,
+    accent,
+    build: pick(builds.filter((b) => b !== (current.build ?? "Block"))),
+    shape: pick(shapes),
+    gear: pick(gear),
+  };
 }

@@ -6,6 +6,11 @@ export function rig(m: Model) {
   const root = new T.Group(),
     mats = new Map<string, T.MeshStandardMaterial>();
   const geo = new RoundedBoxGeometry(1, 1, 1, 1, 0.095);
+  const curved = !!m.build && m.build !== "Block";
+  const soft = curved ? new RoundedBoxGeometry(1, 1, 1, 3, 0.46) : geo;
+  const chibi = m.build === "Chibi",
+    slim = m.build === "Slim",
+    giant = m.build === "Giant";
   function joint(parent: T.Object3D, x: number, y: number, z: number) {
     const g = new T.Group();
     parent.add(g);
@@ -18,10 +23,11 @@ export function rig(m: Model) {
     size: number[],
     at: number[],
     roll = 0,
+    geometry = soft,
   ) {
     if (!mats.has(color))
       mats.set(color, new T.MeshStandardMaterial({ color, roughness: 0.62 }));
-    const mesh = new T.Mesh(geo, mats.get(color));
+    const mesh = new T.Mesh(geometry, mats.get(color));
     mesh.scale.fromArray(size);
     mesh.position.fromArray(at);
     mesh.rotation.z = roll;
@@ -36,15 +42,47 @@ export function rig(m: Model) {
     hair = m.shape === "Hair";
   const body = joint(root, 0, 0.92, 0),
     head = joint(body, 0, 1.08, 0);
+  const width = giant ? 1.32 : slim ? 0.74 : chibi ? 0.88 : 1;
+  body.scale.set(width, chibi ? 0.79 : slim ? 1.12 : 1, 1);
+  head.scale.set(
+    (chibi ? 1.34 : giant ? 0.92 : 1) / width,
+    (chibi ? 1.18 : slim ? 1.01 : 1) / body.scale.y,
+    chibi ? 1.15 : 1,
+  );
   box(body, m.suit, [1.04, 1.03, 0.72], [0, 0.54, 0]);
   box(body, ink, [0.98, 0.17, 0.74], [0, 0.18, 0]);
   box(body, m.accent, [0.3, 0.19, 0.1], [0, 0.2, 0.39]);
-  box(body, m.head, [0.88, 0.8, 0.39], [0, 0.58, -0.47]);
-  box(body, m.accent, [0.7, 0.19, 0.45], [0, 0.76, -0.48]);
+  if (!m.gear || m.gear === "Backpack") {
+    box(body, m.head, [0.88, 0.8, 0.39], [0, 0.58, -0.47]);
+    box(body, m.accent, [0.7, 0.19, 0.45], [0, 0.76, -0.48]);
+  } else if (m.gear === "Wings") {
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        box(
+          body,
+          i === 1 ? m.accent : m.head,
+          [0.4, 1.57 - 0.26 * i, 0.22],
+          [sign * (0.84 - 0.1 * i), 0.98 - 0.31 * i, -0.43],
+          -sign * (0.92 + i * 0.22),
+        );
+      }
+    }
+  } else if (m.gear === "Tail") {
+    for (let i = 0; i < 8; i++) {
+      const t = i / 7;
+      box(
+        body,
+        i > 5 ? m.accent : m.head,
+        [0.29, 0.32, 0.32],
+        [0.82 * t, 0.22 + 0.82 * t * t, -0.28 - 0.86 * t],
+      );
+    }
+  }
   box(body, m.accent, [0.075, 0.59, 0.07], [0, 0.6, 0.37]);
   box(body, m.head, [1.14, 0.24, 0.84], [0, 0.98, 0]);
   box(head, m.head, [1.33, 1.21, 1.19], [0, 0.59, -0.07]);
   box(head, m.face, [1.18, 0.95, 0.86], [0, 0.51, 0.2]);
+  if (curved) box(head, m.face, [1.19, 0.96, 0.18], [0, 0.51, 0.542]);
   if (robot) box(head, ink, [1.25, 0.64, 0.35], [0, 0.55, 0.54]);
   if (hair) {
     for (let i = -2; i <= 2; i++)
@@ -65,6 +103,15 @@ export function rig(m: Model) {
   const limbs = [-1, 1].map((side) => {
     const arm = joint(body, side * 0.73, 0.91, 0),
       leg = joint(root, side * 0.263, 0.94, 0);
+    if (curved) {
+      box(leg, ink, [0.44, 0.45, 0.48], [0, -0.04, 0]);
+      box(arm, m.suit, [0.45, 0.36, 0.43], [-side * 0.14, -0.06, 0]);
+      arm.position.x = side * 0.62;
+      leg.position.x = side * 0.245 * width;
+      leg.scale.x = width;
+      arm.scale.y = chibi ? 0.93 : 1;
+      box(arm, m.suit, [0.41, 0.42, 0.53], [0, -0.01, 0]);
+    }
     box(arm, m.suit, [0.39, 0.68, 0.58], [0, -0.23, 0]);
     box(arm, m.accent, [0.4, 0.13, 0.6], [0, -0.48, 0]);
     box(arm, robot ? m.head : m.face, [0.37, 0.36, 0.51], [0, -0.73, 0.03]);
@@ -190,6 +237,7 @@ export function rig(m: Model) {
     limbs,
     pose,
     dispose() {
+      if (curved) soft.dispose();
       geo.dispose();
       mats.forEach((v) => v.dispose());
       evil.dispose();

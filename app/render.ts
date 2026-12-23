@@ -1,3 +1,5 @@
+import { soundtrack } from "./soundtrack";
+import { recording, isRescue, type Mix } from "./episode";
 import {
   BufferTarget,
   CanvasSource,
@@ -40,6 +42,9 @@ export async function render(
   progress: (value: number) => void,
   flyingCap = false,
   hd = false,
+  action = isRescue(plan) && !flyingCap,
+  mix: Mix = "action",
+  captions = true,
 ) {
   const scale = hd ? 2 : 1,
     fps = hd ? 30 : 15,
@@ -69,7 +74,12 @@ export async function render(
     keyFrameInterval: 2,
   });
   output.addVideoTrack(track, { frameRate: fps });
-  const studio = stage(plan, flyingCap, scale);
+  const audio =
+    mix === "silent"
+      ? null
+      : await soundtrack(mp4, recording(action, flyingCap, mix), signal);
+  if (audio) output.addAudioTrack(audio.source);
+  const studio = stage(plan, flyingCap, scale, action);
   try {
     await output.start();
     for (let n = 0; n < frames; n++) {
@@ -88,13 +98,15 @@ export async function render(
         ctx.textAlign = "left";
         ctx.fillText("ROB  /  DRAFT  0" + (shot + 1), 26, 44);
       }
-      caption(ctx, plan.scenes[shot].line);
+      if (captions) caption(ctx, plan.scenes[shot].line);
+      await audio?.advance((n + 1) / fps);
       await track.add(time, 1 / fps);
       if (n % 5 === 0) {
         progress(Math.floor((n / frames) * 100));
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
     }
+    audio?.source.close();
     await output.finalize();
     return {
       blob: new Blob([output.target.buffer!], {
@@ -106,6 +118,7 @@ export async function render(
     await output.cancel().catch(() => {});
     throw error;
   } finally {
+    audio?.close();
     studio.dispose();
   }
 }

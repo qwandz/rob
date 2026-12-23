@@ -18,7 +18,7 @@ Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and colum
 
 1. Upload a grid or import storyboard JSON. Select cards and create a plan.
 2. Optional — expand **Write scripts with your chat subscription**. Copy a prompt for up to five concepts into your usual chat app, paste the JSON reply into ROB and review before applying. If concepts are missing, enable grid positions and attach your original cropped grid manually in chat. ROB never uploads the screenshot. This manual workflow needs no third-party key or account connection. You decide what to share. Your chat plan's usage limits apply.
-3. Save a snapshot after editing. Open **Render videos**. Start with one 360 × 640 draft at 15 fps. HD uses 720 × 1280 at 30 fps without the draft badge. Both use a local 3D renderer, captioned and silent. The renderer makes no video API requests. The optional paid estimate panel only checks the published catalog when clicked.
+3. Save a snapshot after editing. Open **Render videos**. Start with one 360 × 640 draft at 15 fps. HD uses 720 × 1280 at 30 fps without the draft badge. Both use a local 3D renderer with optional captions and sound. The renderer makes no video API requests. The optional paid estimate panel only checks the published catalog when clicked.
 4. Choose Courier for scripted camera cues (Run, Wide, Inspect, Jump, Reveal). Flying cap always uses its own five shots. Auto selects Flying cap for hat, cap or snowman in the title or concept. Freeform scene text does not create custom 3D assets.
 5. The queue runs one clip at a time. Leave the tab open and the computer awake. Stop cancels the active clip. To resume, reopen the same snapshot or JSON on this device, choose the same quality and preset, then render the remaining clips. Completed videos are unencrypted in this browser profile until removed or evicted. Caption, camera, quality or animation changes may require another render. Old versions use storage until deleted or site data is cleared.
 6. Download individual clips or a **Video ZIP** of selected completed clips up to 160 MB per ZIP. Larger batches can be split using checkboxes. Download before deleting local copies. MP4 requires an H.264 WebCodecs encoder, with VP9 WebM as fallback. No AI inference fees apply. Your device does the rendering and normal hosting costs may apply.
@@ -38,7 +38,7 @@ The initial SQL migration is for a future empty PostgreSQL database and is not r
 
 ## 3D timing preview
 
-Open a storyboard and choose **Render 3D draft**. The browser builds a silent 30-second vertical clip locally, with five fixed camera moves, a block courier and captions from the current dialogue fields. Use this to review pacing. The courier reads exact camera cues. Freeform prop, action and sound instructions are ignored. It is not a finished Short.
+Open a storyboard and choose **Render 3D draft**. The browser builds a 30-second vertical clip locally, with five fixed camera moves, a block courier and captions from the current dialogue fields. Use this to review pacing. The courier reads exact camera cues. Freeform prop, action and sound instructions are ignored. It is not a finished Short.
 
 This preview needs WebGL 2 and a WebCodecs encoder (HTTPS or localhost). It targets H.264 MP4 and falls back to VP9 WebM. Drafts are 360 × 640 at 15 fps. Keep the tab open during encoding. Download before closing the dialog. Snapshots and ZIPs exclude rendered movies.
 
@@ -54,7 +54,7 @@ Choose **Import JSON** and open an exported ROB storyboard file or an extracted 
 
 ### Flying cap preset
 
-Choose **Render flying cap** for the snowy route. The fixed five-shot sequence follows a runaway cap past mailboxes, reveals a tag, climbs a spiral stair and delivers the cap to a snowman. Use dialogue that fits these beats. Both render presets use the selected card’s dialogue. Neither interprets freeform actions or generates audio.
+Choose **Render flying cap** for the snowy route. The fixed five-shot sequence follows a runaway cap past mailboxes, reveals a tag, climbs a spiral stair and delivers the cap to a snowman. Use dialogue that fits these beats. All presets use the selected card’s dialogue for captions. Sound cues follow the preset timeline.
 
 ## Character & title library
 
@@ -71,3 +71,11 @@ Open **Character & title library → YouTube references → Discover & import**.
 **Review entries** skips known video IDs, invalid URLs and repeated links. One import accepts up to 100 new rows. For the first 20 missing a title or channel, ROB sends the video ID to its owner-only route, which requests public YouTube oEmbed metadata. No API key, source video or thumbnail is required. Missing fields can be completed manually. Review the title-based suggestions and skip unwanted entries before saving. Personal entries stay in the local browser profile.
 
 Select up to 50 references and click **Draft from hooks**. ROB uses the editable premise and cast assignment to build local five-scene templates. Source titles, links and channel names stay out of the storyboard. Refine the drafts using the script editor or chat handoff. Discovery runs on demand. This is not a continuous crawler or popularity ranking.
+
+## Sky Rescue and voice-over
+
+Choose **Load Sky Rescue** for a rooftop chase, battery handoff and dive rescue. Auto recognises the five camera cues Escape, Vault, Choice, Fall and Rescue in sequence. Keep those cues when editing dialogue or select Sky Rescue explicitly in **Render videos**.
+
+Open **Rehearse voice-over** on the storyboard and select a line to hear the auto mix from its six-second cue. For a clean edit, choose HD, clear **Burn in captions** and add your narration in your editor. The storyboard ZIP contains an SRT timing guide.
+
+The default mixes pair original instrumental music with preset effects. Courier and Rescue share a score. Flying cap has its own score. Music only and Silent are available in the batch renderer. Audio is bundled locally as AAC and Opus, with no microphone use or generation service at render time. Custom shot orders can put effects out of sync.

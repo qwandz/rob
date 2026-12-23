@@ -1,3 +1,4 @@
+import { rescue } from "./rescue";
 import { actor } from "./cast";
 import { motionIndex } from "./local";
 import { winter } from "./winter";
@@ -10,7 +11,12 @@ const palettes = [
   [0x76d7d2, 0x247069, 0xffea65],
   [0xffae80, 0x8c4960, 0x93dfff],
 ];
-export function stage(plan: Plan, flyingCap = false, scale = 1) {
+export function stage(
+  plan: Plan,
+  flyingCap = false,
+  scale = 1,
+  action = false,
+) {
   const [sky, base, accent] = palettes[(plan.card - 1) % 5];
   const scene = new T.Scene();
   scene.background = new T.Color(sky);
@@ -163,12 +169,50 @@ export function stage(plan: Plan, flyingCap = false, scale = 1) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.024;
   scene.add(shadow);
-  const winterScene = flyingCap
-    ? winter(scene, camera, block, pip, head, limbs, shadow)
-    : null;
+  const winterScene = action
+    ? rescue(scene, camera, block, pip, body, head, limbs, shadow)
+    : flyingCap
+      ? winter(scene, camera, block, pip, head, limbs, shadow)
+      : null;
   if (winterScene)
     for (const obj of [city, floor, gate, parcel, ...motes])
       obj.visible = false;
+  const shutter = group(gate);
+  for (let j = 0; j < 7; j++)
+    block(
+      shutter,
+      j % 2 ? navy : 0xff4455,
+      3.2,
+      0.32,
+      0.28,
+      0,
+      0.22 + j * 0.38,
+      0,
+    );
+  const hurdle = group(scene);
+  for (const side of [-1, 1])
+    block(hurdle, navy, 0.22, 1, 0.26, side * 1.45, 0.5, 0);
+  for (let i = -5; i <= 5; i++)
+    block(hurdle, i % 2 ? white : 0xff3445, 0.3, 0.34, 0.32, i * 0.3, 0.95, 0);
+  const beam = block(scene, mint, 1.4, 0.045, 0.08, 0, 0, 1.84);
+  const heart = group(scene);
+  ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"].forEach(
+    (row, y) =>
+      [...row].forEach((v, x) => {
+        if (v === "1")
+          block(
+            heart,
+            x === 1 && y === 1 ? white : 0xff3155,
+            0.13,
+            0.13,
+            0.18,
+            (x - 3) * 0.13,
+            (3 - y) * 0.13,
+            0,
+          );
+      }),
+  );
+  for (const prop of [beam, heart, hurdle]) prop.visible = false;
   function draw(time: number) {
     if (winterScene) {
       winterScene(time);
@@ -182,7 +226,21 @@ export function stage(plan: Plan, flyingCap = false, scale = 1) {
     const run = shot === 0 || shot === 3;
     const stride = Math.sin(time * 10);
     const jump = shot === 3 ? Math.max(0, 1 - ((t - 3) / 1.2) ** 2) * 1.95 : 0;
-    floor.position.z = run ? -((time * 4) % 2) : 0;
+    floor.position.z = run ? (time * 4) % 2 : 0;
+    shutter.visible = shot === 1;
+    shutter.position.y = Math.max(0, 4 - 5 * t * t);
+    gate.position.z = shot === 1 ? -1.6 : -4;
+    hurdle.visible = shot === 3 && t < 4.25;
+    hurdle.position.z = (t - 3) * 4;
+    beam.visible = shot === 2 && t < 5;
+    beam.position.y = 1.55 + 0.52 * Math.sin(t * 4);
+    const reveal = shot === 4 ? Math.min(1, Math.max(0, t - 1)) : 0;
+    heart.visible = reveal > 0;
+    heart.scale.setScalar(reveal * (1 + 0.1 * Math.sin(8 * t)));
+    heart.position.set(0, 1.55 + 0.03 * reveal, 1.42);
+    heart.rotation.y = (1 - reveal) * Math.PI * 2;
+    parcel.scale.setScalar(1 - reveal);
+
     pip.position.y = jump + (run ? Math.abs(stride) * 0.115 : 0);
     body.position.y = 0.92 + 0.03 * Math.sin(time * 4);
     body.rotation.z = 0.03 * Math.sin(time * 6);
@@ -211,10 +269,14 @@ export function stage(plan: Plan, flyingCap = false, scale = 1) {
       m.rotation.set(a, a, 0);
     }
     const shots = [
-      [2.4 - u * 2, 2.2, 7 - u, 1.5, 0],
+      t < 2
+        ? [1.3 - u * 3, 1.1, 5.65, 1.6, 0]
+        : [-3 + u * 2, 2.2, 7 - u, 1.5, 0],
       [-3 + u * 1.5, 4, 8, 1.6, 0],
       [0.9 - u * 1.8, 2.35, 4.55, 2, 0.75],
-      [4.6 - u * 3, 2 + jump * 0.45, 6.6, 1.6 + jump * 0.6, 0],
+      t < 2
+        ? [4.2, 3.3, 6.8, 1.5, 1]
+        : [3.4 - u * 3, 1.8 + jump * 0.45, 7, 1.6 + jump * 0.6, 0],
       [-1.5 + u * 3, 2.35, 6.1 - u, 1.65, 0.3],
     ];
     const [x, y, z, lookY, lookZ] = shots[shot];
@@ -226,6 +288,7 @@ export function stage(plan: Plan, flyingCap = false, scale = 1) {
   return {
     draw,
     dispose() {
+      if (scene.background instanceof T.Texture) scene.background.dispose();
       cube.dispose();
       shadowGeometry.dispose();
       shadowMat.dispose();

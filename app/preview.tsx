@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { isRescue } from "./episode";
 import { board } from "./planner";
 import type { Plan } from "./bundle";
 export function Preview({
@@ -58,19 +59,22 @@ export function Preview({
       className="m-auto max-w-md rounded-xl bg-slate-900 p-6 text-white backdrop:bg-black/80"
     >
       <small>LOCAL PREVIEW　 /　 #{plan.card}</small>
-      <h2>{flyingCap ? "Flying cap" : "Courier test"} · 30 seconds</h2>
-      <p>
-        Silent 3D timing test with your dialogue. Motion and props follow a
-        fixed demo sequence.
-      </p>
+      <h2>
+        {flyingCap
+          ? "Flying cap"
+          : isRescue(plan)
+            ? "Sky Rescue"
+            : "Courier test"}{" "}
+        · 30 seconds
+      </h2>
+      <p>Press play to hear the soundtrack. Dialogue is captioned only.</p>
       {error ? (
         <p role="alert">{error}</p>
       ) : result ? (
         <video
           className="mx-auto max-h-[55vh]"
           controls
-          autoPlay
-          muted
+
           loop
           playsInline
           src={result.url}

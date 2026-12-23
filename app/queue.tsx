@@ -1,4 +1,6 @@
 "use client";
+import { isRescue, type Mix } from "./episode";
+
 import { useEffect, useRef, useState } from "react";
 import { createStore, get, set, del, keys } from "idb-keyval";
 import { zipSync } from "fflate";
@@ -24,8 +26,18 @@ export function Queue({ plans }: { plans: Plan[] }) {
   const [msg, report] = useState(""),
     [progress, show] = useState(0);
   const controller = useRef<AbortController | null>(null);
-  const cap = (p: Plan) => mode === "winter" || (mode === "auto" && flying(p));
-  const key = (p: Plan) => clipKey(p, cap(p), hd);
+  const [mix, music] = useState<Mix>("action"),
+    [captions, subtitles] = useState(true);
+  function options(p: Plan, m = mode, sound = mix, subs = captions) {
+    const action = m === "rescue" || (m === "auto" && isRescue(p));
+    const winter = !action && (m === "winter" || (m === "auto" && flying(p)));
+    const track = sound;
+    return { action, winter, track, settings: [action, track, subs].join("/") };
+  }
+  function key(p: Plan, m = mode, h = hd, sound = mix, subs = captions) {
+    const o = options(p, m, sound, subs);
+    return clipKey(p, o.winter, h, o.settings);
+  }
   const db = () => createStore("rob-video-v1", "clips");
   const selected = plans.filter((p) => checked.includes(p.card));
   const complete = selected.filter((p) => ready.includes(p.card));
@@ -39,7 +51,12 @@ export function Queue({ plans }: { plans: Plan[] }) {
     dialog.current!.showModal();
     await refresh(mode, hd);
   }
-  async function refresh(nextMode: string, nextHD: boolean) {
+  async function refresh(
+    nextMode: string,
+    nextHD: boolean,
+    sound = mix,
+    subs = captions,
+  ) {
     busy(true);
     done([]);
     failed([]);
@@ -48,13 +65,7 @@ export function Queue({ plans }: { plans: Plan[] }) {
     try {
       const saved = new Set(await keys<string>(db()));
       const ids = await Promise.all(
-        plans.map((p) =>
-          clipKey(
-            p,
-            nextMode === "winter" || (nextMode === "auto" && flying(p)),
-            nextHD,
-          ),
-        ),
+        plans.map((p) => key(p, nextMode, nextHD, sound, subs)),
       );
       done(plans.filter((_, i) => saved.has(ids[i])).map((p) => p.card));
     } catch {
@@ -85,8 +96,11 @@ export function Queue({ plans }: { plans: Plan[] }) {
                 report("Card " + p.card + " · " + n + "%");
                 show((i + n / 100) / selected.length);
               },
-              cap(p),
+              options(p).winter,
               hd,
+              options(p).action,
+              options(p).track,
+              captions,
             );
             if (control.signal.aborted) break;
             await set(id, clip, store);
@@ -181,7 +195,7 @@ export function Queue({ plans }: { plans: Plan[] }) {
         </button>
       </div>
       <p>
-        Make silent, captioned clips using two animated presets. No video
+        Render action, music and effects locally. No voice is added. No video
         service or API key required.
       </p>
       <dialog
@@ -226,14 +240,47 @@ export function Queue({ plans }: { plans: Plan[] }) {
             }}
           >
             <option value="auto">Auto by title and concept</option>
+            <option value="rescue">Sky Rescue</option>
             <option value="courier">Courier</option>
             <option value="winter">Flying cap</option>
           </select>
         </div>
+        <div className="bar">
+          <select
+            aria-label="Soundtrack"
+            disabled={working}
+            value={mix}
+            onChange={(e) => {
+              const v = e.target.value as Mix;
+              music(v);
+              refresh(mode, hd, v);
+            }}
+          >
+            <option value="action">Music + effects</option>
+            <option value="music">Music only</option>
+            <option value="silent">Silent</option>
+          </select>
+          <label>
+            <input
+              type="checkbox"
+              checked={captions}
+              disabled={working}
+              onChange={(e) => {
+                subtitles(e.target.checked);
+                refresh(mode, hd, mix, e.target.checked);
+              }}
+            />{" "}
+            Burn in captions
+          </label>
+        </div>
+        <p>
+          Effects follow the preset timing. Turn off captions and choose HD for
+          a clean voice-over edit.
+        </p>
         <p>
           Courier follows Run, Wide, Inspect, Jump and Reveal camera cues.
-          Flying cap uses fixed motion. HD removes the draft label. Both use
-          your captions.
+          Flying cap and Sky Rescue use fixed motion. HD removes the draft
+          label.
         </p>
         <div className="bar">
           <button
@@ -290,7 +337,13 @@ export function Queue({ plans }: { plans: Plan[] }) {
                 />{" "}
                 #{p.card} {p.title}
                 <br />
-                <small>{cap(p) ? "Flying cap" : "Courier"}</small>
+                <small>
+                  {options(p).action
+                    ? "Sky Rescue"
+                    : options(p).winter
+                      ? "Flying cap"
+                      : "Courier"}
+                </small>
               </label>
               {ready.includes(p.card) ? (
                 <button

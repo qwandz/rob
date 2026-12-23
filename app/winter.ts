@@ -156,23 +156,23 @@ export function winter(
       );
       limbs[1].arm.rotation.z = lift * 2.7;
       head.rotation.x = -0.45 * lift;
-      aim(1.4 - 2 * u, 3.5 + lift, 5 + lift * 2.6, 0, 2.37 + 0.65 * lift, 0);
+      aim(1.4 - 2 * u, 3.5 + lift, 6 + lift * 3.2, 0, 2.15 + 0.74 * lift, 0);
     } else if (shot === 1) {
       mail.position.z = t * 3.1 - 2;
       hat.position.set(
-        -1.04 * Math.sin(t * 2.43),
+        -0.76 * Math.sin(t * 2.43),
         3.83 + 0.28 * Math.sin(t * 5),
         1,
       );
       hat.rotation.z = -0.42 * Math.cos(t * 2.43);
-      aim(1.4 - u * 2.8, 2.7, 8.35, 0, 2.1, 0.3);
+      aim(1.4 - u * 2.8, 2.7, 9.9, 0, 2.38, 0.3);
     } else if (shot === 2) {
       const hover = 0.08 * Math.sin(t * 4);
-      hat.position.set(-0.32, 2.17 + hover, 1.34);
+      hat.position.set(-0.17, 1.99 + hover, 1.34);
       hat.rotation.set(-0.09, 0.05, 0.05);
       brim.rotation.x = 0.06 * Math.sin(t * 6);
       limbs[1].arm.rotation.x = -1.52;
-      aim(-0.2 + 0.65 * u, 2.16, 5.25 - u * 0.6, 0, 2, 1.6);
+      aim(-0.2 + 0.65 * u, 2.16, 6.78 - u * 0.4, 0, 2, 1.6);
     } else if (shot === 3) {
       const a = 4.9 * u;
       pip.position.set(
@@ -188,24 +188,24 @@ export function winter(
       );
       hat.rotation.y = a + Math.PI / 2;
       aim(
-        8 * Math.sin(a + 0.6),
+        10.3 * Math.sin(a + 0.6),
         4.6 + 3 * u,
-        8 * Math.cos(a + 0.6),
-        pip.position.x,
+        10.3 * Math.cos(a + 0.6),
+        pip.position.x + 0.42 * Math.cos(a),
         1.95 + 3 * u,
-        pip.position.z,
+        pip.position.z - 0.42 * Math.sin(a),
       );
     } else {
       const open = smooth(t / 1.5),
         drop = smooth((t - 1.6) / 1.7);
-      door.rotation.y = -1.5 * open;
-      pip.position.set(-1.34, 0, 1.13);
+      door.position.x = -1.47 + 3.12 * open;
+      pip.position.set(-1.06, 0, 0.62);
       pip.rotation.y = 1.1;
       limbs[1].arm.rotation.z = 2.2 + 0.38 * Math.sin(t * 6);
       hat.position.set(0.4, 2.6 + (1 - drop) * 1.48, -1 + (1 - drop) * 2.6);
       hat.rotation.set(0, 0, 0.18 * (1 - drop));
       brim.rotation.x *= 1 - drop;
-      aim(1.15 - 1.2 * u, 2.45, 8.95 - u * 1.15, -0.25, 1.93, 0);
+      aim(1.15 - 1.2 * u, 2.45, 11.2 - u * 1.08, -0.29, 2.14, 0);
     }
   };
 }

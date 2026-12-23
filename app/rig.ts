@@ -36,9 +36,12 @@ export function rig(m: Model) {
   }
   const ink = "#151629",
     white = "#fff6eb",
-    horn = m.shape === "Horns",
+    horn = m.shape === "Horns" || (m.shape === "Natural" && m.look === "Demon"),
     robot = m.shape === "Robot",
-    cat = m.shape === "Cat ears",
+    cat =
+      m.shape === "Cat ears" ||
+      (m.shape === "Natural" &&
+        ["Kitten", "Tiger", "Raccoon"].includes(m.look ?? "")),
     hair = m.shape === "Hair";
   const body = joint(root, 0, 0.92, 0),
     head = joint(body, 0, 1.08, 0);
@@ -83,7 +86,7 @@ export function rig(m: Model) {
   box(head, m.head, [1.33, 1.21, 1.19], [0, 0.59, -0.07]);
   box(head, m.face, [1.18, 0.95, 0.86], [0, 0.51, 0.2]);
   if (curved) box(head, m.face, [1.19, 0.96, 0.18], [0, 0.51, 0.542]);
-  if (robot) box(head, ink, [1.25, 0.64, 0.35], [0, 0.55, 0.54]);
+  if (robot && !m.kind) box(head, ink, [1.25, 0.64, 0.35], [0, 0.55, 0.54]);
   if (hair) {
     for (let i = -2; i <= 2; i++)
       box(
@@ -154,6 +157,7 @@ export function rig(m: Model) {
           -side * 0.44,
         );
     }
+    if (m.kind) return { side, arm, leg };
     const z = robot ? 0.75 : 0.67;
     box(
       head,
@@ -196,7 +200,270 @@ export function rig(m: Model) {
         );
     return { side, arm, leg };
   });
-  if (horn) {
+  if (m.kind) {
+    const pet = m.kind === "Pet",
+      beast = m.kind === "Monster",
+      mood = m.mood;
+    const is = (...names: string[]) => names.includes(m.look ?? "");
+    const pink = "#ff8198",
+      gold = "#ffb22a",
+      red = "#ff3344";
+    function mark(
+      c: string,
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      z = 0.68,
+      r = 0,
+      d = 0.115,
+    ) {
+      return box(head, c, [w, h, d], [x, y, z], r, soft);
+    }
+    const iris = beast
+      ? is("Alien", "Slime", "Goblin")
+        ? "#baff38"
+        : is("Ghost", "Yeti")
+          ? "#82efff"
+          : red
+      : ink;
+    function eye(x: number, y: number, k: number) {
+      const shut = mood === "Sleepy" || (mood === "Wink" && x >= 0);
+      mark(ink, x, y, 0.285 * k, 0.34 * k);
+      mark(white, x, y, 0.245 * k, 0.3 * k, 0.71);
+      const pupil = mark(iris, x, y, 0.165 * k, 0.226 * k, 0.75);
+      eyes.push(pupil);
+      mark(white, x - 0.034 * k, y + 0.05 * k, 0.055 * k, 0.061 * k, 0.807);
+      if (shut) {
+        for (const part of head.children.slice(-4)) part.scale.y *= 0.13;
+        head.children.at(-1)!.visible = false;
+      }
+    }
+    if (is("Cyclops")) eye(0, 0.55, 1.52);
+    for (const side of [-1, 1]) {
+      const x = side * 0.255;
+      if (m.kind === "Girl")
+        mark(m.head, side * 0.61, 0.37, 0.32, 1.06, 0.14, side * 0.14, 0.53);
+      if (m.kind === "Boy")
+        mark(m.head, side * 0.25, 1.08, 0.43, 0.42, 0.39, side * 0.44, 0.36);
+      if (is("Panda", "Raccoon", "Skull", "Owl", "Goggles"))
+        mark(ink, x, 0.54, 0.45, is("Raccoon") ? 0.38 : 0.51, 0.65);
+      if (!is("Cyclops"))
+        eye(x, 0.555, is("Alien", "Owl", "Ghost") ? 1.26 : pet ? 1.1 : 1);
+      if (is("Spider")) {
+        eye(side * 0.47, 0.72, 0.55);
+        eye(side * 0.12, 0.83, 0.52);
+        eye(side * 0.45, 0.39, 0.45);
+      }
+      if (is("Glasses", "Sunglasses", "Goggles")) {
+        mark(ink, x, 0.55, 0.43, 0.35, 0.825);
+        if (!is("Sunglasses")) {
+          mark(
+            is("Goggles") ? m.accent : "#cbeaff",
+            x,
+            0.55,
+            0.355,
+            0.272,
+            0.85,
+          );
+          mark(ink, x, 0.55, 0.12, 0.18, 0.88);
+        }
+        mark(white, x - 0.09, 0.61, 0.07, 0.032, 0.91, 0.6);
+        mark(ink, 0, 0.57, 0.16, 0.045, 0.81);
+      }
+      if (is("Eye patch") && side === 1) {
+        mark(ink, x, 0.55, 0.4, 0.38, 0.83);
+        mark(ink, 0, 0.69, 1.12, 0.065, 0.81, -0.47);
+      }
+      if (is("Freckles", "Seal", "Scarecrow"))
+        for (let j = 0; j < 3; j++)
+          mark(
+            ink,
+            side * (0.34 + j * 0.063),
+            0.34 + 0.05 * (j % 2),
+            0.04,
+            0.04,
+            0.71,
+          );
+      if (is("Blush", "Hamster", "Clown"))
+        mark(pink, side * 0.405, 0.34, 0.215, 0.12);
+      if (is("Star cheeks"))
+        for (let j = 0; j < 3; j++)
+          mark(gold, side * 0.39, 0.34, 0.2, 0.05, 0.71, (j * Math.PI) / 3);
+      if (is("Face paint", "Tiger", "Lava", "Zombie"))
+        for (let j = 0; j < 2; j++)
+          mark(
+            is("Lava") ? gold : is("Face paint") ? m.accent : ink,
+            side * 0.46,
+            0.33 + j * 0.085,
+            0.22,
+            0.045,
+            0.71,
+            side * 0.29,
+          );
+      if (is("Scar", "Bandage", "Zombie") && side < 0)
+        mark(
+          is("Bandage") ? "#efc398" : red,
+          x,
+          0.49,
+          0.09,
+          is("Bandage") ? 0.44 : 0.67,
+          0.83,
+          0.45,
+        );
+      if (is("Kitten", "Tiger", "Mouse", "Fox", "Seal"))
+        for (let j = 0; j < 2; j++)
+          mark(
+            ink,
+            side * 0.44,
+            0.21 + j * 0.087,
+            0.37,
+            0.025,
+            0.76,
+            side * (j - 0.5) * 0.35,
+          );
+      if (
+        is(
+          "Bunny",
+          "Puppy",
+          "Mouse",
+          "Bear",
+          "Koala",
+          "Panda",
+          "Hamster",
+          "Piglet",
+          "Fox",
+          "Frog",
+          "Goblin",
+          "Shark",
+        )
+      ) {
+        const flop = is("Puppy"),
+          long = is("Bunny"),
+          wide = is("Goblin", "Shark");
+        const ex = side * (flop || wide ? 0.72 : 0.55),
+          ey = flop ? 0.58 : wide ? 0.62 : 1.06;
+        mark(
+          is("Panda", "Puppy") ? ink : m.head,
+          ex,
+          ey,
+          wide ? 0.64 : long ? 0.29 : 0.47,
+          long || flop ? 0.95 : 0.46,
+          0.08,
+          side * (wide ? 0.46 : -0.24),
+          0.39,
+        );
+        mark(
+          is("Frog") ? white : pink,
+          ex,
+          ey,
+          wide ? 0.41 : 0.21,
+          long || flop ? 0.66 : 0.22,
+          0.25,
+          side * (wide ? 0.46 : -0.24),
+        );
+        if (is("Frog")) mark(ink, ex, ey, 0.11, 0.14, 0.32);
+      }
+      if (is("Demon", "Yeti", "Vampire", "Goblin"))
+        mark(
+          white,
+          side * 0.202,
+          0.195,
+          0.088,
+          is("Vampire") ? 0.26 : 0.18,
+          0.84,
+          side * 0.22,
+        );
+      if (is("Slime", "Ghost"))
+        mark(
+          is("Ghost") ? ink : iris,
+          side * 0.3,
+          0.36,
+          0.095,
+          side > 0 ? 0.26 : 0.39,
+          0.684,
+        );
+      if (mood === "Angry" || mood === "Sad")
+        mark(
+          ink,
+          x,
+          0.764,
+          0.34,
+          0.071,
+          0.83,
+          side * (mood === "Angry" ? 0.41 : -0.37),
+        );
+    }
+    if (is("Three eyes")) eye(0, 0.827, 0.77);
+    if (
+      is(
+        "Kitten",
+        "Bear",
+        "Puppy",
+        "Hamster",
+        "Yeti",
+        "Fox",
+        "Seal",
+        "Tiger",
+        "Mouse",
+        "Bunny",
+      )
+    ) {
+      for (const side of [-1, 1])
+        mark(white, side * 0.102, 0.288, 0.26, 0.21, 0.695);
+    }
+    if (pet || is("Clown", "Pumpkin", "Skull", "Scarecrow", "Yeti")) {
+      mark(
+        is("Piglet", "Mouse", "Bunny")
+          ? pink
+          : is("Duck", "Owl", "Scarecrow")
+            ? gold
+            : is("Clown")
+              ? red
+              : ink,
+        0,
+        0.36,
+        is("Duck", "Piglet") ? 0.39 : 0.17,
+        is("Koala", "Owl", "Clown") ? 0.24 : 0.137,
+        0.78,
+        0,
+        0.17,
+      );
+      if (is("Piglet"))
+        for (const side of [-1, 1])
+          mark(ink, side * 0.084, 0.36, 0.05, 0.074, 0.86);
+    }
+    const teeth = is("Shark", "Pumpkin", "Skull", "Demon") || mood === "Grin";
+    if (teeth || mood === "Surprised" || mood === "Silly") {
+      mark(ink, 0, 0.178, teeth ? 0.68 : 0.205, 0.203, 0.76);
+      if (teeth)
+        for (let j = -3; j <= 3; j++)
+          mark(
+            is("Pumpkin") ? gold : white,
+            j * 0.083,
+            0.18,
+            0.064,
+            j % 2 ? 0.12 : 0.085,
+            0.82,
+          );
+      if (mood === "Silly") mark(pink, 0, 0.105, 0.137, 0.157, 0.83);
+    } else
+      for (const side of [-1, 1])
+        mark(
+          ink,
+          side * 0.085,
+          0.18,
+          0.21,
+          0.046,
+          0.778,
+          side * (mood === "Sad" || mood === "Angry" ? -0.32 : 0.32),
+        );
+    if (is("Scarecrow"))
+      for (let j = -2; j <= 2; j++)
+        mark(ink, j * 0.09, 0.188, 0.025, 0.118, 0.82);
+    if (is("Bunny", "Mouse", "Hamster"))
+      mark(white, 0, 0.127, 0.123, 0.12, 0.84);
+  } else if (horn) {
     box(head, ink, [0.85, 0.24, 0.14], [0, 0.198, 0.665]);
     for (let i = -3; i <= 3; i++)
       box(

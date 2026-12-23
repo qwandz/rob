@@ -1,7 +1,83 @@
-export const shapes = ["Hood", "Cat ears", "Hair", "Robot", "Horns"] as const;
+export const shapes = [
+  "Hood",
+  "Cat ears",
+  "Hair",
+  "Robot",
+  "Horns",
+  "Natural",
+] as const;
 export const builds = ["Block", "Round", "Chibi", "Slim", "Giant"] as const;
 export const gear = ["Backpack", "Wings", "Tail", "None"] as const;
+export const kinds = ["Girl", "Boy", "Monster", "Pet"] as const;
+export type Kind = (typeof kinds)[number];
+const human = [
+  "Classic",
+  "Freckles",
+  "Glasses",
+  "Blush",
+  "Bandage",
+  "Eye patch",
+  "Face paint",
+  "Star cheeks",
+  "Scar",
+  "Sunglasses",
+  "Goggles",
+  "Clown",
+];
+export const faces: Record<Kind, string[]> = {
+  Girl: human,
+  Boy: human,
+  Monster: [
+    "Cyclops",
+    "Vampire",
+    "Spider",
+    "Zombie",
+    "Skull",
+    "Alien",
+    "Demon",
+    "Slime",
+    "Scarecrow",
+    "Yeti",
+    "Three eyes",
+    "Pumpkin",
+    "Shark",
+    "Lava",
+    "Ghost",
+    "Goblin",
+  ],
+  Pet: [
+    "Kitten",
+    "Puppy",
+    "Bunny",
+    "Panda",
+    "Bear",
+    "Fox",
+    "Piglet",
+    "Mouse",
+    "Duck",
+    "Frog",
+    "Tiger",
+    "Koala",
+    "Owl",
+    "Seal",
+    "Raccoon",
+    "Hamster",
+  ],
+};
+export const moods = [
+  "Happy",
+  "Angry",
+  "Wink",
+  "Surprised",
+  "Sleepy",
+  "Sad",
+  "Grin",
+  "Silly",
+] as const;
 export type Model = {
+  kind?: Kind;
+  look?: string;
+  mood?: (typeof moods)[number];
   build?: (typeof builds)[number];
   gear?: (typeof gear)[number];
   shape: (typeof shapes)[number];
@@ -204,6 +280,26 @@ export function randomModel(current: Model): Model {
     accent,
     build: pick(builds.filter((b) => b !== (current.build ?? "Block"))),
     shape: pick(shapes),
+    ...(current.kind && {
+      kind: current.kind,
+      look: pick(faces[current.kind].filter((f) => f !== current.look)),
+      mood: pick(moods),
+    }),
     gear: pick(gear),
+  };
+}
+
+export function changeKind(m: Model, kind?: Kind): Model {
+  if (!kind) return { ...m, kind, look: undefined, mood: undefined };
+  const pet = kind === "Pet",
+    monster = kind === "Monster";
+  return {
+    ...m,
+    kind,
+    look: faces[kind][0],
+    mood: monster ? "Angry" : "Happy",
+    shape: pet || monster ? "Natural" : "Hair",
+    build: pet ? "Chibi" : monster ? "Giant" : "Round",
+    gear: pet ? "Tail" : monster ? "Wings" : "Backpack",
   };
 }

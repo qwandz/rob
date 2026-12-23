@@ -50,3 +50,15 @@ export function pack(data: ReturnType<typeof manifest>) {
   }
   return zipSync(files);
 }
+export function parseDraft(input: string) {
+  const dimension = z.number().int().min(1).max(10);
+  const data = z
+    .object({
+      mode: z.literal("mock-v1"),
+      costUSD: z.literal(0),
+      grid: z.tuple([dimension, dimension]),
+      plans: z.array(board).min(1).max(100),
+    })
+    .parse(JSON.parse(input));
+  return manifest(data.plans, data.grid);
+}

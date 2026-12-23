@@ -36,7 +36,7 @@ export function Library({
         status("Saved on this device");
       } else if (action === "open") {
         if (
-          draft.src &&
+          (draft.src || draft.plans.length > 0) &&
           !confirm("Replace the current workspace? Save any changes first.")
         )
           return;
@@ -61,7 +61,9 @@ export function Library({
   }, []);
   return (
     <div className="bar">
-      {draft.src && <button onClick={() => run("save")}>Save snapshot</button>}
+      {(draft.src || draft.plans.length > 0) && (
+        <button onClick={() => run("save")}>Save snapshot</button>
+      )}
       <details className="grow">
         <summary>On this device ({items.length})</summary>
         <p>

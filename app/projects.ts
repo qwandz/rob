@@ -1,9 +1,15 @@
+import { preset, type Model } from "./character-template";
 import { adventure } from "./adventure";
 import type { Plan } from "./bundle";
 export const roles = ["Hero", "Companion", "Hunter"];
 export const scores = ["Midnight", "Chase", "Frost"] as const;
 export type Score = (typeof scores)[number];
-export type Person = { name: string; auto: boolean; image?: string };
+export type Person = {
+  name: string;
+  auto: boolean;
+  model?: Model;
+  image?: string;
+};
 export type SoundSettings = {
   random: boolean;
   score: Score;
@@ -13,6 +19,7 @@ export type SoundSettings = {
 };
 export type Project = {
   reference?: string;
+  scriptNames?: string[];
   id: string;
   title: string;
   hint: string;
@@ -22,7 +29,7 @@ export type Project = {
   updated: number;
 };
 export type Media = {
-  images: (HTMLImageElement | null)[];
+  models: (Model | null)[];
   buffer: AudioBuffer;
   url: string;
 };
@@ -41,7 +48,7 @@ export function fresh(): Project {
     id: crypto.randomUUID(),
     title: "",
     hint: "",
-    people: names.map((name) => ({ name, auto: true })),
+    people: names.map((name, i) => ({ name, auto: true, model: preset(i) })),
     audio: { random: true, score: pickScore(), volume: 42, effects: 80 },
     updated: Date.now(),
   };
@@ -57,9 +64,17 @@ export function checkNames(p: Project) {
     );
   return names;
 }
-export function compose(p: Project): Plan {
+export function compose(p: Project, branch?: Plan["night"]): Plan {
   const [hero, friend, hunter] = checkNames(p);
-  const plan = adventure((p.hint.trim() + " " + p.title.trim()).trim());
+  const plan = adventure(
+    (p.hint.trim() + " " + p.title.trim()).trim(),
+    "Echo",
+    0,
+    1,
+    branch?.world,
+    branch?.plot,
+    branch?.route,
+  );
   const plot = plan.night!.plot;
   const scenes = plan.scenes.map((s, i) => {
     const speaker =
@@ -125,5 +140,37 @@ export async function readImage(file: File) {
     return c.toDataURL("image/webp", 0.95);
   } finally {
     b.close();
+  }
+}
+// Preserve edited lines when changing the cast. Refresh untouched dialogue from the same branch.
+export function recastProject(
+  p: Project,
+  index: number,
+  person: Person,
+): Project {
+  const people = p.people.map((other, i) => (i === index ? person : other));
+  const before = p.people[index].name.trim(),
+    after = person.name.trim();
+  if (!p.plan || before === after) return { ...p, people };
+  const source = p.scriptNames ?? p.people.map((c) => c.name);
+  const next = { ...p, people };
+  try {
+    const old = compose(
+      { ...p, people: p.people.map((c, i) => ({ ...c, name: source[i] })) },
+      p.plan.night,
+    );
+    const updated = compose(next, p.plan.night);
+    const scenes = p.plan.scenes.map((s, i) => ({
+      ...s,
+      speaker: updated.scenes[i].speaker,
+      line: s.line === old.scenes[i].line ? updated.scenes[i].line : s.line,
+    }));
+    return {
+      ...next,
+      scriptNames: people.map((c) => c.name),
+      plan: { ...p.plan, scenes },
+    };
+  } catch {
+    return { ...next, scriptNames: source };
   }
 }

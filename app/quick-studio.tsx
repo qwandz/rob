@@ -5,6 +5,8 @@ import { cast } from "./cast";
 import { board } from "./planner";
 import type { Plan } from "./bundle";
 import type { Mix } from "./episode";
+import { createStore, set as storeProject } from "idb-keyval";
+import { fresh } from "./projects";
 import { Screening } from "./screening";
 
 const saveKey = "rob-adventure-v1";
@@ -42,6 +44,37 @@ export default function Studio() {
     [progress, show] = useState(-1),
     [error, warn] = useState("");
   const running = progress >= 0;
+  const libraryId = useRef("");
+  async function saveCopy() {
+    if (!plan) return;
+    const project = fresh();
+    if (!libraryId.current) libraryId.current = project.id;
+    project.id = libraryId.current;
+    project.plan = plan;
+    project.title = plan.title;
+    project.hint = plan.concept;
+    project.people = [
+      plan.hero.id,
+      plan.scenes[1].speaker ?? "Guide",
+      "Rift",
+    ].map((name) => ({ name, auto: false }));
+    project.audio = {
+      random: false,
+      score: "Midnight",
+      volume: 50,
+      effects: 75,
+    };
+    try {
+      await storeProject(
+        project.id,
+        project,
+        createStore("rob-projects-v1", "stories"),
+      );
+      status("Copy saved to Story library");
+    } catch {
+      status("Could not save this copy. Check browser storage.");
+    }
+  }
   const ctrl = useRef<AbortController | null>(null);
   useEffect(() => {
     try {
@@ -50,6 +83,7 @@ export default function Studio() {
       );
       if (previous.success && previous.data.night) {
         const p = previous.data;
+        libraryId.current = "";
         set(p);
         place(p.night!.world);
         choose(p.hero.id);
@@ -124,6 +158,7 @@ export default function Studio() {
       )
     )
       return;
+    libraryId.current = "";
     set(p);
     done(null);
     change(1);
@@ -307,6 +342,13 @@ export default function Studio() {
             </div>
             <div className="controls">
               {scriptButton}
+              <button
+                className="outlineBtn"
+                disabled={!board.safeParse(plan).success}
+                onClick={saveCopy}
+              >
+                Save to library
+              </button>
               <button
                 className="btn"
                 disabled={!board.safeParse(plan).success}

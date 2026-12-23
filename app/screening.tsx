@@ -40,7 +40,7 @@ export function Screening({
     import("./stage")
       .then(({ stage }) => {
         if (dead) return;
-        studio = stage(initial.current, false, 1, false, media?.images);
+        studio = stage(initial.current, false, 1, false, media?.models);
         host.current!.replaceChildren(studio.draw(0));
         sync();
         player.addEventListener("play", sync);

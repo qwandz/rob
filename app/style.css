@@ -934,3 +934,85 @@ label:has(input.sr-only) {
   color: #c0fb75;
   border-color: #c0fb75;
 }
+.tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #393d48;
+}
+.tabs button {
+  padding: 12px 8px;
+  color: #bbc1cd;
+  border-bottom: 2px solid transparent;
+}
+.tabs button[aria-pressed="true"] {
+  color: #c0fb75;
+  border-color: #c0fb75;
+}
+.turntable {
+  margin: 10px 0;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse 36% 5% at 50% 87%, #111627, transparent),
+    radial-gradient(ellipse at 48% 62%, #52557e, #191c30 76%);
+  overflow: hidden;
+}
+.turntable canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 460/410;
+  touch-action: pan-y;
+  cursor: grab;
+}
+.turntable canvas:active {
+  cursor: grabbing;
+}
+.modelCard .split label.artButton {
+  color: #c0fb75;
+  cursor: pointer;
+  font-size: 13px;
+}
+.modelCard .split strong {
+  color: #fff;
+  font-size: 17px;
+}
+.turntable input[type="range"] {
+  width: 84%;
+  display: block;
+  margin: 0 auto 10px;
+  padding: 0;
+  cursor: ew-resize;
+}
+.modelCard .inks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.modelCard .inks label {
+  font: 12px Arial;
+  text-transform: capitalize;
+  color: #bdc3d3;
+}
+.modelCard .inks input[type="color"] {
+  padding: 1px;
+  border: none;
+  cursor: pointer;
+  height: 36px;
+  border-radius: 7px;
+}
+.modelCard .inks input::-webkit-color-swatch {
+  border: none;
+  border-radius: 5px;
+}
+.keepModel {
+  width: 100%;
+  margin-top: 14px;
+}
+.artButton:focus-within {
+  outline: 2px solid #c0fb75;
+}
+.projects .shelf .openCard canvas {
+  cursor: pointer;
+  max-height: 205px;
+  object-fit: contain;
+}

@@ -1016,3 +1016,19 @@ label:has(input.sr-only) {
   max-height: 205px;
   object-fit: contain;
 }
+.projects .solo {
+  max-width: 420px;
+  margin: 20px auto;
+}
+.projects .tabs {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.projects .episodeLink {
+  color: #c0fb75;
+}
+.projects .shelf .split {
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}

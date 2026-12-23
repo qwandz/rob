@@ -30,7 +30,9 @@ export function wave(buffer: AudioBuffer) {
 }
 export async function prepare(p: Project): Promise<Media> {
   const models = await Promise.all(
-    p.people.map((c, i) => c.model ?? (c.image ? fromImage(c.image, i) : null)),
+    [...p.people, ...(p.guests ?? [])].map(
+      (c, i) => c.model ?? (c.image ? fromImage(c.image, i) : null),
+    ),
   );
   const ctx = new OfflineAudioContext(2, 48000 * 40, 48000);
   async function add(file: File | string, volume: number) {

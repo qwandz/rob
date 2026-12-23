@@ -18,6 +18,12 @@ export type SoundSettings = {
   effects: number;
 };
 export type Project = {
+  series?: string;
+  episode?: number;
+  template?: boolean;
+  guests?: Person[];
+  direction?: { world?: number; plot?: number; route?: number };
+  intensity?: "Classic" | "Cinematic" | "Nightmare";
   reference?: string;
   scriptNames?: string[];
   id: string;
@@ -48,16 +54,17 @@ export function fresh(): Project {
     id: crypto.randomUUID(),
     title: "",
     hint: "",
+    intensity: "Cinematic",
     people: names.map((name, i) => ({ name, auto: true, model: preset(i) })),
     audio: { random: true, score: pickScore(), volume: 42, effects: 80 },
     updated: Date.now(),
   };
 }
 export function checkNames(p: Project) {
-  const names = p.people.map((x) => x.name.trim());
+  const names = [...p.people, ...(p.guests ?? [])].map((x) => x.name.trim());
   if (
     names.some((x) => !x || x.toLowerCase() === "narrator") ||
-    new Set(names.map((x) => x.toLowerCase())).size !== 3
+    new Set(names.map((x) => x.toLowerCase())).size !== names.length
   )
     throw Error(
       "Use a different name for each character. Narrator is reserved.",
@@ -71,11 +78,20 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
     "Echo",
     0,
     1,
-    branch?.world,
-    branch?.plot,
-    branch?.route,
+    branch?.world ?? p.direction?.world,
+    branch?.plot ?? p.direction?.plot,
+    branch?.route ?? p.direction?.route,
   );
   const plot = plan.night!.plot;
+  const cue = /storm|lightning|thunder/i.test(p.hint)
+    ? "storm"
+    : /fire|lava|burn|explosion/i.test(p.hint)
+      ? "fire"
+      : /ice|freeze|frost|snow/i.test(p.hint)
+        ? "ice"
+        : undefined;
+  plan.night!.intensity = p.intensity ?? "Classic";
+  if (cue) plan.night!.cue = cue;
   const scenes = plan.scenes.map((s, i) => {
     const speaker =
       s.speaker === "Narrator"
@@ -113,6 +129,30 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
                   "I’m sorry. " + hunter + " promised to free me.",
                 ][plot]
               : s.line;
+    const guest = i === 3 ? p.guests?.[0] : i === 7 ? p.guests?.[1] : undefined;
+    const weather =
+      cue === "storm"
+        ? "Thunder shook the walls."
+        : cue === "fire"
+          ? "Flames cut us off."
+          : cue === "ice"
+            ? "The floor froze solid."
+            : "";
+    if (i === 3 || i === 7)
+      return {
+        ...s,
+        speaker: guest?.name ?? speaker,
+        action: [
+          guest ? guest.name + " rushes in." : "",
+          i === 3 ? weather : "",
+          s.action,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        line: [i === 3 ? weather : "", guest ? hero + "!" : "", line]
+          .filter(Boolean)
+          .join(" "),
+      };
     return { ...s, speaker, line };
   });
   return {
@@ -173,4 +213,43 @@ export function recastProject(
   } catch {
     return { ...next, scriptNames: source };
   }
+}
+
+export function nextEpisode(base: Project, library: Project[]): Project {
+  const series = base.series?.trim() || base.title.trim();
+  const episode =
+    1 +
+    Math.max(
+      base.template ? 0 : (base.episode ?? 1),
+      ...library
+        .filter(
+          (r) => !r.template && (r.series?.trim() || r.title.trim()) === series,
+        )
+        .map((r) => r.episode ?? 1),
+    );
+  return {
+    ...structuredClone(base),
+    id: crypto.randomUUID(),
+    template: false,
+    series,
+    episode,
+    title: series + " · Ep " + episode,
+    plan: undefined,
+    scriptNames: undefined,
+    hint: "",
+    updated: Date.now(),
+  };
+}
+export function makeTemplate(base: Project, title: string): Project {
+  return {
+    ...structuredClone(base),
+    id: crypto.randomUUID(),
+    template: true,
+    title,
+    series: base.series?.trim() || base.title.trim(),
+    episode: undefined,
+    plan: undefined,
+    scriptNames: undefined,
+    updated: Date.now(),
+  };
 }

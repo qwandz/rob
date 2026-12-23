@@ -2,13 +2,13 @@
 
 ## My stories
 
-Choose **New story**, enter a title and an optional hint, then upload artwork for the hero, companion and hunter. Front-facing transparent PNG portraits work best. Artwork is fitted to a shallow 3D shape on the hero’s head or used for the flying companion and hunter. The studio does not infer skeletons or animate individual facial features. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a name. Each character needs a different name.
+Choose **New story**, enter a title and an optional hint, then customise the hero, companion and hunter. **Artwork** estimates colours and a head style from a single character on a plain or transparent background. A jointed 3D block model uses these settings. Detailed patterns and exact likenesses are not reconstructed. Rotate the preview and adjust the colours and head style before rehearsing. Use **Save character** to keep an independent copy in **Characters**. Older stories with artwork build models when opened. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a unique name.
 
-The hint selects from the existing adventure branches using keywords and a deterministic fallback. It does not generate arbitrary new locations. Edit lines before recording. Changing names or the hint regenerates dialogue.
+The hint selects from the existing adventure branches using keywords and a deterministic fallback. It does not generate arbitrary new locations. Edit lines before recording. Changing the hint can regenerate dialogue. Name changes preserve custom lines.
 
 **Random music** chooses one of three included tracks. Shuffle changes the choice. Uploading a song switches off random mode. Music under 30 MB is decoded locally and plays from the start for up to 40 seconds. Short tracks end without looping. Set either music or effects to zero to silence that layer. The rehearsal WAV and WebCodecs export share the same mixed samples. The renderer selects H.264/AAC MP4 when supported or VP9/Opus WebM.
 
-**Save draft** and **Create & rehearse** store your project, including uploads, in this browser’s IndexedDB. Save dialogue edits with **Save story**. Anyone with access to this browser profile can view saved projects. Clearing site storage or using a different origin or browser will make local projects unavailable. Download the script and finished video separately.
+Named stories save automatically in **Stories**, including artwork and dialogue edits. Wait for the saved message before closing the tab. **Save to library** also saves on demand. Stories and characters live in this browser’s IndexedDB. Anyone with access to this browser profile can view saved projects. Clearing site storage deletes them. Other browsers and origins have separate libraries. Download the script and finished video separately.
 
 ## Thumbnail grid
 

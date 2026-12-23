@@ -1,4 +1,4 @@
-import { portrait } from "./portrait";
+import { rig } from "./rig";
 import * as T from "three";
 type Block = (
   parent: T.Object3D,
@@ -31,7 +31,7 @@ export function night(
   limbs: { arm: T.Group; leg: T.Group; side: number }[],
   shadow: T.Mesh,
   { world, plot, route }: NonNullable<import("./bundle").Plan["night"]>,
-  images?: (HTMLImageElement | null)[],
+  models?: (import("./character-template").Model | null)[],
   disposals: (() => void)[] = [],
 ) {
   const dark = 0x10112a,
@@ -226,13 +226,46 @@ export function night(
       ? block(pet, fire, 0.12, 0.23, 0.04, s * 0.16, 0.04, 0.49)
       : block(scene, fire, 0.22, 0.15, 0.11, s * 0.27, 2, -1),
   );
-  if (images?.[0]) portrait(head, images[0], 1.68, 0.6, disposals);
-  if (images?.[1]) portrait(pet, images[1], 1.52, 0, disposals);
-  if (images?.[2]) portrait(mask, images[2], 2.32, 0, disposals);
+  if (models?.[0]) {
+    const lead = rig(models[0]);
+    disposals.push(lead.dispose);
+    pip.visible = false;
+    scene.add(lead.root);
+    pip = lead.root;
+    body = lead.body;
+    head = lead.head;
+    limbs = lead.limbs;
+  }
+  function replace(
+    parent: T.Group,
+    index: number,
+    scale: number,
+    center: number,
+  ) {
+    const model = models?.[index];
+    if (!model) return;
+    const actor = rig(model);
+    parent.children.forEach((obj) => (obj.visible = false));
+    actor.root.scale.setScalar(scale);
+    actor.root.position.y = -center * scale;
+    parent.add(actor.root);
+    disposals.push(actor.dispose);
+    return actor;
+  }
+  const buddy = replace(pet, 1, 0.54, 1.65),
+    enemy = replace(mask, 2, 1.12, 2.48);
   return (time: number) => {
     const shot = Math.min(9, Math.floor(time / 4)),
       t = time - shot * 4,
       u = t / 4;
+    buddy?.pose(time, plot === 2 && shot === 9 && t > 2.8);
+    if (enemy) {
+      enemy.pose(time);
+      for (const { arm, side } of enemy.limbs) {
+        arm.rotation.x = -1.18 + 0.35 * Math.sin(5 * time + side);
+        arm.rotation.z = side * 0.42;
+      }
+    }
     const run = shot === 3 || (shot === 4 && route === 1),
       step = Math.sin(time * 14);
     const leap = shot === 4 ? Math.sin(Math.PI * u) : 0;
@@ -368,14 +401,16 @@ export function night(
       pet.position.y = 1.6 - Math.sin(Math.PI * blast);
       pet.rotation.z = blast * Math.PI * 2;
     }
-    if (images?.[1] && plot === 1 && captive) {
+    if (models?.[1] && plot === 1 && captive) {
       pet.visible = true;
       pet.position.z = 0.68;
       pet.scale.setScalar(0.58);
     }
     lamp.position.copy(pet.position);
     lamp.position.z += 0.95;
-    lamp.intensity = shot === 7 ? 12 + 55 * Math.sin(Math.PI * blast) : 12;
+    lamp.intensity =
+      (shot === 7 ? 12 + 55 * Math.sin(Math.PI * blast) : 12) *
+      (buddy ? 0.19 : 1);
     beam.visible = shot === 7 && t > 0.76 && t < 2;
     beam.position.set(0, 1.66, 0.42);
     beam.scale.set(2, 0.12, 0.12);
@@ -401,9 +436,10 @@ export function night(
           ? 0.1 * Math.sin(time * 15)
           : 0.22 * Math.sin(time * 3);
     mask.scale.setScalar(shot === 3 ? 1.5 : 1);
+    if (enemy && scare) mask.position.z -= lunge * 0.83;
     if (shot === 6 && t > 2.9) mask.position.z -= ease(t, 2.9, 4) * 6;
     if (plot === 2 && shot === 8) {
-      mask.position.set(0, air - 0.89, 0.05);
+      mask.position.set(0, air - (enemy ? 1.16 : 0.89), 0.05);
       mask.scale.setScalar(1.08);
       mask.rotation.z = 0.04 * Math.sin(6 * t);
       mask.rotation.y = -0.32 + u * 0.56;
@@ -417,7 +453,7 @@ export function night(
     shade.visible = shot === 9 && plot === 1;
     shade.position.z = 1 + u;
     eyes.forEach((e, i) => {
-      e.visible = shot === 9 && t > 2.8 && !(plot === 2 && images?.[1]);
+      e.visible = shot === 9 && t > 2.8 && !(plot === 2 && models?.[1]);
       if (plot === 2) {
         if (e.visible) lamp.intensity = 1;
         return;

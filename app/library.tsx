@@ -67,6 +67,11 @@ export function Library({
       <details className="grow">
         <summary>On this device ({items.length})</summary>
         <p>
+          <a className="underline" href="/">
+            Open Story library and saved 3D characters →
+          </a>
+        </p>
+        <p>
           Snapshots include screenshots. Save changes manually. Clearing browser
           data removes them.
         </p>

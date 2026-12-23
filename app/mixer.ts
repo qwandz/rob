@@ -1,3 +1,4 @@
+import { fromImage } from "./character-template";
 import type { Project, Media } from "./projects";
 // A PCM preview of the exact stereo buffer sent to the video encoder.
 export function wave(buffer: AudioBuffer) {
@@ -28,14 +29,8 @@ export function wave(buffer: AudioBuffer) {
   return new Blob([ab], { type: "audio/wav" });
 }
 export async function prepare(p: Project): Promise<Media> {
-  const images = await Promise.all(
-    p.people.map(async ({ image }) => {
-      if (!image) return null;
-      const img = new Image();
-      img.src = image;
-      await img.decode();
-      return img;
-    }),
+  const models = await Promise.all(
+    p.people.map((c, i) => c.model ?? (c.image ? fromImage(c.image, i) : null)),
   );
   const ctx = new OfflineAudioContext(2, 48000 * 40, 48000);
   async function add(file: File | string, volume: number) {
@@ -78,5 +73,5 @@ export async function prepare(p: Project): Promise<Media> {
       const plane = buffer.getChannelData(ch);
       for (let i = 0; i < plane.length; i++) plane[i] *= 0.94 / peak;
     }
-  return { images, buffer, url: URL.createObjectURL(wave(buffer)) };
+  return { models, buffer, url: URL.createObjectURL(wave(buffer)) };
 }

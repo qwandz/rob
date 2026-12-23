@@ -5,15 +5,15 @@ import {
   fresh,
   checkNames,
   compose,
-  roles,
+  recastProject,
   pickScore,
-  readImage,
   scores,
   type Project,
   type Media,
   type Score,
 } from "./projects";
 import { worlds, script } from "./adventure";
+import { ModelCard, PreviewModel, useCharacters, upgrade } from "./model-card";
 import { Screening } from "./screening";
 const db = () => createStore("rob-projects-v1", "stories");
 const nameOf = (p: Project) => p.title.trim() || "Untitled story";
@@ -49,6 +49,26 @@ export default function Studio() {
   const ctrl = useRef<AbortController | null>(null),
     dirty = useRef(false);
   const renderingNow = rendering >= 0;
+  const library = useCharacters();
+  const [characters, tab] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const revision = useRef(0);
+  async function resume(project: Project) {
+    work(true);
+    try {
+      const people = await upgrade(project.people);
+      const next = { ...project, people };
+      edit(next);
+      if (people.some((person, i) => person !== project.people[i]))
+        await save(next);
+      window.scrollTo(0, 0);
+    } catch {
+      report("Unable to prepare artwork. Replace it to rebuild the character.");
+      edit(project);
+    } finally {
+      work(false);
+    }
+  }
   useEffect(() => {
     values<Project>(db())
       .then((items) => {
@@ -56,7 +76,7 @@ export default function Studio() {
         const id = new URLSearchParams(location.search).get("story");
         const project = items.find((r) => r.id === id);
         if (project) {
-          edit(project);
+          void resume(project);
           history.replaceState(null, "", "/");
         }
       })
@@ -71,6 +91,7 @@ export default function Studio() {
     };
     window.addEventListener("beforeunload", leave);
     return () => {
+      clearTimeout(timer.current);
       ctrl.current?.abort();
       window.removeEventListener("beforeunload", leave);
     };
@@ -88,15 +109,36 @@ export default function Studio() {
     [result],
   );
   function change(next: Project) {
+    revision.current++;
+    clearTimeout(timer.current);
     dirty.current = true;
+    if (complete(next)) timer.current = setTimeout(() => void save(next), 500);
     edit(next);
     report("");
     finish(undefined);
   }
-  function home() {
+  function complete(next: Project) {
+    return Boolean(
+      next.title.trim() &&
+      next.people.every((c) => c.name.trim()) &&
+      new Set(next.people.map((c) => c.name.trim().toLowerCase())).size === 3 &&
+      next.people.every((c) => c.name.trim().toLowerCase() !== "narrator") &&
+      (!next.plan || next.plan.scenes.every((s) => s.line.trim())),
+    );
+  }
+  async function home() {
+    if (dirty.current && p && complete(p)) {
+      work(true);
+      await save(p);
+      work(false);
+    }
+
     if (dirty.current && !confirm("Leave without saving these changes?"))
       return;
+    clearTimeout(timer.current);
+    revision.current++;
     dirty.current = false;
+    tab(false);
     edit(undefined);
     setMedia(undefined);
     finish(undefined);
@@ -104,12 +146,15 @@ export default function Studio() {
     window.scrollTo(0, 0);
   }
   async function save(project: Project) {
+    clearTimeout(timer.current);
+    const version = ++revision.current;
     const updated = { ...project, updated: Date.now() };
     try {
       await set(project.id, updated, db());
       list((prev) => [updated, ...prev.filter((r) => r.id !== updated.id)]);
+      if (version !== revision.current) return;
       dirty.current = false;
-      report("Saved on this device.");
+      report("Saved in Story library · This browser");
     } catch {
       report(
         "Browser storage is full or unavailable. Your changes are only in this tab.",
@@ -121,7 +166,12 @@ export default function Studio() {
     report("");
     try {
       checkNames(project);
-      const next = { ...project, plan: project.plan ?? compose(project) };
+      const next = {
+        ...project,
+        people: await upgrade(project.people),
+        plan: project.plan ?? compose(project),
+        scriptNames: project.people.map((c) => c.name),
+      };
       const { prepare } = await import("./mixer");
       const ready = await prepare(next);
       edit(next);
@@ -191,7 +241,7 @@ export default function Studio() {
         </button>
         {p ? (
           <button disabled={busy || renderingNow} onClick={home}>
-            ← My stories
+            ← Library
           </button>
         ) : (
           <div className="controls">
@@ -210,7 +260,7 @@ export default function Studio() {
           <div className="heading">
             <div>
               <small>STUDIO　 /　 ON THIS DEVICE</small>
-              <h1>My stories</h1>
+              <h1>Story library</h1>
             </div>
             <button
               className="btn"
@@ -223,7 +273,50 @@ export default function Studio() {
               ＋ New story
             </button>
           </div>
-          {rows.length > 0 ? (
+          <div className="tabs">
+            <button aria-pressed={!characters} onClick={() => tab(false)}>
+              Stories · {rows.length}
+            </button>
+            <button aria-pressed={characters} onClick={() => tab(true)}>
+              Characters · {library.characters.length}
+            </button>
+          </div>
+          {characters ? (
+            <>
+              {!library.characters.length && (
+                <p>
+                  Choose New story, customise a model and select Save character
+                  to reuse it here.
+                </p>
+              )}
+              <div className="shelf">
+                {library.characters.map((c) => (
+                  <section key={c.id}>
+                    <PreviewModel model={c.model} name={c.name} />
+                    <h2>{c.name}</h2>
+                    <div className="split">
+                      <button
+                        onClick={() => {
+                          const story = fresh();
+                          story.people[0] = {
+                            name: c.name,
+                            model: c.model,
+                            auto: false,
+                          };
+                          edit(story);
+                          report("");
+                        }}
+                      >
+                        New story →
+                      </button>
+                      <button onClick={() => library.remove(c)}>Remove</button>
+                    </div>
+                  </section>
+                ))}
+              </div>
+              {library.issue && <p>{library.issue}</p>}
+            </>
+          ) : rows.length > 0 ? (
             <>
               <div className="browse">
                 <input
@@ -249,11 +342,19 @@ export default function Studio() {
                       className="openCard"
                       disabled={busy}
                       onClick={() => {
-                        edit(r);
+                        void resume(r);
                         report("");
                       }}
                     >
-                      <img src={cover(r)} alt="" />
+                      {r.people[0].model && !r.reference ? (
+                        <PreviewModel
+                          model={r.people[0].model}
+                          name={r.people[0].name}
+                          still
+                        />
+                      ) : (
+                        <img src={cover(r)} alt="" />
+                      )}
                       <strong>{nameOf(r)}</strong>
                     </button>
                     <p>
@@ -265,7 +366,7 @@ export default function Studio() {
                     <div className="split">
                       <button
                         disabled={busy}
-                        onClick={() => (r.plan ? open(r) : edit(r))}
+                        onClick={() => (r.plan ? open(r) : resume(r))}
                       >
                         {r.plan ? "Rehearse →" : "Continue →"}
                       </button>
@@ -325,6 +426,7 @@ export default function Studio() {
         </>
       ) : !media || !p.plan ? (
         <Setup
+          library={library}
           p={p}
           change={change}
           busy={busy}
@@ -373,7 +475,7 @@ export default function Studio() {
                   work(false);
                 }}
               >
-                Save story
+                Save to library
               </button>
             </div>
           </div>
@@ -460,6 +562,7 @@ export default function Studio() {
   );
 }
 type Props = {
+  library: ReturnType<typeof useCharacters>;
   p: Project;
   change: (p: Project) => void;
   busy: boolean;
@@ -468,7 +571,7 @@ type Props = {
   save: (p: Project) => Promise<void>;
   open: (p: Project) => Promise<void>;
 };
-function Setup({ p, change, busy, work, report, save, open }: Props) {
+function Setup({ library, p, change, busy, work, report, save, open }: Props) {
   const a = p.audio;
   const audition = useRef<HTMLAudioElement>(null);
   useEffect(() => {
@@ -487,11 +590,7 @@ function Setup({ p, change, busy, work, report, save, open }: Props) {
     change({ ...p, audio: { ...a, ...patch } });
   }
   function person(index: number, patch: Partial<Project["people"][number]>) {
-    const people = p.people.map((c, i) =>
-      i === index ? { ...c, ...patch } : c,
-    );
-    const plan = patch.name !== undefined ? undefined : p.plan;
-    change({ ...p, people, plan });
+    change(recastProject(p, index, { ...p.people[index], ...patch }));
   }
   const valid = p.title.trim() && p.people.every((c) => c.name.trim());
   return (
@@ -525,7 +624,7 @@ function Setup({ p, change, busy, work, report, save, open }: Props) {
             }
           }}
         >
-          {p.plan ? "Save changes" : "Save draft"}
+          Save to library
         </button>
       </div>
       <fieldset disabled={busy}>
@@ -571,8 +670,7 @@ function Setup({ p, change, busy, work, report, save, open }: Props) {
             </label>
             <p>
               Words like train, mine, tower, shadow, bridge or lift guide the
-              adventure. Changing the hint or character names rewrites the
-              script.
+              adventure. Changing the hint rewrites the script.
             </p>
           </section>
           <section className="paper">
@@ -657,78 +755,24 @@ function Setup({ p, change, busy, work, report, save, open }: Props) {
         <section className="paper castbox">
           <h2>03　Characters</h2>
           <p>
-            Use a front-facing portrait, ideally a transparent PNG. The hero
-            wears it on a moving 3D body. The other two appear as shaped
-            cutouts. Leave any slot empty for the studio cast.
+            Upload art to pick colours from your character. Drag to rotate, then
+            adjust the style and colours. Save a character to reuse it in other
+            stories.
           </p>
           <div className="people">
             {p.people.map((c, i) => (
-              <section key={i}>
-                <strong>{roles[i]}</strong>
-                <label className="picker">
-                  {c.image ? (
-                    <img src={c.image} alt={roles[i] + " artwork"} />
-                  ) : (
-                    <span>＋ Upload artwork</span>
-                  )}
-                  <input
-                    className="sr-only"
-                    type="file"
-                    aria-label={roles[i] + " artwork"}
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={async (e) => {
-                      const f = e.target.files?.[0];
-                      e.target.value = "";
-                      if (!f) return;
-                      work(true);
-                      try {
-                        person(i, { image: await readImage(f) });
-                      } catch {
-                        report(
-                          "Choose a valid PNG, JPEG or WebP up to 10 MB and 24 MP.",
-                        );
-                      } finally {
-                        work(false);
-                      }
-                    }}
-                  />
-                </label>
-                <div className="split">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={c.auto}
-                      onChange={(e) =>
-                        person(i, {
-                          auto: e.target.checked,
-                          ...(e.target.checked
-                            ? { name: fresh().people[i].name }
-                            : {}),
-                        })
-                      }
-                    />{" "}
-                    Auto name
-                  </label>
-                  {c.image && (
-                    <button
-                      type="button"
-                      onClick={() => person(i, { image: undefined })}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <input
-                  required
-                  aria-label={roles[i] + " name"}
-                  maxLength={18}
-                  value={c.name}
-                  disabled={c.auto}
-                  onChange={(e) => person(i, { name: e.target.value })}
-                />
-              </section>
+              <ModelCard
+                key={i}
+                person={c}
+                index={i}
+                library={library}
+                patch={(patch) => person(i, patch)}
+                work={work}
+                report={report}
+              />
             ))}
           </div>
+          {library.issue && <p role="status">{library.issue}</p>}
         </section>
       </fieldset>
       <div className="foot">

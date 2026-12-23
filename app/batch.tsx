@@ -176,7 +176,7 @@ export default function Studio() {
       )}
       <header className="flex items-center justify-between py-6 border-b border-white/10">
         <a href="/" className="text-lg font-bold">
-          ← My stories
+          ← Story library
         </a>
         <small>BATCH TOOLS</small>
       </header>

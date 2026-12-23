@@ -105,7 +105,7 @@ export async function render(
             signal,
           );
   if (audio) output.addAudioTrack(audio.source);
-  const studio = stage(plan, flyingCap, scale, action, media?.images);
+  const studio = stage(plan, flyingCap, scale, action, media?.models);
   try {
     await output.start();
     for (let n = 0; n < frames; n++) {

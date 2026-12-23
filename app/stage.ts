@@ -17,7 +17,7 @@ export function stage(
   flyingCap = false,
   scale = 1,
   action = false,
-  images?: (HTMLImageElement | null)[],
+  models?: (import("./character-template").Model | null)[],
 ) {
   const [sky, base, accent] = palettes[(plan.card - 1) % 5];
   const scene = new T.Scene();
@@ -183,7 +183,7 @@ export function stage(
         limbs,
         shadow,
         plan.night,
-        images,
+        models,
         disposals,
       )
     : action

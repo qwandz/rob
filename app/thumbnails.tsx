@@ -122,7 +122,7 @@ export function Thumbnails({
       link.target = "_blank";
       link.rel = "noopener";
       link.click();
-      warn("Saved to My stories. Your original grid stays here.");
+      warn("Saved to Story library. Your original grid stays here.");
     } catch {
       warn("Could not save the thumbnail. Check your browser storage.");
     } finally {

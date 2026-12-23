@@ -1,6 +1,9 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { grid, detect, mockPlan } from "./planner";
+import { manifest, pack } from "./bundle";
+import { scan, type Reading } from "./ocr";
+import { Library } from "./library";
 export default function Studio() {
   const [ratio, aspect] = useState(1),
     [src, image] = useState(""),
@@ -10,7 +13,37 @@ export default function Studio() {
     [error, warn] = useState(""),
     [plans, set] = useState<ReturnType<typeof mockPlan>[]>([]);
   const seq = useRef(0);
+  const [readings, read] = useState<Record<number, Reading>>({});
+  const [progress, show] = useState("");
+  const job = useRef<AbortController | null>(null);
+  function cancel() {
+    job.current?.abort();
+    job.current = null;
+    show("");
+  }
+  async function recognize() {
+    cancel();
+    const controller = new AbortController();
+    job.current = controller;
+    warn("");
+    let count = 0;
+    show("Loading English OCR…");
+    try {
+      await scan(src, r, c, selected, controller.signal, (i, result) => {
+        read((old) => ({ ...old, [i]: result }));
+        show("Read " + ++count + " / " + selected.length);
+      });
+    } catch {
+      if (!controller.signal.aborted)
+        warn("Text scan failed. Retry or enter concepts manually.");
+    } finally {
+      if (job.current === controller) cancel();
+    }
+  }
   function reset() {
+    cancel();
+    read({});
+    warn("");
     omit([]);
     edit({});
     set([]);
@@ -66,23 +99,23 @@ export default function Studio() {
   const [r, c] = dims,
     cards = grid(r, c),
     selected = cards.flatMap((_, i) => (skip.includes(i) ? [] : [i]));
-  function download() {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob(
-        [
-          JSON.stringify(
-            { mode: "mock-v1", costUSD: 0, grid: dims, plans },
-            null,
-            2,
-          ),
-        ],
-        { type: "application/json" },
-      ),
-    );
-    a.download = "rob-storyboards.json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  function download(zip = false) {
+    try {
+      const data = manifest(plans, dims);
+      const a = document.createElement("a");
+      const blob = zip
+        ? new Blob([new Uint8Array(pack(data))], { type: "application/zip" })
+        : new Blob([JSON.stringify(data, null, 2)], {
+            type: "application/json",
+          });
+      a.href = URL.createObjectURL(blob);
+      a.download = "rob-storyboards." + (zip ? "zip" : "json");
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      warn("");
+    } catch {
+      warn("Fill in all scene and title fields before exporting.");
+    }
   }
   return (
     <main className="mx-auto max-w-6xl px-6 pb-20">
@@ -114,6 +147,20 @@ export default function Studio() {
           />
         </label>
       </section>
+      <Library
+        draft={{ src, ratio, dims, skip, ideas, plans, readings }}
+        restore={(d) => {
+          seq.current++;
+          reset();
+          image(d.src);
+          aspect(d.ratio);
+          size(d.dims);
+          omit(d.skip);
+          edit(d.ideas);
+          set(d.plans);
+          read(d.readings);
+        }}
+      />
       {error && <p role="alert">{error}</p>}
       {!src ? (
         <div
@@ -130,21 +177,51 @@ export default function Studio() {
             ))}
           </div>
           <h2>Drop a thumbnail grid or paste with Ctrl + V</h2>
-          <p>PNG, JPEG or WebP · Up to 10 MB · Stays in this tab</p>
+          <p>PNG, JPEG or WebP · Up to 10 MB · Processed locally</p>
         </div>
       ) : plans.length ? (
         <>
           <div className="bar">
-            <button onClick={() => set([])}>← Edit cards</button>
-            <button className="btn" onClick={download}>
+            <button
+              onClick={() => {
+                if (confirm("Return to the grid? This discards scene edits.")) {
+                  set([]);
+                  warn("");
+                }
+              }}
+            >
+              ← Edit cards
+            </button>
+            <button className="btn" onClick={() => download()}>
               Export JSON ↓
             </button>
+            <button className="btn" onClick={() => download(true)}>
+              Download ZIP ↓
+            </button>
           </div>
+          <p>
+            Mock drafts · Edit before export. ZIP includes storyboards, draft
+            metadata and scene-timed SRT captions.
+          </p>
           {plans.map((b, i) => (
             <details key={b.card} open={i === 0}>
               <summary>
                 #{b.card}　{b.title}
               </summary>
+              <label>
+                Title
+                <input
+                  maxLength={200}
+                  value={b.title}
+                  onChange={(e) =>
+                    set(
+                      plans.map((item) =>
+                        item === b ? { ...b, title: e.target.value } : item,
+                      ),
+                    )
+                  }
+                />
+              </label>
               <p>
                 {b.hero.id} · {b.hero.look}
               </p>
@@ -153,10 +230,38 @@ export default function Studio() {
                   <small>
                     {s.start}–{s.start + 6}s　 /　 {s.camera}
                   </small>
-                  <h3>{s.action}</h3>
-                  <p>
-                    “{s.line}” · {s.sound}
-                  </p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {(["action", "line", "camera", "sound"] as const).map(
+                      (field) => (
+                        <label key={field}>
+                          {field === "line" ? "Dialogue" : field}
+                          <input
+                            maxLength={300}
+                            value={s[field]}
+                            onChange={(e) =>
+                              set(
+                                plans.map((item) =>
+                                  item === b
+                                    ? {
+                                        ...b,
+                                        scenes: b.scenes.map((shot) =>
+                                          shot === s
+                                            ? {
+                                                ...shot,
+                                                [field]: e.target.value,
+                                              }
+                                            : shot,
+                                        ),
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                      ),
+                    )}
+                  </div>
                 </article>
               ))}
             </details>
@@ -166,7 +271,8 @@ export default function Studio() {
         <>
           <p>
             Check estimated rows and columns first. Changing the grid resets
-            edits. Enter concepts manually. No OCR.
+            edits. Scan English text locally, then review suggestions. A scan
+            reads text only. It never replaces your concepts automatically.
           </p>
           <div className="bar">
             {["Rows", "Columns"].map((name, k) => (
@@ -185,14 +291,22 @@ export default function Studio() {
                 </select>
               </label>
             ))}
+            {progress ? (
+              <button onClick={cancel}>{progress} · Cancel</button>
+            ) : (
+              <button disabled={!selected.length} onClick={recognize}>
+                Scan selected text
+              </button>
+            )}
             <button
+              disabled={!!progress}
               onClick={() => omit(skip.length ? [] : cards.map((_, i) => i))}
             >
               {skip.length ? "Select all" : "Clear all"}
             </button>
             <button
               className="btn"
-              disabled={!selected.length}
+              disabled={!!progress || !selected.length}
               onClick={() =>
                 set(
                   selected.map((i) =>
@@ -231,6 +345,7 @@ export default function Studio() {
                   <span className="relative bg-black/80 p-2">
                     <input
                       type="checkbox"
+                      disabled={!!progress}
                       checked={!skip.includes(i)}
                       onChange={() =>
                         omit(
@@ -250,14 +365,35 @@ export default function Studio() {
                   value={ideas[i] ?? ""}
                   onChange={(e) => edit({ ...ideas, [i]: e.target.value })}
                 />
+                {readings[i] && (
+                  <p className="wrap-anywhere">
+                    {readings[i].text ? (
+                      <>
+                        {readings[i].text}
+                        <br />
+                        OCR {readings[i].confidence}% ·{" "}
+                        <button
+                          className="underline"
+                          onClick={() =>
+                            edit({ ...ideas, [i]: readings[i].text })
+                          }
+                        >
+                          Use text
+                        </button>
+                      </>
+                    ) : (
+                      "No text found"
+                    )}
+                  </p>
+                )}
               </div>
             ))}
           </div>
         </>
       )}
       <footer className="mt-8">
-        Dry run only · 5 scenes × 6 seconds · No media generation · Export
-        before refreshing
+        Dry run only · 5 scenes × 6 seconds · No media generation · Save or
+        export before refreshing
       </footer>
     </main>
   );

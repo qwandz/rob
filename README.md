@@ -12,7 +12,13 @@ Use Node 24 and npm. From this checkout in PowerShell run
 
 Set ROB_OWNER_PASSWORD to a unique random password of at least 16 ASCII characters. Save, then run `npm run dev`. Open http://localhost:3000 and use **owner** and that password. Missing configuration locks the studio. Use HTTPS outside localhost. Close the private browser session to clear cached Basic credentials.
 
-Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and column estimates (1–10 each, fallback 5). Equal cells include gutters. Changing dimensions clears edits. Select cards, add short concepts and export JSON before refreshing. Screenshots and drafts live only in tab memory. No upload endpoint, provider calls, spend or publishing. Mock pitches use card position and typed concepts, with repeating templates. No OCR or semantic image understanding.
+Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and column estimates (1–10 each, fallback 5). Equal cells include gutters. Changing dimensions clears edits. Select cards, add short concepts and export JSON before refreshing. Screenshots and drafts stay in memory until you explicitly save a snapshot. No upload endpoint, provider calls, spend or publishing. Mock pitches use card position and typed concepts, with repeating templates. English OCR is available. The mock planner does not interpret images.
+
+## Local tools
+
+- **Scan selected text** runs Tesseract in the browser, one selected cell at a time. Review confidence and use a suggestion or type an original concept. The app downloads its own worker, English data and engine from the same origin. npm run dev and npm run build prepare these assets automatically.
+- **Save snapshot** creates a named copy in IndexedDB. This includes the screenshot, selection, text and edited scenes. These copies are unencrypted and accessible in the browser profile. Use a private device and delete snapshots you no longer need. Switching domains or clearing site data makes local drafts unavailable.
+- **Download ZIP** exports a manifest and one folder per selected card with a storyboard, draft metadata and SRT captions. Timing follows scene boundaries. Review against real dialogue before posting. ZIP files exclude the screenshot and contain no rendered media.
 
 ## Verification and rollout
 

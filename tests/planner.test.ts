@@ -25,3 +25,21 @@ test("25 distinct dry runs and invalid concept rejection", () => {
   assert.equal(new Set(plans.map((b) => b.title)).size, 25);
   assert.throws(() => mockPlan(0, " "));
 });
+import { manifest, pack } from "../app/bundle";
+import { unzipSync, strFromU8 } from "fflate";
+test("ZIP preserves sparse selection, Unicode and exact caption timing", () => {
+  const b = mockPlan(24, "café");
+  b.scenes[0].line = "Ready?";
+  const data = manifest([b], [5, 5]);
+  assert.equal(data.plans[0].crop.x, 0.8);
+  const files = unzipSync(pack(data));
+  assert.equal(Object.keys(files).length, 4);
+  assert.match(strFromU8(files["short-25/metadata.json"]), /café/);
+  const srt = strFromU8(files["short-25/captions.srt"]);
+  assert.match(srt, /Ready\?/);
+  assert.equal(srt.match(/-->/g)?.length, 5);
+  assert.match(srt, /00:00:24,000 --> 00:00:30,000/);
+  assert.throws(() => manifest([b, b], [5, 5]));
+  b.scenes[1].line = " ";
+  assert.throws(() => manifest([b], [5, 5]));
+});

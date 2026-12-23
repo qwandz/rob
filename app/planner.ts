@@ -35,18 +35,18 @@ export function detect(p: Uint8ClampedArray, w: number, h: number) {
 const shot = z.object({
   start: z.number(),
   seconds: z.literal(6),
-  camera: z.string(),
-  action: z.string(),
-  line: z.string(),
-  sound: z.string(),
+  camera: z.string().trim().min(1),
+  action: z.string().trim().min(1),
+  line: z.string().trim().min(1),
+  sound: z.string().trim().min(1),
 });
-const board = z
+export const board = z
   .object({
     card: z.number().int().positive(),
     concept: z.string().trim().min(1).max(100),
-    title: z.string(),
-    setting: z.string(),
-    hero: z.object({ id: z.string(), look: z.string() }),
+    title: z.string().trim().min(1),
+    setting: z.string().trim().min(1),
+    hero: z.object({ id: z.string().trim().min(1), look: z.string() }),
     scenes: z.array(shot).length(5),
   })
   .refine((b) => b.scenes.every((s, i) => s.start === 6 * i));

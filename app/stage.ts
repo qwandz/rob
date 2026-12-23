@@ -1,3 +1,4 @@
+import { actor } from "./cast";
 import { motionIndex } from "./local";
 import { winter } from "./winter";
 import * as T from "three";
@@ -50,10 +51,11 @@ export function stage(plan: Plan, flyingCap = false, scale = 1) {
   const rim = new T.DirectionalLight(accent, 2);
   rim.position.set(1, 2, -4);
   scene.add(rim);
+  const style = actor(plan.hero.id);
   const navy = 0x17203c,
-    white = 0xf5f2e7,
-    mint = 0x3dedba,
-    orange = 0xff722d;
+    white = style.shell,
+    mint = style.light,
+    orange = style.suit;
   const city = group(scene);
   for (let i = 0; i < 36; i++) {
     const h = 3 + ((i * 37 + plan.card * 7) % 17);
@@ -88,6 +90,53 @@ export function stage(plan: Plan, flyingCap = false, scale = 1) {
     block(head, mint, 0.12, 0.24, 0.05, x, 0.54, 0.65);
   block(head, orange, 0.15, 0.4, 0.4, -0.66, 0.47, 0);
   block(head, orange, 0.15, 0.4, 0.4, 0.66, 0.47, 0);
+  if (style.gear === "phones")
+    block(head, orange, 1.52, 0.13, 0.34, 0, 1.13, 0);
+  if (style.gear === "fins" || style.gear === "phones") {
+    for (const side of [-1, 1])
+      block(
+        head,
+        style.gear === "phones" ? mint : orange,
+        0.22,
+        style.gear === "phones" ? 0.63 : 0.26,
+        0.73,
+        side * 0.77,
+        0.55,
+        -0.14,
+      ).rotation.x = 0.41;
+  }
+  if (!flyingCap) {
+    if (style.gear === "ears")
+      for (const side of [-1, 1])
+        block(
+          head,
+          orange,
+          0.35,
+          0.42,
+          0.3,
+          0.43 * side,
+          1.16,
+          0.13,
+        ).rotation.z = side * 0.19;
+    if (style.gear === "cap") {
+      block(head, orange, 1.38, 0.22, 1.18, 0, 1.14, 0);
+      block(head, orange, 1.38, 0.09, 0.55, 0, 1.08, 0.72);
+    }
+    if (style.gear === "sprout" || style.gear === "antenna") {
+      block(head, navy, 0.08, 0.42, 0.08, 0, 1.27, 0);
+      if (style.gear === "antenna")
+        block(head, mint, 0.24, 0.24, 0.24, 0, 1.52, 0);
+      else
+        for (const side of [-1, 1])
+          block(head, mint, 0.46, 0.17, 0.22, side * 0.2, 1.51, 0).rotation.z =
+            side * 0.45;
+    }
+    if (style.gear === "crown") {
+      block(head, mint, 1.19, 0.17, 0.85, 0, 1.14, 0);
+      for (const x of [-0.47, 0, 0.47])
+        block(head, mint, 0.24, 0.3, 0.22, x, 1.32, 0.32);
+    }
+  }
   const limbs = [-1, 1].map((side) => {
     const leg = group(pip, side * 0.26, 0.95, 0);
     block(leg, navy, 0.45, 0.75, 0.44, 0, -0.38, 0);

@@ -108,3 +108,33 @@ article {
 input {
   accent-color: #c0fb75;
 }
+.collection {
+  background: linear-gradient(125deg, #222832, #171b23);
+}
+.actor,
+.switch {
+  border: 1px solid #3e4452;
+  background: #171b24;
+  border-radius: 12px;
+  padding: 10px;
+}
+.actor:hover,
+.switch:hover,
+.actor[aria-pressed="true"],
+.switch[aria-pressed="true"] {
+  border-color: #c0fb75;
+  color: #c0fb75;
+  background: #25312a;
+}
+.catalog-list {
+  max-height: 420px;
+  overflow: auto;
+  margin-top: 12px;
+  scrollbar-color: #586478 #191d25;
+}
+.catalog-list article {
+  padding: 14px 6px;
+}
+.catalog-list p {
+  margin: 4px 0;
+}

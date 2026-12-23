@@ -55,3 +55,11 @@ Choose **Import JSON** and open an exported ROB storyboard file or an extracted 
 ### Flying cap preset
 
 Choose **Render flying cap** for the snowy route. The fixed five-shot sequence follows a runaway cap past mailboxes, reveals a tag, climbs a spiral stair and delivers the cap to a snowman. Use dialogue that fits these beats. Both render presets use the selected card’s dialogue. Neither interprets freeform actions or generates audio.
+
+## Character & title library
+
+Open **Character & title library** to browse eight original block characters and 24 editable scripts. Select visible titles or build a shortlist across filters, then start a batch. Each script includes five scenes. Change the character in a storyboard to update the action descriptions, chat prompt and local 3D model. Dialogue remains editable. The flying cap replaces top-mounted accessories during the winter sequence.
+
+The YouTube tab is a curated set of public search results collected on December 23, 2026. Titles and creator names link to the original listings. Hooks and casting suggestions are editorial interpretations, not a ranking or confirmation of playback or Shorts status. Source media is never downloaded. Follow a suggested character to explore original scripts.
+
+Use **Add a YouTube reference** to enter a watch, Shorts or youtu.be URL along with the channel, title and your story idea. Personal entries and favorites stay in the current browser profile. **Export library** saves a JSON reference catalog including these entries. For a file you can reopen as a ROB batch, select the desired scripts, start the batch and use **Export JSON**.

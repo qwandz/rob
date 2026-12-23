@@ -1,6 +1,55 @@
 // Indexed public YouTube metadata, collected 2026-12-23. Hooks are editorial interpretations.
 export const references: [string, string, string, string, string][] = [
   [
+    "G0Zu4faJv-U",
+    "World Craziest Troll OBBY Ending #shorts",
+    "SEOK RBLX",
+    "A last-second reversal at the finish line",
+    "Bolt",
+  ],
+  [
+    "-fB7PV9CJ64",
+    "🧠 9,999IQ TROLL roblox obby",
+    "RealRosa",
+    "A trick that requires some planning",
+    "Kiko",
+  ],
+  [
+    "WQnOxl-hvTo",
+    "I BECAME A PIZZA DELIVERY DRIVER IN ROBLOX #roblox #shorts",
+    "chod chog",
+    "A delivery on the first day of work",
+    "Pip",
+  ],
+  [
+    "4fl_T26oJfc",
+    "Your ADOPT ME Pet Based On Your ROBLOX STYLE!! 💗 #roblox #robloxshorts #shorts #fyp #adoptmeshorts",
+    "Fufu Plays",
+    "A companion picks an owner by outfit",
+    "Moss",
+  ],
+  [
+    "IhR3Qq21GxM",
+    "EVERY Transforming Pet In Adopt Me! #roblox #shorts #adoptme #adoptmeroblox",
+    "Cookie Cutter",
+    "A pet with a surprising second form",
+    "Moss",
+  ],
+  [
+    "kqdKajHwNRA",
+    "When you play hide and seek with mom😭 #roblox #shorts #robloxanimation #usa",
+    "Mashles",
+    "The one person who knows every hiding place",
+    "Nori",
+  ],
+  [
+    "sUqb_Hie-hY",
+    "When Lil bro keeps following you in Hide and seek💀😭 #roblox #shorts #robloxanimation #usa",
+    "Mashles",
+    "An accidental tagalong reveals a hiding spot",
+    "Kiko",
+  ],
+  [
     "Nv28LD_T7_A",
     "Playing a 2 player obby be like😭 #roblox #robloxshorts",
     "AdooRoblox",

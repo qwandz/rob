@@ -3,6 +3,11 @@ import { useState, useEffect, useRef } from "react";
 import { createStore, set, del, values } from "idb-keyval";
 import {
   fromImage,
+  kinds,
+  faces,
+  changeKind,
+  moods,
+  type Kind,
   preset,
   shapes,
   builds,
@@ -147,6 +152,9 @@ export function ModelCard({
         image,
         model: {
           ...(await fromImage(image, index)),
+          kind: m?.kind,
+          look: m?.look,
+          mood: m?.mood,
           build: m?.build,
           gear: m?.gear,
         },
@@ -270,6 +278,60 @@ export function ModelCard({
               </button>
             )}
           </div>
+          <label>
+            Character type
+            <select
+              aria-label={role + " type"}
+              value={m.kind ?? ""}
+              onChange={(e) =>
+                patch({
+                  model: changeKind(
+                    m,
+                    (e.target.value || undefined) as Kind | undefined,
+                  ),
+                })
+              }
+            >
+              <option value="">Classic</option>
+              {kinds.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          {m.kind && (
+            <>
+              <label>
+                Face style
+                <select
+                  aria-label={role + " face style"}
+                  value={m.look}
+                  onChange={(e) =>
+                    patch({ model: { ...m, look: e.target.value } })
+                  }
+                >
+                  {faces[m.kind].map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Expression
+                <select
+                  aria-label={role + " expression"}
+                  value={m.mood}
+                  onChange={(e) =>
+                    patch({
+                      model: { ...m, mood: e.target.value as Model["mood"] },
+                    })
+                  }
+                >
+                  {moods.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           <label>
             Body
             <select

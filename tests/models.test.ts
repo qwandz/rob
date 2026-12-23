@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Box3, Vector3 } from "three";
 import {
+  kinds,
+  faces,
+  moods,
+  changeKind,
   preset,
   analyse,
   shapes,
@@ -86,6 +90,26 @@ test("randomise changes silhouette and palette without mutating a saved model", 
       const bounds = new Box3().setFromObject(actor.root);
       assert.ok(bounds.min.y < 0.2 && bounds.max.y > 2.6);
       actor.dispose();
+    }
+  }
+});
+test("all character faces support expressions, saved models and type-preserving randomise", () => {
+  for (const kind of kinds) {
+    const base = changeKind(preset(0), kind);
+    for (const look of faces[kind]) {
+      const next = randomModel({ ...base, look });
+      assert.equal(next.kind, kind);
+      assert.notEqual(next.look, look);
+      assert.ok(faces[kind].includes(next.look!));
+      for (const mood of moods) {
+        const m = { ...base, look, mood };
+        const actor = rig(JSON.parse(JSON.stringify(m)));
+        actor.pose(0.1, true);
+        actor.pose(0.5, false);
+        const bounds = new Box3().setFromObject(actor.head);
+        assert.ok(Number.isFinite(bounds.max.z) && bounds.max.z > 0.6, look);
+        actor.dispose();
+      }
     }
   }
 });

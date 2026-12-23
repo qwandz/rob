@@ -14,6 +14,15 @@ Set ROB_OWNER_PASSWORD to a unique random password of at least 16 ASCII characte
 
 Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and column estimates (1–10 each, fallback 5). Equal cells include gutters. Changing dimensions clears edits. Select cards, add short concepts and export JSON before refreshing. Screenshots and drafts stay in memory until you explicitly save a snapshot. No upload endpoint, paid inference, spending or publishing. The mock planner uses five templates with keyword matching and card-specific settings and props. Similar concepts can produce similar stories. English OCR is available. The mock planner does not interpret images.
 
+## Make clips without a video API
+
+1. Upload a grid or import storyboard JSON. Select cards and create a plan.
+2. Optional — expand **Write scripts with your chat subscription**. Copy a prompt for up to five concepts into your usual chat app, paste the JSON reply into ROB and review before applying. If concepts are missing, enable grid positions and attach your original cropped grid manually in chat. ROB never uploads the screenshot. This manual workflow needs no third-party key or account connection. You decide what to share. Your chat plan's usage limits apply.
+3. Save a snapshot after editing. Open **Render videos**. Start with one 360 × 640 draft at 15 fps. HD uses 720 × 1280 at 30 fps without the draft badge. Both use a local 3D renderer, captioned and silent. The renderer makes no video API requests. The optional paid estimate panel only checks the published catalog when clicked.
+4. Choose Courier for scripted camera cues (Run, Wide, Inspect, Jump, Reveal). Flying cap always uses its own five shots. Auto selects Flying cap for hat, cap or snowman in the title or concept. Freeform scene text does not create custom 3D assets.
+5. The queue runs one clip at a time. Leave the tab open and the computer awake. Stop cancels the active clip. To resume, reopen the same snapshot or JSON on this device, choose the same quality and preset, then render the remaining clips. Completed videos are unencrypted in this browser profile until removed or evicted. Caption, camera, quality or animation changes may require another render. Old versions use storage until deleted or site data is cleared.
+6. Download individual clips or a **Video ZIP** of selected completed clips up to 160 MB per ZIP. Larger batches can be split using checkboxes. Download before deleting local copies. MP4 requires an H.264 WebCodecs encoder, with VP9 WebM as fallback. No AI inference fees apply. Your device does the rendering and normal hosting costs may apply.
+
 ## Local tools
 
 - **Scan selected text** runs Tesseract in the browser, one selected cell at a time. Review confidence and use a suggestion or type an original concept. The app downloads its own worker, English data and engine from the same origin. npm run dev and npm run build prepare these assets automatically.
@@ -29,13 +38,13 @@ The initial SQL migration is for a future empty PostgreSQL database and is not r
 
 ## 3D timing preview
 
-Open a storyboard and choose **Render 3D draft**. The browser builds a silent 30-second vertical clip locally, with five fixed camera moves, a block courier and captions from the current dialogue fields. Use this to review pacing. The test animation does not interpret camera, prop, action or sound instructions. It is not a finished Short.
+Open a storyboard and choose **Render 3D draft**. The browser builds a silent 30-second vertical clip locally, with five fixed camera moves, a block courier and captions from the current dialogue fields. Use this to review pacing. The courier reads exact camera cues. Freeform prop, action and sound instructions are ignored. It is not a finished Short.
 
 This preview needs WebGL 2 and a WebCodecs encoder (HTTPS or localhost). It targets H.264 MP4 and falls back to VP9 WebM. Drafts are 360 × 640 at 15 fps. Keep the tab open during encoding. Download before closing the dialog. Snapshots and ZIPs exclude rendered movies.
 
 ## Estimate video costs
 
-From Review storyboards, expand Video cost estimate. The owner-only API checks the public Vercel AI Gateway catalog when requested. It filters advertised reference-to-video operations, six-second duration and 9:16 ratios. These independent fields cannot guarantee a combination works together. Only simple, unique resolution-specific rates are used. Compare the first attempt to three attempts per shot. Figures exclude all other charges and do not authorize any spend. No API key, prompt, screenshot or user credentials are sent to the catalog.
+From Review storyboards, expand Optional paid video estimate. The owner-only API checks the public Vercel AI Gateway catalog when requested. It filters advertised reference-to-video operations, six-second duration and 9:16 ratios. These independent fields cannot guarantee a combination works together. Only simple, unique resolution-specific rates are used. Compare the first attempt to three attempts per shot. Figures exclude all other charges and do not authorize any spend. No API key, prompt, screenshot or user credentials are sent to the catalog.
 
 After building, run `node tests/check-access.mjs` to exercise anonymous and owner requests against an isolated production server on port 3169.
 

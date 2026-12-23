@@ -29,6 +29,8 @@ try {
   }
   for (const path of [
     "/",
+    "/tools",
+    "/audio/night.m4a",
     "/api/catalog",
     "/api/youtube?id=G0Zu4faJv-U",
     "/ocr/worker.js",

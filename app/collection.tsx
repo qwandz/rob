@@ -184,13 +184,13 @@ export function Collection({ start }: { start: (plans: Plan[]) => boolean }) {
       <summary>
         Character & title library{" "}
         <span className="text-sm font-normal text-slate-300">
-          　{cast.length} characters · {stories.length} original scripts ·{" "}
+          　{cast.length} characters · {stories.length} story seeds ·{" "}
           {all.length} YouTube references
         </span>
       </summary>
       <p>
-        Pick a character to filter both lists. Choose original scripts to start
-        a new batch without a screenshot.
+        Pick a character to filter both lists. Use titles as seeds for new
+        horror adventures in a new batch without a screenshot.
       </p>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 my-4">
         {cast.map((c, i) => (
@@ -489,7 +489,7 @@ export function Collection({ start }: { start: (plans: Plan[]) => boolean }) {
                     </p>
                   </label>
                   <button className="underline" onClick={() => begin([index])}>
-                    Use script
+                    Adapt title
                   </button>
                 </article>
               );

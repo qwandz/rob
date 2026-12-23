@@ -94,6 +94,7 @@ export async function clipKey(
   const value = JSON.stringify([
     "local-v2",
     settings,
+    ...(plan.night ? [plan.night] : []),
     plan.card,
     ...(actor(plan.hero.id).name === "Pip" ? [] : [actor(plan.hero.id).name]),
     plan.scenes.map((s) => [s.camera, s.line]),

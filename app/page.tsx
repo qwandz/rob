@@ -1,597 +1,428 @@
 "use client";
-import { Rehearsal } from "./rehearsal";
-import { rescuePlan, isRescue } from "./episode";
-import { Collection } from "./collection";
-import { cast, recast, actor } from "./cast";
-import { Queue } from "./queue";
-import { Scripts } from "./scripts";
-import { Quote } from "./quote";
-import { Preview } from "./preview";
-import { useEffect, useState, useRef } from "react";
-import { grid, detect, mockPlan } from "./planner";
-import { manifest, pack, parseDraft } from "./bundle";
-import { scan, type Reading } from "./ocr";
-import { Library } from "./library";
+import { useEffect, useRef, useState } from "react";
+import { adventure, worlds, script } from "./adventure";
+import { cast } from "./cast";
+import { board } from "./planner";
+import type { Plan } from "./bundle";
+import type { Mix } from "./episode";
+import { Screening } from "./screening";
+
+const saveKey = "rob-adventure-v1";
+const quests = [
+  "Find a missing friend",
+  "Recover a stolen shadow",
+  "Escape a betrayal",
+];
+const paths = ["Runaway cart", "Broken bridge", "Falling lift"];
+const labels = ["Story", "Voice-over", "Export"];
+const filename = (p: Plan) =>
+  "ROB-" + p.title.replace(/[^a-zA-Z0-9]+/g, "-").slice(0, 80);
+function download(text: string, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([text], { type: "text/plain;charset=utf-8" }),
+  );
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
 export default function Studio() {
-  const [flyingCap, hat] = useState(false);
-  const [preview, view] = useState<ReturnType<typeof mockPlan> | null>(null);
-  const [ratio, aspect] = useState(1),
-    [src, image] = useState(""),
-    [dims, size] = useState([5, 5]),
-    [skip, omit] = useState<number[]>([]),
-    [ideas, edit] = useState<Record<number, string>>({}),
-    [error, warn] = useState(""),
-    [plans, set] = useState<ReturnType<typeof mockPlan>[]>([]);
-  const seq = useRef(0);
-  const [readings, read] = useState<Record<number, Reading>>({});
-  const [progress, show] = useState("");
-  const job = useRef<AbortController | null>(null);
-  function cancel() {
-    job.current?.abort();
-    job.current = null;
-    show("");
-  }
-  async function recognize(titles: boolean) {
-    cancel();
-    const controller = new AbortController();
-    job.current = controller;
-    warn("");
-    let count = 0;
-    show("Loading English OCR…");
+  const [step, go] = useState(0),
+    [world, place] = useState(0),
+    [hero, choose] = useState("Echo"),
+    [mission, quest] = useState(0),
+    [route, path] = useState(1);
+  const [plan, set] = useState<Plan | null>(null),
+    [saved, status] = useState(""),
+    [ready, init] = useState(false);
+  const [hd, quality] = useState(true),
+    [mix, sound] = useState<Mix>("action"),
+    [captions, subs] = useState(false);
+  const [result, done] = useState<{ url: string; ext: string } | null>(null),
+    [progress, show] = useState(-1),
+    [error, warn] = useState("");
+  const running = progress >= 0;
+  const ctrl = useRef<AbortController | null>(null);
+  useEffect(() => {
     try {
-      await scan(
-        src,
-        r,
-        c,
-        selected,
-        titles,
-        controller.signal,
-        (i, result) => {
-          read((old) => ({ ...old, [i]: result }));
-          show("Read " + ++count + " / " + selected.length);
-        },
+      const previous = board.safeParse(
+        JSON.parse(localStorage.getItem(saveKey) || "null"),
       );
+      if (previous.success && previous.data.night) {
+        const p = previous.data;
+        set(p);
+        place(p.night!.world);
+        choose(p.hero.id);
+        quest(p.night!.plot);
+        path(p.night!.route);
+      }
+    } catch {
+      status("Browser storage unavailable");
+    }
+    init(true);
+    return () => ctrl.current?.abort();
+  }, []);
+  useEffect(() => {
+    if (!plan || !ready) return;
+    if (!board.safeParse(plan).success) {
+      status("Fill in every line to save");
+      return;
+    }
+    try {
+      localStorage.setItem(saveKey, JSON.stringify(plan));
+      status("Saved on this device");
+    } catch {
+      status("Download your script before leaving");
+    }
+  }, [ready, plan]);
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+  function change(n: number) {
+    warn("");
+    go(n);
+    window.scrollTo(0, 0);
+  }
+  function generate() {
+    const p = adventure(
+      quests[mission] + " · " + paths[route],
+      hero,
+      0,
+      1,
+      world,
+      mission,
+      route,
+    );
+    if (
+      plan &&
+      plan.title === p.title &&
+      plan.concept === p.concept &&
+      hero === plan.hero.id
+    ) {
+      change(1);
+      return;
+    }
+    if (
+      plan &&
+      JSON.stringify(plan.scenes) !==
+        JSON.stringify(
+          adventure(
+            plan.concept,
+            plan.hero.id,
+            0,
+            1,
+            plan.night!.world,
+            plan.night!.plot,
+            plan.night!.route,
+          ).scenes,
+        ) &&
+      !confirm(
+        "Replace the edited script? Download it first if you want to keep a copy.",
+      )
+    )
+      return;
+    set(p);
+    done(null);
+    change(1);
+  }
+  async function renderFilm() {
+    if (!plan || ctrl.current) return;
+    const controller = new AbortController();
+    ctrl.current = controller;
+    show(0);
+    warn("");
+    done(null);
+    try {
+      const { render } = await import("./render");
+      const file = await render(
+        board.parse(plan),
+        controller.signal,
+        show,
+        false,
+        hd,
+        false,
+        mix,
+        captions,
+      );
+      if (!controller.signal.aborted)
+        done({ url: URL.createObjectURL(file.blob), ext: file.ext });
     } catch {
       if (!controller.signal.aborted)
-        warn("Text scan failed. Retry or enter concepts manually.");
-    } finally {
-      if (job.current === controller) cancel();
-    }
-  }
-  function reset() {
-    cancel();
-    read({});
-    warn("");
-    omit([]);
-    edit({});
-    set([]);
-  }
-  async function load(file?: File) {
-    if (!file) return;
-    const id = ++seq.current;
-    if (
-      !["image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-      file.size > 10 * 1024 * 1024
-    )
-      return warn("Choose a PNG, JPEG or WebP up to 10 MB.");
-    try {
-      const b = await createImageBitmap(file);
-      if (id !== seq.current) {
-        b.close();
-        return;
-      }
-      if (b.width * b.height > 24000000) {
-        b.close();
-        throw Error();
-      }
-      const canvas = document.createElement("canvas"),
-        scale = Math.min(1, 1800 / Math.max(b.width, b.height));
-      canvas.width = Math.max(1, Math.round(b.width * scale));
-      canvas.height = Math.max(1, Math.round(b.height * scale));
-      const ctx = canvas.getContext("2d")!;
-      ctx.drawImage(b, 0, 0, canvas.width, canvas.height);
-      b.close();
-      size(
-        detect(
-          ctx.getImageData(0, 0, canvas.width, canvas.height).data,
-          canvas.width,
-          canvas.height,
-        ),
-      );
-      aspect(canvas.width / canvas.height);
-      image(canvas.toDataURL());
-      reset();
-      warn("");
-    } catch {
-      if (id === seq.current)
         warn(
-          "Cannot decode image. Try a smaller screenshot under 24 megapixels.",
+          "Could not render. Try a draft in desktop Chrome with hardware acceleration enabled.",
         );
+    } finally {
+      ctrl.current = null;
+      show(-1);
     }
   }
-  useEffect(() => {
-    const paste = (e: ClipboardEvent) => load(e.clipboardData?.files[0]);
-    window.addEventListener("paste", paste);
-    return () => window.removeEventListener("paste", paste);
-  }, []);
-  const [r, c] = dims,
-    cards = grid(r, c),
-    selected = cards.flatMap((_, i) => (skip.includes(i) ? [] : [i]));
-  const usable = selected.filter(
-    (i) =>
-      !ideas[i]?.trim() && readings[i]?.text && readings[i].confidence >= 80,
+  const same =
+    plan &&
+    plan.hero.id === hero &&
+    plan.night?.world === world &&
+    plan.night.plot === mission &&
+    plan.night.route === route;
+  const scriptButton = plan && (
+    <button
+      className="outlineBtn"
+      onClick={() => download(script(plan), filename(plan) + ".txt")}
+    >
+      ↓ Script (.txt)
+    </button>
   );
-  async function importDraft(file?: File) {
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024)
-      return warn("Choose a ROB JSON export under 2 MB.");
-    const id = ++seq.current;
-    try {
-      const batch = parseDraft(await file.text());
-      if (id !== seq.current) return;
-      if (
-        (src || plans.length) &&
-        !confirm(
-          "Replace this workspace with the imported batch? Save any changes first.",
-        )
-      )
-        return;
-      reset();
-      image("");
-      size(batch.grid);
-      set(batch.plans);
-    } catch {
-      warn(
-        "Could not import this file. Select a valid ROB storyboard JSON or extracted manifest.json.",
-      );
-    }
-  }
-  function download(zip = false) {
-    try {
-      const data = manifest(plans, dims);
-      const a = document.createElement("a");
-      const blob = zip
-        ? new Blob([new Uint8Array(pack(data))], { type: "application/zip" })
-        : new Blob([JSON.stringify(data, null, 2)], {
-            type: "application/json",
-          });
-      a.href = URL.createObjectURL(blob);
-      a.download = "rob-storyboards." + (zip ? "zip" : "json");
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      warn("");
-    } catch {
-      warn("Fill in all scene and title fields before exporting.");
-    }
-  }
   return (
-    <main className="mx-auto max-w-6xl px-6 pb-20">
-      {preview && (
-        <Preview
-          flyingCap={flyingCap}
-          plan={preview}
-          close={() => view(null)}
-        />
-      )}
-      <header className="flex items-center justify-between py-6 border-b border-white/10">
-        <strong className="text-2xl tracking-tight">◩ ROB</strong>
-        <small>● MOCK MODE　 /　 $0.00</small>
+    <main className="director">
+      <header>
+        <strong>
+          <span>◩</span> ROB
+        </strong>
+        <nav aria-label="Progress">
+          {labels.map((l, i) => (
+            <span key={l} aria-current={step === i ? "step" : undefined}>
+              <b>{i + 1}</b>
+              {l}
+            </span>
+          ))}
+        </nav>
+        <a
+          href="/tools"
+          onClick={(e) => {
+            if (running && !confirm("Leave this page and stop the render?"))
+              e.preventDefault();
+          }}
+        >
+          Batch tools →
+        </a>
       </header>
-      <section className="my-12 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <small>STUDIO　 /　 NEW BATCH</small>
-          <h1>
-            {plans.length
-              ? "Review storyboards"
-              : src
-                ? "Check the grid"
-                : "Plan your Shorts"}
-          </h1>
-        </div>
-        <label className="cursor-pointer rounded-lg border border-white/40 px-4 py-3 focus-within:outline">
-          Import JSON
-          <input
-            className="sr-only"
-            type="file"
-            accept=".json,application/json"
-            onChange={(e) => {
-              importDraft(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </label>
-        <label className="btn">
-          {src ? "Replace screenshot" : "Choose screenshot"} ↑
-          <input
-            className="sr-only"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={(e) => {
-              load(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </label>
-      </section>
-      <section className="mb-5 rounded-2xl bg-gradient-to-r from-indigo-950 to-slate-800 p-6">
-        <small>NEW EPISODE　 /　 30 SECONDS</small>
-        <h2>Sky Rescue · I Stole Its Last Battery</h2>
-        <p>
-          Outrun a drone, save it from a crash and take a leap of faith.
-          Includes instrumental music and timed effects. Record your own
-          narration over the export.
-        </p>
-        <button
-          className="btn"
-          onClick={() => {
-            if (
-              (src || plans.length) &&
-              !confirm("Replace the current batch? Save your edits first.")
-            )
-              return;
-            seq.current++;
-            reset();
-            image("");
-            size([1, 1]);
-            set([rescuePlan()]);
-          }}
-        >
-          Load Sky Rescue
-        </button>
-      </section>
-      <Collection
-        start={(batch) => {
-          if (
-            (src || plans.length) &&
-            !confirm("Start a new library batch? Save any current edits first.")
-          )
-            return false;
-          seq.current++;
-          reset();
-          image("");
-          const width = Math.min(5, batch.length);
-          size([Math.ceil(batch.length / width), width]);
-          set(batch);
-          return true;
-        }}
-      />
-      <Library
-        draft={{ src, ratio, dims, skip, ideas, plans, readings }}
-        restore={(d) => {
-          seq.current++;
-          reset();
-          image(d.src);
-          aspect(d.ratio);
-          size(d.dims);
-          omit(d.skip);
-          edit(d.ideas);
-          set(d.plans);
-          read(d.readings);
-        }}
-      />
-      {error && <p role="alert">{error}</p>}
-      {!src && !plans.length ? (
-        <div
-          className="drop"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            load(e.dataTransfer.files[0]);
-          }}
-        >
-          <div className="tiles">
-            {Array.from({ length: 9 }, (_, i) => (
-              <i key={i} />
-            ))}
-          </div>
-          <h2>Drop a thumbnail grid or paste with Ctrl + V</h2>
-          <p>PNG, JPEG or WebP · Up to 10 MB · Processed locally</p>
-        </div>
-      ) : plans.length ? (
-        <>
-          <div className="bar">
+      {step === 0 ? (
+        <section>
+          <div className="heading">
+            <div>
+              <small>40 SEC　 /　 9:16　 /　 HORROR</small>
+              <h1>Build an adventure</h1>
+            </div>
             <button
+              className="outlineBtn"
               onClick={() => {
-                if (
-                  confirm(
-                    "Leave these storyboards? Unsaved edits will be discarded.",
-                  )
-                ) {
-                  set([]);
-                  warn("");
-                }
+                const pick = (n: number) =>
+                  (n + 1 + Math.floor(Math.random() * 2)) % 3;
+                place(pick(world));
+                quest(pick(mission));
+                path(pick(route));
+                choose(cast[Math.floor(Math.random() * cast.length)].name);
               }}
             >
-              {src ? "← Edit cards" : "Close batch"}
-            </button>
-            <button className="btn" onClick={() => download()}>
-              Export JSON ↓
-            </button>
-            <button className="btn" onClick={() => download(true)}>
-              Download ZIP ↓
+              Surprise me
             </button>
           </div>
-          <p>
-            Mock drafts · Edit before export. ZIP includes storyboards, draft
-            metadata and scene-timed SRT captions.
-          </p>
-          <Queue plans={plans} />
-          {!plans.some(isRescue) && (
-            <Scripts
-              dims={src ? dims : undefined}
-              key={plans.map((p) => p.card).join(",")}
-              plans={plans}
-              update={set}
-            />
-          )}
-          <Quote count={plans.length} />
-          {plans.map((b, i) => (
-            <details key={b.card} open={i === 0}>
-              <summary>
-                #{b.card}　{b.title}
-              </summary>
-              <div className="bar">
-                <button
-                  className="btn"
-                  onClick={() => {
-                    hat(false);
-                    view(b);
-                  }}
-                >
-                  Render 3D draft
-                </button>
-                <button
-                  className="underline"
-                  onClick={() => {
-                    hat(true);
-                    view(b);
-                  }}
-                >
-                  Render flying cap
-                </button>
-                <span>Music · 360 × 640 · 15 fps</span>
-              </div>
-              <label>
-                Character{" "}
-                <select
-                  aria-label={"Character for card " + b.card}
-                  value={actor(b.hero.id).name}
-                  onChange={(e) =>
-                    set(
-                      plans.map((item) =>
-                        item === b ? recast(item, e.target.value) : item,
-                      ),
-                    )
-                  }
-                >
-                  {cast.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name} · {c.role}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="block mt-4">
-                Title
-                <input
-                  maxLength={200}
-                  value={b.title}
-                  onChange={(e) =>
-                    set(
-                      plans.map((item) =>
-                        item === b ? { ...b, title: e.target.value } : item,
-                      ),
-                    )
-                  }
-                />
-              </label>
-              <p>
-                {b.hero.id} · {b.hero.look}
-              </p>
-              <Rehearsal plan={b} />
-              {b.scenes.map((s) => (
-                <article key={s.start}>
-                  <small>
-                    {s.start}–{s.start + 6}s　 /　 {s.camera}
-                  </small>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {(["action", "line", "camera", "sound"] as const).map(
-                      (field) => (
-                        <label key={field}>
-                          {field === "line" ? "Dialogue" : field}
-                          <input
-                            maxLength={300}
-                            value={s[field]}
-                            onChange={(e) =>
-                              set(
-                                plans.map((item) =>
-                                  item === b
-                                    ? {
-                                        ...b,
-                                        scenes: b.scenes.map((shot) =>
-                                          shot === s
-                                            ? {
-                                                ...shot,
-                                                [field]: e.target.value,
-                                              }
-                                            : shot,
-                                        ),
-                                      }
-                                    : item,
-                                ),
-                              )
-                            }
-                          />
-                        </label>
-                      ),
-                    )}
-                  </div>
-                </article>
-              ))}
-            </details>
-          ))}
-        </>
-      ) : (
-        <>
-          <p>
-            Check estimated rows and columns first. Changing the grid resets
-            edits. Scan English text locally, then review suggestions. For a
-            grid with labels beneath the thumbnails, choose the title scan. Tiny
-            text may be inaccurate.
-          </p>
-          <div className="bar">
-            {["Rows", "Columns"].map((name, k) => (
-              <label key={name}>
-                {name}{" "}
-                <select
-                  value={dims[k]}
-                  onChange={(e) => {
-                    size(k ? [r, +e.target.value] : [+e.target.value, c]);
-                    reset();
-                  }}
-                >
-                  {Array.from({ length: 10 }, (_, i) => (
-                    <option key={i}>{i + 1}</option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            {progress ? (
-              <button onClick={cancel}>{progress} · Cancel</button>
-            ) : (
-              <>
-                <button
-                  disabled={!selected.length}
-                  onClick={() => recognize(true)}
-                >
-                  Scan titles below images
-                </button>
-                <button
-                  disabled={!selected.length}
-                  onClick={() => recognize(false)}
-                >
-                  Scan selected text
-                </button>
-              </>
-            )}
-            <button
-              disabled={!!progress}
-              onClick={() => omit(skip.length ? [] : cards.map((_, i) => i))}
-            >
-              {skip.length ? "Select all" : "Clear all"}
-            </button>
-            <button
-              className="btn"
-              disabled={!!progress || !selected.length}
-              onClick={() =>
-                set(
-                  selected.map((i) =>
-                    mockPlan(i, ideas[i]?.trim() || "Card " + (i + 1)),
-                  ),
-                )
-              }
-            >
-              Plan {selected.length} Shorts →
-            </button>
-          </div>
-          {!progress && usable.length > 0 && (
-            <div className="bar">
+          <div className="worlds">
+            {worlds.map((w, i) => (
               <button
-                className="underline"
-                onClick={() =>
-                  edit({
-                    ...ideas,
-                    ...Object.fromEntries(
-                      usable.map((i) => [i, readings[i].text]),
-                    ),
-                  })
-                }
+                key={w}
+                aria-pressed={world === i}
+                onClick={() => place(i)}
               >
-                Fill {usable.length} empty concepts with OCR ≥ 80%
+                <img
+                  src={"/worlds/" + i + ".webp"}
+                  alt=""
+                  width={640}
+                  height={400}
+                />
+                <strong>{w}</strong>
+                <b aria-hidden>{world === i ? "✓" : ""}</b>
               </button>
-              <p>Review suggested text before planning.</p>
-            </div>
+            ))}
+          </div>
+          <div className="choices">
+            <label>
+              Hero
+              <select value={hero} onChange={(e) => choose(e.target.value)}>
+                {cast.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name} · {c.role}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Mission
+              <select value={mission} onChange={(e) => quest(+e.target.value)}>
+                {quests.map((q, i) => (
+                  <option key={q} value={i}>
+                    {q}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Escape route
+              <select value={route} onChange={(e) => path(+e.target.value)}>
+                {paths.map((p, i) => (
+                  <option key={p} value={i}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="foot">
+            <p>
+              10 scenes · 2 jump scares · Music and effects
+              <br />
+              You record the voices. Rendering runs on your device.
+            </p>
+            <button className="btn" disabled={!ready} onClick={generate}>
+              {same ? "Continue script" : "Generate story"}　→
+            </button>
+          </div>
+          {plan && !same && (
+            <button
+              className="back"
+              onClick={() => {
+                place(plan.night!.world);
+                quest(plan.night!.plot);
+                path(plan.night!.route);
+                choose(plan.hero.id);
+                change(1);
+              }}
+            >
+              Resume {plan.title} →
+            </button>
           )}
-          <div className="grid gap-4 grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
-            {cards.map((box, i) => (
-              <div key={i} style={{ opacity: skip.includes(i) ? 0.5 : 1 }}>
-                <label
-                  style={{ aspectRatio: (ratio * r) / c }}
-                  className="block relative cursor-pointer overflow-hidden rounded-lg"
+        </section>
+      ) : plan && step === 1 ? (
+        <section>
+          <div className="heading">
+            <div>
+              <button className="back" onClick={() => change(0)}>
+                ← Change story
+              </button>
+              <h1>Your voice-over</h1>
+              <p>
+                {plan.title} · {saved}
+              </p>
+            </div>
+            <div className="controls">
+              {scriptButton}
+              <button
+                className="btn"
+                disabled={!board.safeParse(plan).success}
+                onClick={() => change(2)}
+              >
+                Export video　→
+              </button>
+            </div>
+          </div>
+          <Screening
+            plan={plan}
+            edit={(index, value) => {
+              done(null);
+              set({
+                ...plan,
+                scenes: plan.scenes.map((s, i) =>
+                  i === index ? { ...s, line: value } : s,
+                ),
+              });
+            }}
+          />
+        </section>
+      ) : (
+        plan && (
+          <section>
+            <div className="heading">
+              <div>
+                <button
+                  className="back"
+                  disabled={running}
+                  onClick={() => change(1)}
                 >
-                  <img
-                    alt=""
-                    src={src}
-                    style={{
-                      width: c * 100 + "%",
-                      maxWidth: "none",
-                      transform:
-                        "translate(-" +
-                        box.x * 100 +
-                        "%,-" +
-                        box.y * 100 +
-                        "%)",
-                      clipPath:
-                        "inset(" + box.y * 100 + "% 0 0 " + box.x * 100 + "%)",
-                      position: "absolute",
-                    }}
-                  />
-                  <span className="relative bg-black/80 p-2">
+                  ← Edit voice-over
+                </button>
+                <h1>Export video</h1>
+              </div>
+              {scriptButton}
+            </div>
+            <div className="exportbox">
+              {result ? (
+                <video controls playsInline src={result.url} />
+              ) : (
+                <img src={"/worlds/" + world + ".webp"} alt={worlds[world]} />
+              )}
+              <div>
+                <h2>{plan.title}</h2>
+                <p>40 seconds · Vertical · No recorded voices</p>
+                <fieldset
+                  disabled={running}
+                  onChange={() => {
+                    done(null);
+                    warn("");
+                  }}
+                >
+                  <label>
+                    Quality
+                    <select
+                      value={hd ? "hd" : "draft"}
+                      onChange={(e) => quality(e.target.value === "hd")}
+                    >
+                      <option value="hd">HD · 720 × 1280 · 30 fps</option>
+                      <option value="draft">
+                        Draft · 360 × 640 · 15 fps with label
+                      </option>
+                    </select>
+                  </label>
+                  <label>
+                    Audio
+                    <select
+                      value={mix}
+                      onChange={(e) => sound(e.target.value as Mix)}
+                    >
+                      <option value="action">Music + effects</option>
+                      <option value="music">Music only</option>
+                      <option value="silent">Silent</option>
+                    </select>
+                  </label>
+                  <label>
                     <input
                       type="checkbox"
-                      disabled={!!progress}
-                      checked={!skip.includes(i)}
-                      onChange={() =>
-                        omit(
-                          skip.includes(i)
-                            ? skip.filter((j) => j !== i)
-                            : [...skip, i],
-                        )
-                      }
-                    />{" "}
-                    #{i + 1}
-                  </span>
-                </label>
-                <input
-                  aria-label={"Concept " + (i + 1)}
-                  maxLength={100}
-                  placeholder="Add concept…"
-                  value={ideas[i] ?? ""}
-                  onChange={(e) => edit({ ...ideas, [i]: e.target.value })}
-                />
-                {readings[i] && (
-                  <p className="wrap-anywhere">
-                    {readings[i].text ? (
-                      <>
-                        {readings[i].text}
-                        <br />
-                        {readings[i].confidence < 75 ? (
-                          <strong className="text-amber-300">Review · </strong>
-                        ) : null}
-                        OCR {readings[i].confidence}% ·{" "}
-                        <button
-                          className="underline"
-                          onClick={() =>
-                            edit({ ...ideas, [i]: readings[i].text })
-                          }
-                        >
-                          Use text
-                        </button>
-                      </>
-                    ) : (
-                      "No text found"
-                    )}
-                  </p>
+                      checked={captions}
+                      onChange={(e) => subs(e.target.checked)}
+                    />
+                    　Include dialogue captions
+                  </label>
+                </fieldset>
+                {running ? (
+                  <div role="status">
+                    <p>Rendering {progress}% · Keep this tab open</p>
+                    <progress max="100" value={progress} />
+                    <button
+                      className="back"
+                      onClick={() => ctrl.current?.abort()}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : result ? (
+                  <a
+                    className="btn"
+                    href={result.url}
+                    download={filename(plan) + "." + result.ext}
+                  >
+                    Download {result.ext.toUpperCase()} ↓
+                  </a>
+                ) : (
+                  <button className="btn" onClick={renderFilm}>
+                    Render video　→
+                  </button>
                 )}
+                {error && <p role="alert">{error}</p>}
               </div>
-            ))}
-          </div>
-        </>
+            </div>
+          </section>
+        )
       )}
-      <footer className="mt-8">
-        Dry run only · 5 scenes × 6 seconds · No paid generation · Save or
-        export before refreshing
-      </footer>
     </main>
   );
 }

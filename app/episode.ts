@@ -55,7 +55,8 @@ export function isRescue(p: { scenes: { camera: string }[] }) {
     "Escape|Vault|Choice|Fall|Rescue"
   );
 }
-export type Recording = "action" | "music" | "winter" | "courier" | "snow";
+export type Recording =
+  "action" | "music" | "winter" | "courier" | "snow" | "night" | "dread";
 export function recording(
   action: boolean,
   winter: boolean,

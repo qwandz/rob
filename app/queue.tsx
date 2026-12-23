@@ -27,10 +27,11 @@ export function Queue({ plans }: { plans: Plan[] }) {
     [progress, show] = useState(0);
   const controller = useRef<AbortController | null>(null);
   const [mix, music] = useState<Mix>("action"),
-    [captions, subtitles] = useState(true);
+    [captions, subtitles] = useState(!plans.some((p) => p.night));
   function options(p: Plan, m = mode, sound = mix, subs = captions) {
     const action = m === "rescue" || (m === "auto" && isRescue(p));
-    const winter = !action && (m === "winter" || (m === "auto" && flying(p)));
+    const winter =
+      !p.night && !action && (m === "winter" || (m === "auto" && flying(p)));
     const track = sound;
     return { action, winter, track, settings: [action, track, subs].join("/") };
   }
@@ -230,20 +231,22 @@ export function Queue({ plans }: { plans: Plan[] }) {
             <option value="draft">Draft · 360p · 15 fps</option>
             <option value="hd">HD · 720p · 30 fps</option>
           </select>
-          <select
-            aria-label="Animation preset"
-            disabled={working}
-            value={mode}
-            onChange={(e) => {
-              preset(e.target.value);
-              refresh(e.target.value, hd);
-            }}
-          >
-            <option value="auto">Auto by title and concept</option>
-            <option value="rescue">Sky Rescue</option>
-            <option value="courier">Courier</option>
-            <option value="winter">Flying cap</option>
-          </select>
+          {!plans.some((p) => p.night) && (
+            <select
+              aria-label="Animation preset"
+              disabled={working}
+              value={mode}
+              onChange={(e) => {
+                preset(e.target.value);
+                refresh(e.target.value, hd);
+              }}
+            >
+              <option value="auto">Auto</option>
+              <option value="rescue">Sky Rescue</option>
+              <option value="courier">Courier</option>
+              <option value="winter">Flying cap</option>
+            </select>
+          )}
         </div>
         <div className="bar">
           <select
@@ -277,11 +280,13 @@ export function Queue({ plans }: { plans: Plan[] }) {
           Effects follow the preset timing. Turn off captions and choose HD for
           a clean voice-over edit.
         </p>
-        <p>
-          Courier follows Run, Wide, Inspect, Jump and Reveal camera cues.
-          Flying cap and Sky Rescue use fixed motion. HD removes the draft
-          label.
-        </p>
+        {!plans.some((p) => p.night) && (
+          <p>
+            Courier follows Run, Wide, Inspect, Jump and Reveal camera cues.
+            Flying cap and Sky Rescue use fixed motion. HD removes the draft
+            label.
+          </p>
+        )}
         <div className="bar">
           <button
             disabled={working}
@@ -338,11 +343,13 @@ export function Queue({ plans }: { plans: Plan[] }) {
                 #{p.card} {p.title}
                 <br />
                 <small>
-                  {options(p).action
-                    ? "Sky Rescue"
-                    : options(p).winter
-                      ? "Flying cap"
-                      : "Courier"}
+                  {p.night
+                    ? "Adventure · 40s"
+                    : options(p).action
+                      ? "Sky Rescue"
+                      : options(p).winter
+                        ? "Flying cap"
+                        : "Courier"}
                 </small>
               </label>
               {ready.includes(p.card) ? (

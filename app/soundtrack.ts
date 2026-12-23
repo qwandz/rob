@@ -37,7 +37,11 @@ export async function soundtrack(
         if (packet.timestamp >= 0)
           await source.add(
             packet.clone({
-              duration: Math.min(packet.duration, 30 - packet.timestamp),
+              duration: Math.min(
+                packet.duration,
+                (mix === "night" || mix === "dread" ? 40 : 30) -
+                  packet.timestamp,
+              ),
             }),
             { decoderConfig: config },
           );

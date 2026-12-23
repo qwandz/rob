@@ -2,7 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { board } from "./planner";
 import type { Plan } from "./bundle";
-export function Preview({ plan, close }: { plan: Plan; close: () => void }) {
+export function Preview({
+  plan,
+  close,
+  flyingCap,
+}: {
+  flyingCap: boolean;
+  plan: Plan;
+  close: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, done] = useState<{ url: string; ext: string }>();
   const [progress, show] = useState(0);
@@ -20,7 +28,12 @@ export function Preview({ plan, close }: { plan: Plan; close: () => void }) {
         );
       try {
         const { render } = await import("./render");
-        const file = await render(parsed.data, controller.signal, show);
+        const file = await render(
+          parsed.data,
+          controller.signal,
+          show,
+          flyingCap,
+        );
         if (controller.signal.aborted) return;
         url = URL.createObjectURL(file.blob);
         done({ url, ext: file.ext });
@@ -37,7 +50,7 @@ export function Preview({ plan, close }: { plan: Plan; close: () => void }) {
       el.close();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [plan]);
+  }, [plan, flyingCap]);
   return (
     <dialog
       ref={dialog}
@@ -45,7 +58,7 @@ export function Preview({ plan, close }: { plan: Plan; close: () => void }) {
       className="m-auto max-w-md rounded-xl bg-slate-900 p-6 text-white backdrop:bg-black/80"
     >
       <small>LOCAL PREVIEW　 /　 #{plan.card}</small>
-      <h2>Courier test · 30 seconds</h2>
+      <h2>{flyingCap ? "Flying cap" : "Courier test"} · 30 seconds</h2>
       <p>
         Silent 3D timing test with your dialogue. Motion and props follow a
         fixed demo sequence.

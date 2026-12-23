@@ -42,3 +42,7 @@ After building, run `node tests/check-access.mjs` to exercise anonymous and owne
 ## Resume a storyboard export
 
 Choose **Import JSON** and open an exported ROB storyboard file or an extracted manifest.json up to 2 MB. This restores the selected plans and titles without a screenshot. Save a snapshot, edit scripts, render the courier timing test or export another ZIP. Only five-scene, zero-spend mock-v1 drafts are accepted. Importing never runs a job.
+
+### Flying cap preset
+
+Choose **Render flying cap** for the snowy route. The fixed five-shot sequence follows a runaway cap past mailboxes, reveals a tag, climbs a spiral stair and delivers the cap to a snowman. Use dialogue that fits these beats. Both render presets use the selected card’s dialogue. Neither interprets freeform actions or generates audio.

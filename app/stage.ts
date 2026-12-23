@@ -1,3 +1,4 @@
+import { winter } from "./winter";
 import * as T from "three";
 import type { Plan } from "./bundle";
 const palettes = [
@@ -7,7 +8,7 @@ const palettes = [
   [0x76d7d2, 0x247069, 0xffea65],
   [0xffae80, 0x8c4960, 0x93dfff],
 ];
-export function stage(plan: Plan) {
+export function stage(plan: Plan, flyingCap = false) {
   const [sky, base, accent] = palettes[(plan.card - 1) % 5];
   const scene = new T.Scene();
   scene.background = new T.Color(sky);
@@ -112,7 +113,18 @@ export function stage(plan: Plan) {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.024;
   scene.add(shadow);
+  const winterScene = flyingCap
+    ? winter(scene, camera, block, pip, head, limbs, shadow)
+    : null;
+  if (winterScene)
+    for (const obj of [city, floor, gate, parcel, ...motes])
+      obj.visible = false;
   function draw(time: number) {
+    if (winterScene) {
+      winterScene(time);
+      renderer.render(scene, camera);
+      return renderer.domElement;
+    }
     const shot = Math.min(4, Math.floor(time / 6)),
       t = time % 6,
       u = t / 6;

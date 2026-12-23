@@ -25,3 +25,9 @@ Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and colum
 Run npm test, npm run build, then npm run lint (TypeScript). npm run format formats app and tests. CI uses the same Node version. For a private Vercel preview use the Next.js preset, set the owner secret separately in each environment and enable deployment protection. No deployment is required.
 
 The initial SQL migration is for a future empty PostgreSQL database and is not run by the app. Durable storage, database integration, production access controls, AI planning and rendering remain open. Keep live generation disabled pending approval.
+
+## 3D timing preview
+
+Open a storyboard and choose **Render 3D draft**. The browser builds a silent 30-second vertical clip locally, with five fixed camera moves, a block courier and captions from the current dialogue fields. Use this to review pacing. The test animation does not interpret camera, prop, action or sound instructions. It is not a finished Short.
+
+This preview needs WebGL 2 and a WebCodecs encoder (HTTPS or localhost). It targets H.264 MP4 and falls back to VP9 WebM. Drafts are 360 × 640 at 15 fps. Keep the tab open during encoding. Download before closing the dialog. Snapshots and ZIPs exclude rendered movies.

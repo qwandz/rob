@@ -1,0 +1,174 @@
+import * as T from "three";
+import type { Plan } from "./bundle";
+const palettes = [
+  [0x95c6ff, 0x5352bd, 0x75fff4],
+  [0x282559, 0x535885, 0xffdb6a],
+  [0x371745, 0x853c78, 0x75ffcc],
+  [0x76d7d2, 0x247069, 0xffea65],
+  [0xffae80, 0x8c4960, 0x93dfff],
+];
+export function stage(plan: Plan) {
+  const [sky, base, accent] = palettes[(plan.card - 1) % 5];
+  const scene = new T.Scene();
+  scene.background = new T.Color(sky);
+  scene.fog = new T.FogExp2(sky, 0.043);
+  const camera = new T.PerspectiveCamera(42, 9 / 16, 0.1, 65);
+  const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
+  renderer.setSize(360, 640, false);
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const cube = new T.BoxGeometry();
+  const mats = new Map<number, T.MeshStandardMaterial>();
+  function block(
+    parent: T.Object3D,
+    color: number,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+  ) {
+    if (!mats.has(color))
+      mats.set(color, new T.MeshStandardMaterial({ color, roughness: 0.72 }));
+    const mesh = new T.Mesh(cube, mats.get(color));
+    mesh.scale.set(w, h, d);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  }
+  function group(parent: T.Object3D, x = 0, y = 0, z = 0) {
+    const node = new T.Group();
+    parent.add(node);
+    node.position.set(x, y, z);
+    return node;
+  }
+  const sun = new T.DirectionalLight(0xfff0d7, 2.4);
+  sun.position.set(-5, 9, 4);
+  scene.add(sun, new T.HemisphereLight(0xfffaff, 0xaba7ff, 1.8));
+  const rim = new T.DirectionalLight(accent, 2);
+  rim.position.set(1, 2, -4);
+  scene.add(rim);
+  const navy = 0x17203c,
+    white = 0xf5f2e7,
+    mint = 0x3dedba,
+    orange = 0xff722d;
+  const city = group(scene);
+  for (let i = 0; i < 36; i++) {
+    const h = 3 + ((i * 37 + plan.card * 7) % 17);
+    const x = (i % 2 ? 1 : -1) * (4 + ((i * 7) % 13));
+    const z = 8 - i * 1.35;
+    block(city, base, 2, h, 2, x, h / 2 - 9, z);
+    block(city, accent, 2.04, 0.22, 2.04, x, h - 9.5, z);
+  }
+  const floor = group(scene);
+  for (let j = -5; j <= 6; j++) {
+    block(floor, base, 4, 0.65, 1.94, 0, -0.34, j * 2);
+    for (const x of [-1.84, 1.84])
+      block(floor, accent, 0.13, 0.06, 1.82, x, 0, j * 2);
+  }
+  const gate = group(scene, 0, 0, -4);
+  for (const side of [-1, 1]) {
+    block(gate, navy, 0.56, 4.8, 0.56, side * 1.85, 2.4, 0);
+    block(gate, accent, 0.14, 4.8, 0.6, side * 1.58, 2.4, 0);
+  }
+  block(gate, navy, 4.3, 0.55, 0.6, 0, 4.6, 0);
+  block(gate, accent, 2.8, 0.11, 0.62, 0, 4.6, 0);
+  const pip = group(scene);
+  const body = group(pip, 0, 0.92, 0);
+  block(body, orange, 1.05, 1, 0.65, 0, 0.55, 0);
+  block(body, navy, 0.97, 0.72, 0.44, 0, 0.56, -0.52);
+  block(body, white, 0.39, 0.26, 0.08, 0, 0.65, 0.36);
+  block(body, mint, 0.26, 0.12, 0.1, 0, 0.65, 0.38);
+  const head = group(body, 0, 1.08, 0);
+  block(head, white, 1.24, 1.1, 1.06, 0, 0.55, 0);
+  block(head, navy, 1.15, 0.66, 0.23, 0, 0.53, 0.52);
+  for (const x of [-0.24, 0.24])
+    block(head, mint, 0.12, 0.24, 0.05, x, 0.54, 0.65);
+  block(head, orange, 0.15, 0.4, 0.4, -0.66, 0.47, 0);
+  block(head, orange, 0.15, 0.4, 0.4, 0.66, 0.47, 0);
+  const limbs = [-1, 1].map((side) => {
+    const leg = group(pip, side * 0.26, 0.95, 0);
+    block(leg, navy, 0.45, 0.75, 0.44, 0, -0.38, 0);
+    block(leg, white, 0.48, 0.25, 0.69, 0, -0.825, 0.1);
+    const arm = group(body, side * 0.71, 0.92, 0);
+    block(arm, orange, 0.34, 0.61, 0.48, 0, -0.26, 0);
+    block(arm, navy, 0.36, 0.33, 0.5, 0, -0.71, 0);
+    return { side, arm, leg };
+  });
+  const parcel = group(scene);
+  block(parcel, accent, 0.76, 0.76, 0.76, 0, 0, 0);
+  block(parcel, navy, 0.14, 0.77, 0.77, 0, 0, 0);
+  block(parcel, navy, 0.77, 0.14, 0.77, 0, 0, 0);
+  const motes = Array.from({ length: 18 }, () =>
+    block(scene, accent, 0.09, 0.09, 0.09, 0, 0, 0),
+  );
+  const shadowGeometry = new T.CircleGeometry(0.83, 24);
+  const shadowMat = new T.MeshBasicMaterial({
+    color: 0x10102a,
+    transparent: true,
+    opacity: 0.32,
+  });
+  const shadow = new T.Mesh(shadowGeometry, shadowMat);
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.024;
+  scene.add(shadow);
+  function draw(time: number) {
+    const shot = Math.min(4, Math.floor(time / 6)),
+      t = time % 6,
+      u = t / 6;
+    const run = shot === 0 || shot === 3;
+    const stride = Math.sin(time * 10);
+    const jump = shot === 3 ? Math.max(0, 1 - ((t - 3) / 1.2) ** 2) * 1.95 : 0;
+    floor.position.z = run ? -((time * 4) % 2) : 0;
+    pip.position.y = jump + (run ? Math.abs(stride) * 0.115 : 0);
+    body.position.y = 0.92 + 0.03 * Math.sin(time * 4);
+    body.rotation.z = 0.03 * Math.sin(time * 6);
+    head.rotation.y = 0.17 * Math.sin(time * 2);
+    head.rotation.x = shot === 2 ? 0.22 : 0;
+    for (const { side, arm, leg } of limbs) {
+      leg.rotation.x = run ? side * stride * 0.74 : 0;
+      arm.rotation.x = run ? -side * stride * 0.77 : -1.14;
+      arm.rotation.z = side * (0.1 + jump * 0.55);
+    }
+    shadow.scale.setScalar(1 - jump * 0.22);
+    parcel.position.set(
+      run ? 0.96 : 0,
+      run ? 1.95 + jump : 1.55 + 0.12 * Math.sin(time * 3),
+      run ? 0.36 : 1.19,
+    );
+    parcel.rotation.set(0.16, time * 1.8, 0.14);
+    for (const [i, m] of motes.entries()) {
+      const a = i * 2.4 + time;
+      const radius = shot === 4 ? 0.65 + (t % 2) * 1.25 : 1.45;
+      m.position.set(
+        Math.sin(a) * radius,
+        ((time + i * 0.31) % 4) + 0.1,
+        Math.cos(a) * radius,
+      );
+      m.rotation.set(a, a, 0);
+    }
+    const shots = [
+      [2.4 - u * 2, 2.2, 7 - u, 1.5, 0],
+      [-3 + u * 1.5, 4, 8, 1.6, 0],
+      [0.9 - u * 1.8, 2.35, 4.55, 2, 0.75],
+      [4.6 - u * 3, 2 + jump * 0.45, 6.6, 1.6 + jump * 0.6, 0],
+      [-1.5 + u * 3, 2.35, 6.1 - u, 1.65, 0.3],
+    ];
+    const [x, y, z, lookY, lookZ] = shots[shot];
+    camera.position.set(x, y, z);
+    camera.lookAt(0, lookY, lookZ);
+    renderer.render(scene, camera);
+    return renderer.domElement;
+  }
+  return {
+    draw,
+    dispose() {
+      cube.dispose();
+      shadowGeometry.dispose();
+      shadowMat.dispose();
+      mats.forEach((m) => m.dispose());
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

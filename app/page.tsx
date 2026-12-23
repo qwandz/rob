@@ -1,10 +1,12 @@
 "use client";
+import { Preview } from "./preview";
 import { useEffect, useState, useRef } from "react";
 import { grid, detect, mockPlan } from "./planner";
 import { manifest, pack } from "./bundle";
 import { scan, type Reading } from "./ocr";
 import { Library } from "./library";
 export default function Studio() {
+  const [preview, view] = useState<ReturnType<typeof mockPlan> | null>(null);
   const [ratio, aspect] = useState(1),
     [src, image] = useState(""),
     [dims, size] = useState([5, 5]),
@@ -119,6 +121,7 @@ export default function Studio() {
   }
   return (
     <main className="mx-auto max-w-6xl px-6 pb-20">
+      {preview && <Preview plan={preview} close={() => view(null)} />}
       <header className="flex items-center justify-between py-6 border-b border-white/10">
         <strong className="text-2xl tracking-tight">◩ ROB</strong>
         <small>● MOCK MODE　 /　 $0.00</small>
@@ -208,6 +211,12 @@ export default function Studio() {
               <summary>
                 #{b.card}　{b.title}
               </summary>
+              <div className="bar">
+                <button className="btn" onClick={() => view(b)}>
+                  Render 3D draft
+                </button>
+                <span>Silent · 360 × 640 · 15 fps</span>
+              </div>
               <label>
                 Title
                 <input
@@ -392,7 +401,7 @@ export default function Studio() {
         </>
       )}
       <footer className="mt-8">
-        Dry run only · 5 scenes × 6 seconds · No media generation · Save or
+        Dry run only · 5 scenes × 6 seconds · No paid generation · Save or
         export before refreshing
       </footer>
     </main>

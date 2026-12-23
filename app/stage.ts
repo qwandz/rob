@@ -17,6 +17,7 @@ export function stage(
   flyingCap = false,
   scale = 1,
   action = false,
+  images?: (HTMLImageElement | null)[],
 ) {
   const [sky, base, accent] = palettes[(plan.card - 1) % 5];
   const scene = new T.Scene();
@@ -170,8 +171,21 @@ export function stage(
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.024;
   scene.add(shadow);
+  const disposals: (() => void)[] = [];
   const winterScene = plan.night
-    ? night(scene, camera, block, pip, body, head, limbs, shadow, plan.night)
+    ? night(
+        scene,
+        camera,
+        block,
+        pip,
+        body,
+        head,
+        limbs,
+        shadow,
+        plan.night,
+        images,
+        disposals,
+      )
     : action
       ? rescue(scene, camera, block, pip, body, head, limbs, shadow)
       : flyingCap
@@ -292,6 +306,7 @@ export function stage(
     draw,
     dispose() {
       if (scene.background instanceof T.Texture) scene.background.dispose();
+      disposals.forEach((fn) => fn());
       cube.dispose();
       shadowGeometry.dispose();
       shadowMat.dispose();

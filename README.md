@@ -31,3 +31,9 @@ The initial SQL migration is for a future empty PostgreSQL database and is not r
 Open a storyboard and choose **Render 3D draft**. The browser builds a silent 30-second vertical clip locally, with five fixed camera moves, a block courier and captions from the current dialogue fields. Use this to review pacing. The test animation does not interpret camera, prop, action or sound instructions. It is not a finished Short.
 
 This preview needs WebGL 2 and a WebCodecs encoder (HTTPS or localhost). It targets H.264 MP4 and falls back to VP9 WebM. Drafts are 360 × 640 at 15 fps. Keep the tab open during encoding. Download before closing the dialog. Snapshots and ZIPs exclude rendered movies.
+
+## Estimate video costs
+
+From Review storyboards, expand Video cost estimate. The owner-only API checks the public Vercel AI Gateway catalog when requested. It filters advertised reference-to-video operations, six-second duration and 9:16 ratios. These independent fields cannot guarantee a combination works together. Only simple, unique resolution-specific rates are used. Compare the first attempt to three attempts per shot. Figures exclude all other charges and do not authorize any spend. No API key, prompt, screenshot or user credentials are sent to the catalog.
+
+After building, run `node tests/check-access.mjs` to exercise anonymous and owner requests against an isolated production server on port 3169.

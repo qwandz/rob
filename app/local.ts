@@ -85,9 +85,15 @@ export function applyScripts(plans: Plan[], input: string) {
     });
   });
 }
-export async function clipKey(plan: Plan, cap: boolean, hd: boolean) {
+export async function clipKey(
+  plan: Plan,
+  cap: boolean,
+  hd: boolean,
+  settings = "",
+) {
   const value = JSON.stringify([
-    "local-v1",
+    "local-v2",
+    settings,
     plan.card,
     ...(actor(plan.hero.id).name === "Pip" ? [] : [actor(plan.hero.id).name]),
     plan.scenes.map((s) => [s.camera, s.line]),

@@ -1,4 +1,6 @@
 "use client";
+import { Rehearsal } from "./rehearsal";
+import { rescuePlan, isRescue } from "./episode";
 import { Collection } from "./collection";
 import { cast, recast, actor } from "./cast";
 import { Queue } from "./queue";
@@ -211,6 +213,32 @@ export default function Studio() {
           />
         </label>
       </section>
+      <section className="mb-5 rounded-2xl bg-gradient-to-r from-indigo-950 to-slate-800 p-6">
+        <small>NEW EPISODE　 /　 30 SECONDS</small>
+        <h2>Sky Rescue · I Stole Its Last Battery</h2>
+        <p>
+          Outrun a drone, save it from a crash and take a leap of faith.
+          Includes instrumental music and timed effects. Record your own
+          narration over the export.
+        </p>
+        <button
+          className="btn"
+          onClick={() => {
+            if (
+              (src || plans.length) &&
+              !confirm("Replace the current batch? Save your edits first.")
+            )
+              return;
+            seq.current++;
+            reset();
+            image("");
+            size([1, 1]);
+            set([rescuePlan()]);
+          }}
+        >
+          Load Sky Rescue
+        </button>
+      </section>
       <Collection
         start={(batch) => {
           if (
@@ -288,12 +316,14 @@ export default function Studio() {
             metadata and scene-timed SRT captions.
           </p>
           <Queue plans={plans} />
-          <Scripts
-            dims={src ? dims : undefined}
-            key={plans.map((p) => p.card).join(",")}
-            plans={plans}
-            update={set}
-          />
+          {!plans.some(isRescue) && (
+            <Scripts
+              dims={src ? dims : undefined}
+              key={plans.map((p) => p.card).join(",")}
+              plans={plans}
+              update={set}
+            />
+          )}
           <Quote count={plans.length} />
           {plans.map((b, i) => (
             <details key={b.card} open={i === 0}>
@@ -319,7 +349,7 @@ export default function Studio() {
                 >
                   Render flying cap
                 </button>
-                <span>Silent · 360 × 640 · 15 fps</span>
+                <span>Music · 360 × 640 · 15 fps</span>
               </div>
               <label>
                 Character{" "}
@@ -358,6 +388,7 @@ export default function Studio() {
               <p>
                 {b.hero.id} · {b.hero.look}
               </p>
+              <Rehearsal plan={b} />
               {b.scenes.map((s) => (
                 <article key={s.start}>
                   <small>

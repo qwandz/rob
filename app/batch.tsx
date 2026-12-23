@@ -1,4 +1,5 @@
 "use client";
+import { Thumbnails } from "./thumbnails";
 import { Rehearsal } from "./rehearsal";
 import { rescuePlan, isRescue } from "./episode";
 import { Collection } from "./collection";
@@ -175,7 +176,7 @@ export default function Studio() {
       )}
       <header className="flex items-center justify-between py-6 border-b border-white/10">
         <a href="/" className="text-lg font-bold">
-          ← Adventure studio
+          ← My stories
         </a>
         <small>BATCH TOOLS</small>
       </header>
@@ -186,8 +187,8 @@ export default function Studio() {
             {plans.length
               ? "Review storyboards"
               : src
-                ? "Check the grid"
-                : "Batch studio"}
+                ? "Browse thumbnails"
+                : "Thumbnail grid"}
           </h1>
         </div>
         <label className="cursor-pointer rounded-lg border border-white/40 px-4 py-3 focus-within:outline">
@@ -520,85 +521,15 @@ export default function Studio() {
               <p>Review suggested text before planning.</p>
             </div>
           )}
-          <div className="grid gap-4 grid-cols-2 md:grid-cols-4 lg:grid-cols-5">
-            {cards.map((box, i) => (
-              <div key={i} style={{ opacity: skip.includes(i) ? 0.5 : 1 }}>
-                <label
-                  style={{ aspectRatio: (ratio * r) / c }}
-                  className="block relative cursor-pointer overflow-hidden rounded-lg"
-                >
-                  <img
-                    alt=""
-                    src={src}
-                    style={{
-                      width: c * 100 + "%",
-                      maxWidth: "none",
-                      transform:
-                        "translate(-" +
-                        box.x * 100 +
-                        "%,-" +
-                        box.y * 100 +
-                        "%)",
-                      clipPath:
-                        "inset(" + box.y * 100 + "% 0 0 " + box.x * 100 + "%)",
-                      position: "absolute",
-                    }}
-                  />
-                  <span className="relative bg-black/80 p-2">
-                    <input
-                      type="checkbox"
-                      disabled={!!progress}
-                      checked={!skip.includes(i)}
-                      onChange={() =>
-                        omit(
-                          skip.includes(i)
-                            ? skip.filter((j) => j !== i)
-                            : [...skip, i],
-                        )
-                      }
-                    />{" "}
-                    #{i + 1}
-                  </span>
-                </label>
-                <input
-                  aria-label={"Concept " + (i + 1)}
-                  maxLength={100}
-                  placeholder="Add concept…"
-                  value={ideas[i] ?? ""}
-                  onChange={(e) => edit({ ...ideas, [i]: e.target.value })}
-                />
-                {readings[i] && (
-                  <p className="wrap-anywhere">
-                    {readings[i].text ? (
-                      <>
-                        {readings[i].text}
-                        <br />
-                        {readings[i].confidence < 75 ? (
-                          <strong className="text-amber-300">Review · </strong>
-                        ) : null}
-                        OCR {readings[i].confidence}% ·{" "}
-                        <button
-                          className="underline"
-                          onClick={() =>
-                            edit({ ...ideas, [i]: readings[i].text })
-                          }
-                        >
-                          Use text
-                        </button>
-                      </>
-                    ) : (
-                      "No text found"
-                    )}
-                  </p>
-                )}
-              </div>
-            ))}
-          </div>
+          <Thumbnails
+            key={r + "-" + c}
+            {...{ src, ratio, r, c, cards, skip, omit, ideas, edit, readings }}
+            locked={!!progress}
+          />
         </>
       )}
       <footer className="mt-8">
-        Dry run only · 5 scenes × 6 seconds · No paid generation · Save or
-        export before refreshing
+        Local rendering · Save or export before refreshing
       </footer>
     </main>
   );

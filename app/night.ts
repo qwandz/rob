@@ -1,3 +1,4 @@
+import { portrait } from "./portrait";
 import * as T from "three";
 type Block = (
   parent: T.Object3D,
@@ -30,6 +31,8 @@ export function night(
   limbs: { arm: T.Group; leg: T.Group; side: number }[],
   shadow: T.Mesh,
   { world, plot, route }: NonNullable<import("./bundle").Plan["night"]>,
+  images?: (HTMLImageElement | null)[],
+  disposals: (() => void)[] = [],
 ) {
   const dark = 0x10112a,
     stone = [0x384369, 0x246479, 0x653569][world],
@@ -223,6 +226,9 @@ export function night(
       ? block(pet, fire, 0.12, 0.23, 0.04, s * 0.16, 0.04, 0.49)
       : block(scene, fire, 0.22, 0.15, 0.11, s * 0.27, 2, -1),
   );
+  if (images?.[0]) portrait(head, images[0], 1.68, 0.6, disposals);
+  if (images?.[1]) portrait(pet, images[1], 1.52, 0, disposals);
+  if (images?.[2]) portrait(mask, images[2], 2.32, 0, disposals);
   return (time: number) => {
     const shot = Math.min(9, Math.floor(time / 4)),
       t = time - shot * 4,
@@ -362,6 +368,11 @@ export function night(
       pet.position.y = 1.6 - Math.sin(Math.PI * blast);
       pet.rotation.z = blast * Math.PI * 2;
     }
+    if (images?.[1] && plot === 1 && captive) {
+      pet.visible = true;
+      pet.position.z = 0.68;
+      pet.scale.setScalar(0.58);
+    }
     lamp.position.copy(pet.position);
     lamp.position.z += 0.95;
     lamp.intensity = shot === 7 ? 12 + 55 * Math.sin(Math.PI * blast) : 12;
@@ -406,7 +417,7 @@ export function night(
     shade.visible = shot === 9 && plot === 1;
     shade.position.z = 1 + u;
     eyes.forEach((e, i) => {
-      e.visible = shot === 9 && t > 2.8;
+      e.visible = shot === 9 && t > 2.8 && !(plot === 2 && images?.[1]);
       if (plot === 2) {
         if (e.visible) lamp.intensity = 1;
         return;

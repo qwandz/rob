@@ -3,9 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Plan } from "./bundle";
 export function Screening({
   plan,
+  media,
   edit,
 }: {
   plan: Plan;
+  media?: import("./projects").Media;
   edit: (index: number, value: string) => void;
 }) {
   const audio = useRef<HTMLAudioElement>(null),
@@ -38,7 +40,7 @@ export function Screening({
     import("./stage")
       .then(({ stage }) => {
         if (dead) return;
-        studio = stage(initial.current);
+        studio = stage(initial.current, false, 1, false, media?.images);
         host.current!.replaceChildren(studio.draw(0));
         sync();
         player.addEventListener("play", sync);
@@ -54,13 +56,19 @@ export function Screening({
       player.removeEventListener("seeked", sync);
       studio?.dispose();
     };
-  }, []);
+  }, [media]);
   useEffect(() => {
     const list = rows.current,
       el = list?.children[current] as HTMLElement | undefined;
     if (list && el && document.activeElement?.tagName !== "TEXTAREA")
       list.scrollTop = el.offsetTop - list.clientHeight * 0.32;
   }, [current]);
+  function playAt(at: number) {
+    const a = audio.current!;
+    a.currentTime = at;
+    select(Math.floor(at / 4));
+    void a.play().catch(() => {});
+  }
   const s = plan.scenes[current];
   return (
     <div className="screening">
@@ -72,6 +80,7 @@ export function Screening({
         </div>
         <audio
           ref={audio}
+          src={media?.url}
           preload="metadata"
           controls
           onTimeUpdate={(e) =>
@@ -81,6 +90,20 @@ export function Screening({
           <source src="/audio/night.m4a" type="audio/mp4" />
           <source src="/audio/night.webm" type="audio/webm" />
         </audio>
+        {media && (
+          <div className="audition">
+            {[
+              ["Scare 1", 9],
+              ["Chase", 12],
+              ["Scare 2", 25],
+              ["Escape", 29],
+            ].map(([label, t]) => (
+              <button type="button" key={label} onClick={() => playAt(+t)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <p>
           <b>{s.speaker}</b>　{s.line}
         </p>
@@ -91,14 +114,7 @@ export function Screening({
           {plan.scenes.map((cue, i) => (
             <article key={i} aria-current={current === i ? "step" : undefined}>
               <div>
-                <button
-                  onClick={() => {
-                    const a = audio.current!;
-                    a.currentTime = cue.start;
-                    select(i);
-                    void a.play().catch(() => {});
-                  }}
-                >
+                <button onClick={() => playAt(cue.start)}>
                   ▶ 0:{String(cue.start).padStart(2, "0")}
                 </button>
                 <strong>{cue.speaker}</strong> <span>{cue.camera}</span>

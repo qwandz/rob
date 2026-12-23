@@ -53,3 +53,38 @@ export async function soundtrack(
     },
   };
 }
+
+// Feed short sections alongside video so muxer backpressure stays bounded.
+import { AudioBufferSource } from "mediabunny";
+export function editedTrack(
+  mp4: boolean,
+  buffer: AudioBuffer,
+  signal: AbortSignal,
+) {
+  const source = new AudioBufferSource({
+    codec: mp4 ? "aac" : "opus",
+    bitrate: 128000,
+  });
+  let offset = 0;
+  return {
+    source,
+    async advance(until: number) {
+      while (offset < buffer.length && offset < until * buffer.sampleRate) {
+        signal.throwIfAborted();
+        const length = Math.min(12000, buffer.length - offset);
+        const chunk = new AudioBuffer({
+          length,
+          numberOfChannels: 2,
+          sampleRate: buffer.sampleRate,
+        });
+        for (let c = 0; c < 2; c++)
+          chunk
+            .getChannelData(c)
+            .set(buffer.getChannelData(c).subarray(offset, offset + length));
+        await source.add(chunk);
+        offset += length;
+      }
+    },
+    close() {},
+  };
+}

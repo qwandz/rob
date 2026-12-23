@@ -30,6 +30,8 @@ try {
   for (const path of [
     "/",
     "/tools",
+    "/quick",
+    "/mixer/effects.mp3",
     "/audio/night.m4a",
     "/api/catalog",
     "/api/youtube?id=G0Zu4faJv-U",

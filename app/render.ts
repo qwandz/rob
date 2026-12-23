@@ -1,4 +1,5 @@
-import { soundtrack } from "./soundtrack";
+import type { Media } from "./projects";
+import { soundtrack, editedTrack } from "./soundtrack";
 import { recording, isRescue, type Mix } from "./episode";
 import {
   BufferTarget,
@@ -7,6 +8,7 @@ import {
   Mp4OutputFormat,
   WebMOutputFormat,
   canEncodeVideo,
+  canEncodeAudio,
 } from "mediabunny";
 import { stage } from "./stage";
 import type { Plan } from "./bundle";
@@ -45,6 +47,7 @@ export async function render(
   action = isRescue(plan) && !flyingCap,
   mix: Mix = "action",
   captions = true,
+  media?: Media,
 ) {
   const scale = hd ? 2 : 1,
     fps = hd ? 30 : 15,
@@ -55,7 +58,20 @@ export async function render(
     frameRate: fps,
     bitrate: hd ? 4800000 : 1200000,
   };
-  const mp4 = await canEncodeVideo("avc", options);
+  const custom = mix !== "silent" ? media : undefined;
+  const mp4 =
+    (await canEncodeVideo("avc", options)) &&
+    (!custom ||
+      (await canEncodeAudio("aac", {
+        numberOfChannels: 2,
+        sampleRate: 48000,
+      })));
+  if (
+    custom &&
+    !mp4 &&
+    !(await canEncodeAudio("opus", { numberOfChannels: 2, sampleRate: 48000 }))
+  )
+    throw Error("No supported audio encoder");
   if (!mp4 && !(await canEncodeVideo("vp9", options)))
     throw Error("Video encoding unavailable");
   signal.throwIfAborted();
@@ -77,17 +93,19 @@ export async function render(
   const audio =
     mix === "silent"
       ? null
-      : await soundtrack(
-          mp4,
-          plan.night
-            ? mix === "music"
-              ? "dread"
-              : "night"
-            : recording(action, flyingCap, mix),
-          signal,
-        );
+      : custom
+        ? editedTrack(mp4, custom.buffer, signal)
+        : await soundtrack(
+            mp4,
+            plan.night
+              ? mix === "music"
+                ? "dread"
+                : "night"
+              : recording(action, flyingCap, mix),
+            signal,
+          );
   if (audio) output.addAudioTrack(audio.source);
-  const studio = stage(plan, flyingCap, scale, action);
+  const studio = stage(plan, flyingCap, scale, action, media?.images);
   try {
     await output.start();
     for (let n = 0; n < frames; n++) {

@@ -271,6 +271,7 @@ export default function Studio() {
           </p>
           <Queue plans={plans} />
           <Scripts
+            dims={src ? dims : undefined}
             key={plans.map((p) => p.card).join(",")}
             plans={plans}
             update={set}

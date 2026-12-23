@@ -67,3 +67,11 @@ test("render cache respects quality, template, captions and camera changes", asy
   p.scenes[0].camera = "Reveal";
   assert.notEqual(key, await clipKey(p, false, false));
 });
+test("optional screenshot instructions preserve sparse row and column positions", () => {
+  const prompt = scriptPrompt(plans, [3, 4]);
+  assert.deepEqual(JSON.parse(prompt.split("Inputs: ")[1]), [
+    { card: 2, concept: "hat chase", row: 1, column: 2 },
+    { card: 9, concept: "race", row: 3, column: 1 },
+  ]);
+  assert.ok(!scriptPrompt(plans).includes('"column"'));
+});

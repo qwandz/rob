@@ -4,25 +4,44 @@ import type { Plan } from "./bundle";
 import { scriptPrompt, applyScripts } from "./local";
 export function Scripts({
   plans,
+  dims,
   update,
 }: {
   plans: Plan[];
+  dims?: number[];
   update: (p: Plan[]) => void;
 }) {
+  const [visual, attach] = useState(false);
   const [page, go] = useState(0),
     [answer, write] = useState(""),
     [msg, show] = useState("");
   const start = page * 5,
     group = plans.slice(start, start + 5),
-    prompt = scriptPrompt(group);
+    prompt = scriptPrompt(group, visual ? dims : undefined);
   return (
     <details>
       <summary>Write scripts with your chat subscription</summary>
       <p>
-        Copy a prompt into ChatGPT or Claude, then paste the reply below. Only
-        card numbers and concepts are included. Review them before sharing. Your
-        plan’s limits apply.
+        Copy a prompt into ChatGPT or Claude, then paste the reply below. The
+        prompt includes card numbers, concepts and optionally positions. Review
+        them before sharing. Your plan’s limits apply.
       </p>
+      {dims && (
+        <label className="block my-3">
+          <input
+            type="checkbox"
+            checked={visual}
+            onChange={(e) => attach(e.target.checked)}
+          />{" "}
+          Include grid positions for a screenshot
+        </label>
+      )}
+      {visual && dims && (
+        <p>
+          Attach the same cropped screenshot to your chat manually. ROB never
+          uploads the image. Check it for private information first.
+        </p>
+      )}
       <div className="bar">
         <select
           aria-label="Script group"

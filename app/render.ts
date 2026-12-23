@@ -48,7 +48,7 @@ export async function render(
 ) {
   const scale = hd ? 2 : 1,
     fps = hd ? 30 : 15,
-    frames = 30 * fps;
+    frames = (plan.night ? 40 : 30) * fps;
   const options = {
     width: 360 * scale,
     height: 640 * scale,
@@ -77,7 +77,15 @@ export async function render(
   const audio =
     mix === "silent"
       ? null
-      : await soundtrack(mp4, recording(action, flyingCap, mix), signal);
+      : await soundtrack(
+          mp4,
+          plan.night
+            ? mix === "music"
+              ? "dread"
+              : "night"
+            : recording(action, flyingCap, mix),
+          signal,
+        );
   if (audio) output.addAudioTrack(audio.source);
   const studio = stage(plan, flyingCap, scale, action);
   try {
@@ -85,7 +93,7 @@ export async function render(
     for (let n = 0; n < frames; n++) {
       signal.throwIfAborted();
       const time = n / fps,
-        shot = Math.floor(time / 6);
+        shot = Math.floor(time / plan.scenes[0].seconds);
       const frame = studio.draw(time);
       if (!frame.width || frame.getContext("webgl2")?.isContextLost())
         throw Error("Context lost");
@@ -96,7 +104,11 @@ export async function render(
         ctx.fillStyle = "#c0fb75";
         ctx.font = "bold 12px monospace";
         ctx.textAlign = "left";
-        ctx.fillText("ROB  /  DRAFT  0" + (shot + 1), 26, 44);
+        ctx.fillText(
+          "ROB  /  DRAFT  " + String(shot + 1).padStart(2, "0"),
+          26,
+          44,
+        );
       }
       if (captions) caption(ctx, plan.scenes[shot].line);
       await audio?.advance((n + 1) / fps);

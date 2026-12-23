@@ -6,7 +6,9 @@ import type { Plan } from "./bundle";
 export function Rehearsal({ plan }: { plan: Plan }) {
   const player = useRef<HTMLAudioElement>(null);
   const [time, seek] = useState(0);
-  const track = recording(isRescue(plan), flying(plan), "action");
+  const track = plan.night
+    ? "night"
+    : recording(isRescue(plan), flying(plan), "action");
   return (
     <details
       onToggle={(e) => {
@@ -54,7 +56,9 @@ export function Rehearsal({ plan }: { plan: Plan }) {
             void audio.play().catch(() => {});
           }}
         >
-          0:{String(s.start).padStart(2, "0")}　{s.line}
+          0:{String(s.start).padStart(2, "0")}　
+          {s.speaker ? s.speaker + " · " : ""}
+          {s.line}
         </button>
       ))}
     </details>

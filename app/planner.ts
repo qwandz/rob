@@ -35,7 +35,8 @@ export function detect(p: Uint8ClampedArray, w: number, h: number) {
 }
 const shot = z.object({
   start: z.number(),
-  seconds: z.literal(6),
+  seconds: z.union([z.literal(6), z.literal(4)]),
+  speaker: z.string().trim().min(1).optional(),
   camera: z.string().trim().min(1),
   action: z.string().trim().min(1),
   line: z.string().trim().min(1),
@@ -48,9 +49,25 @@ export const board = z
     title: z.string().trim().min(1),
     setting: z.string().trim().min(1),
     hero: z.object({ id: z.string().trim().min(1), look: z.string() }),
-    scenes: z.array(shot).length(5),
+    night: z
+      .object({
+        world: z.number().int().min(0).max(2),
+        plot: z.number().int().min(0).max(2),
+        route: z.number().int().min(0).max(2),
+      })
+      .optional(),
+    scenes: z.array(shot).max(10),
   })
-  .refine((b) => b.scenes.every((s, i) => s.start === 6 * i));
+  .refine(
+    (b) =>
+      b.scenes.length === (b.night ? 10 : 5) &&
+      b.scenes.every(
+        (s, i) =>
+          s.seconds === (b.night ? 4 : 6) &&
+          s.start === s.seconds * i &&
+          (!b.night || s.speaker),
+      ),
+  );
 const places = [
   "Cloud arcade",
   "Moon station",

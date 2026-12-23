@@ -33,7 +33,8 @@ test("ZIP preserves sparse selection, Unicode and exact caption timing", () => {
   const data = manifest([b], [5, 5]);
   assert.equal(data.plans[0].crop.x, 0.8);
   const files = unzipSync(pack(data));
-  assert.equal(Object.keys(files).length, 4);
+  assert.equal(Object.keys(files).length, 5);
+  assert.match(strFromU8(files["short-25/voice-over.txt"]), /Ready\?/);
   assert.match(strFromU8(files["short-25/metadata.json"]), /café/);
   const srt = strFromU8(files["short-25/captions.srt"]);
   assert.match(srt, /Ready\?/);

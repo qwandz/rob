@@ -92,6 +92,7 @@ export function recast(plan: Plan, id: string): Plan {
     hero: { id: next.name, look: next.look },
     scenes: plan.scenes.map((s) => ({
       ...s,
+      speaker: s.speaker === prior.name ? next.name : s.speaker,
       action: s.action.replace(
         new RegExp("\\b" + prior.name + "\\b", "g"),
         next.name,

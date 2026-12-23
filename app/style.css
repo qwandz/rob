@@ -138,3 +138,379 @@ input {
 .catalog-list p {
   margin: 4px 0;
 }
+.director {
+  --lime: #c0fb75;
+  max-width: 1100px;
+  padding: 0 32px 64px;
+  margin: auto;
+  color: #f6f6fa;
+  font-family: Arial, sans-serif;
+}
+body:has(.director) {
+  background:
+    radial-gradient(ellipse 80% 65% at 50% 0%, #1c2033, transparent), #0e1016;
+  min-height: 100vh;
+}
+.director header,
+.director nav,
+.director nav span,
+.heading,
+.director .foot,
+.controls,
+.lines article div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.director header,
+.heading,
+.director .foot {
+  justify-content: space-between;
+}
+.director header {
+  padding: 24px 0;
+  border-bottom: 1px solid #ffffff1a;
+}
+.director header strong {
+  font-size: 24px;
+  letter-spacing: -1px;
+}
+.director header strong span,
+.watch b,
+.director .back:hover,
+.director header a:hover {
+  color: var(--lime);
+}
+.director header a,
+.director .back {
+  font-size: 14px;
+  color: #c5c9d6;
+}
+.director nav {
+  gap: 28px;
+}
+.director nav span {
+  font-size: 14px;
+  gap: 8px;
+  color: #9ba1b6;
+}
+.director nav b,
+.worlds b {
+  display: grid;
+  place-items: center;
+  background: #2a2e3b;
+  border-radius: 50%;
+  height: 25px;
+  width: 25px;
+  font-size: 12px;
+}
+.director [aria-current="step"] {
+  color: var(--lime);
+}
+.director nav [aria-current="step"] b,
+.worlds [aria-pressed="true"] b {
+  background: var(--lime);
+  color: #14180e;
+}
+.heading {
+  margin: clamp(28px, 5vh, 62px) 0 26px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+.heading h1 {
+  font-size: clamp(34px, 4vw, 52px);
+  line-height: 1.12;
+  margin-top: 9px;
+}
+.director .outlineBtn {
+  border: 1px solid #464b5a;
+  color: #eee;
+  font-size: 14px;
+  background: #202330;
+  padding: 11px 17px;
+  border-radius: 10px;
+  font-weight: bold;
+}
+.director .outlineBtn:hover {
+  background: #34384c;
+}
+.worlds,
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.worlds button {
+  position: relative;
+  background: #1d202b;
+  border-radius: 18px;
+  overflow: hidden;
+  text-align: left;
+  outline: 1px solid #ffffff21;
+}
+.worlds button:hover {
+  outline: 1px solid #eee;
+}
+.worlds [aria-pressed="true"] {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+.worlds b {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: #0007;
+  border: 1px solid #ffffff91;
+}
+.worlds img {
+  width: 100%;
+  object-fit: cover;
+  aspect-ratio: 1.75;
+}
+.worlds strong {
+  display: block;
+  padding: 15px 18px;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.choices {
+  margin: 30px 0;
+}
+.director label {
+  font-size: 14px;
+  font-weight: bold;
+  color: #d3d6e2;
+  display: block;
+  min-width: 0;
+}
+.director select {
+  font: normal 16px Arial;
+  width: 100%;
+  margin-top: 9px;
+  border: 1px solid #383c4b;
+  background: #1c1f29;
+  color: white;
+}
+.director .foot {
+  border-top: 1px solid #323541;
+  padding-top: 16px;
+}
+.director .btn {
+  padding: 15px 24px;
+  display: inline-block;
+  text-align: center;
+  border-radius: 12px;
+}
+.screening,
+.exportbox {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.83fr) minmax(0, 1.4fr);
+  gap: 32px;
+}
+.watch,
+.exportbox {
+  background: #191c26;
+  border: 1px solid #35394a;
+  border-radius: 18px;
+  padding: 20px;
+}
+.monitor {
+  margin: auto;
+  height: clamp(300px, 48vh, 530px);
+  max-width: 100%;
+  aspect-ratio: 9/16;
+  background: #0c0d11;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.monitor canvas {
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.watch audio {
+  width: 100%;
+  height: 36px;
+  margin: 14px auto;
+}
+.watch p {
+  font-size: 16px;
+  color: #eee;
+  min-height: 48px;
+}
+.lines {
+  overflow: auto;
+  position: relative;
+  max-height: clamp(425px, 62vh, 630px);
+  scrollbar-color: #515875 #171921;
+  padding-right: 7px;
+}
+.lines article {
+  border: 1px solid #353844;
+  background: #171a22;
+  border-radius: 13px;
+  margin-bottom: 10px;
+  padding: 12px 15px 6px;
+}
+.lines article[aria-current="step"] {
+  border-color: #94cb60;
+  background: #1c2622;
+}
+.lines article div {
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.lines article span {
+  color: #acb2c2;
+  margin-left: auto;
+}
+.lines button {
+  font: bold 13px monospace;
+  color: var(--lime);
+  padding: 4px 6px;
+  background: #ffffff09;
+  border-radius: 5px;
+}
+.lines textarea {
+  width: 100%;
+  resize: vertical;
+  color: #f4f4f7;
+  margin-top: 7px;
+  font-size: 16px;
+}
+.exportbox {
+  align-items: center;
+  padding: 32px;
+  grid-template-columns: 1fr 1.25fr;
+}
+.exportbox img,
+.exportbox video {
+  max-height: 60vh;
+  border-radius: 12px;
+  margin: auto;
+}
+.exportbox fieldset label,
+.exportbox progress {
+  display: block;
+  width: 100%;
+  margin: 21px 0;
+}
+.exportbox .btn {
+  width: 100%;
+}
+@media (max-width: 740px) {
+  .director {
+    padding: 0 19px 44px;
+  }
+  .director header {
+    flex-wrap: wrap;
+    padding: 14px 0;
+  }
+  .director nav {
+    order: 3;
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .director nav span {
+    font-size: 13px;
+  }
+  .worlds,
+  .choices,
+  .exportbox,
+  .screening {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+  .worlds button {
+    display: flex;
+    align-items: center;
+  }
+  .worlds button img {
+    width: 29%;
+    height: 70px;
+  }
+  .worlds strong {
+    font-size: 16px;
+    padding: 9px 38px 9px 12px;
+  }
+  .worlds b {
+    top: calc(50% - 12px);
+    right: 10px;
+  }
+  .director .foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .choices {
+    margin: 22px 0;
+  }
+  .director .heading {
+    margin: 21px 0;
+  }
+  .director .btn,
+  .director .outlineBtn {
+    padding: 13px 14px;
+  }
+  .director .controls {
+    flex-wrap: wrap;
+  }
+  .monitor {
+    height: 32vh;
+    min-height: 200px;
+  }
+  .watch {
+    padding: 10px;
+  }
+  .watch audio {
+    margin: 7px auto;
+  }
+  .watch p {
+    margin: 2px;
+  }
+  .exportbox {
+    padding: 16px;
+  }
+  .exportbox img {
+    max-height: 132px;
+    object-fit: cover;
+    width: 100%;
+  }
+}
+@media (max-width: 740px) {
+  .director .foot {
+    padding-top: 0;
+    flex-direction: column-reverse;
+    border: 0;
+  }
+  .director .foot .btn {
+    width: 100%;
+  }
+  .director .choices {
+    margin: 14px 0 20px;
+    gap: 10px;
+  }
+  .director .choices select {
+    margin-top: 4px;
+    padding: 10px;
+  }
+  .director .worlds button img {
+    height: 58px;
+  }
+  .director .heading:has(+ .worlds) {
+    margin: 18px 0;
+    gap: 9px;
+  }
+  .director .heading:has(+ .worlds) h1 {
+    font-size: clamp(24px, 6.4vw, 32px);
+  }
+  .director .heading:has(+ .worlds) button {
+    font-size: 13px;
+    padding: 9px 10px;
+  }
+}

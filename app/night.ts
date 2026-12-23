@@ -1,0 +1,493 @@
+import * as T from "three";
+type Block = (
+  parent: T.Object3D,
+  color: number,
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+) => T.Mesh;
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
+function ease(t: number, a: number, b: number) {
+  const u = clamp((t - a) / (b - a));
+  return u * u * (3 - 2 * u);
+}
+function node(parent: T.Object3D, x = 0, y = 0, z = 0) {
+  const g = new T.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+}
+export function night(
+  scene: T.Scene,
+  camera: T.PerspectiveCamera,
+  block: Block,
+  pip: T.Group,
+  body: T.Group,
+  head: T.Group,
+  limbs: { arm: T.Group; leg: T.Group; side: number }[],
+  shadow: T.Mesh,
+  { world, plot, route }: NonNullable<import("./bundle").Plan["night"]>,
+) {
+  const dark = 0x10112a,
+    stone = [0x384369, 0x246479, 0x653569][world],
+    cyan = [0x57eaff, 0xa7ff55, 0xffbf47][world],
+    fire = 0xff224d,
+    ivory = 0xfff3c1,
+    friend = [0x3dffe4, 0xbe83ff, 0xffae3d][plot];
+  const sky = document.createElement("canvas");
+  sky.width = 360;
+  sky.height = 640;
+  const ctx = sky.getContext("2d")!,
+    g = ctx.createLinearGradient(0, 0, 0, 640);
+  [
+    "#07051b",
+    ["#403588", "#086b8e", "#912868"][world],
+    "#ff9360",
+    "#2a1249",
+    "#08061e",
+  ].forEach((c, i) => g.addColorStop(i / 4, c));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 360, 640);
+  ctx.fillStyle = "#ffe5ba";
+  for (let i = 0; i < 90; i++)
+    ctx.fillRect((i * 97) % 360, (i * 151) % 248, 1 + (i % 2), 1 + (i % 2));
+  ctx.shadowColor = "#ff7359";
+  ctx.shadowBlur = 28;
+  ctx.beginPath();
+  ctx.arc(218, 137, 59, 0, Math.PI * 2);
+  ctx.fill();
+  const texture = new T.CanvasTexture(sky);
+  texture.colorSpace = T.SRGBColorSpace;
+  scene.background = texture;
+  scene.fog = new T.FogExp2(0x322460, 0.057);
+  const lamp = new T.PointLight(friend, 12, 7);
+  scene.add(lamp);
+  const hall = node(scene),
+    road = node(scene),
+    door = node(scene),
+    cell = node(scene),
+    pet = node(scene),
+    mask = node(scene),
+    cart = node(scene);
+  const fx = node(scene),
+    beam = block(scene, ivory, 0.13, 0.13, 1, 0, 0, 0);
+  const liftBeam = block(scene, 0x23aeff, 1, 1, 1, 0, -4, 0);
+  const panels = [-1, 1].map((side) => {
+    const slab = node(door);
+    block(slab, stone, 2.6, 6, 0.4, 0, 3, 0);
+    for (let i = 0; i < 5; i++)
+      block(slab, dark, 0.12, 6, 0.12, i * 0.5 - 1, 3, 0.23);
+    block(slab, cyan, 0.11, 5.9, 0.1, -1.2 * side, 3, 0.28);
+    block(slab, fire, 0.4, 0.4, 0.22, -0.86 * side, 2.4, 0.28).rotation.z =
+      0.78;
+    return slab;
+  });
+  const tiles = Array.from({ length: 21 }, (_, i) => {
+    const tile = node(road, 0, 0, 10 - i * 1.65);
+    block(tile, stone, 5, 0.45, 1.58, 0, -0.23, 0);
+    for (const side of [-1, 1])
+      block(
+        tile,
+        i % 3 === 0 ? cyan : dark,
+        0.15,
+        0.07,
+        1.58,
+        side * (world === 0 ? 0.95 : 2.15),
+        0,
+        0,
+      );
+    return tile;
+  });
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 10; i++) {
+      const z = 3 - i * 3.8,
+        x = side * (3.5 + (i % 3) * 0.33);
+      if (world === 1) {
+        for (let j = 0; j < 3; j++) {
+          const shard = block(
+            hall,
+            j === 1 ? cyan : stone,
+            0.56,
+            3 + (i % 4),
+            0.65,
+            x + 0.45 * j,
+            0.25,
+            z + j * 0.25,
+          );
+          shard.rotation.z = side * (j - 1) * 0.35;
+          shard.rotation.y = i;
+        }
+      } else {
+        block(hall, dark, 1, 12, 1, x, 1, z);
+        block(hall, stone, 1.3, 0.42, 1.3, x, 4, z);
+        block(hall, cyan, 0.32, 1, 0.32, x - side * 0.53, 3, z);
+        if (world === 0) {
+          block(hall, stone, 0.4, 3.4, 3.75, x + side, 1.6, z);
+          block(hall, ivory, 0.5, 1.1, 2.4, x + side, 0.9 + 1, z);
+        } else {
+          block(hall, stone, 1.5, 5, 1.5, x, 6, z).rotation.z = side * 0.14;
+          block(hall, fire, 0.5, 0.8, 1.6, x, 5, z);
+        }
+      }
+    }
+    block(cart, dark, 0.15, 1.1, 2, side * 1.15, 0.3, 0);
+    block(cart, cyan, 0.17, 0.13, 2, side * 1.15, 0.87, 0);
+    block(pet, friend, 0.55, 0.23, 0.15, side * 0.61, 0.12, 0).rotation.z =
+      side * 0.53;
+    block(pet, dark, 0.1, 0.22, 0.09, side * 0.16, 0.04, 0.43);
+    block(mask, dark, 0.48, 1.05, 0.65, side * 0.82, 0.9, 0).rotation.z =
+      -side * (0.36 + 0.24 * world);
+    block(mask, fire, 0.52, 0.26, 0.16, 0.48 * side, 0.15, 0.59).rotation.z =
+      side * 0.27;
+    block(mask, ivory, 0.14, 0.14, 0.17, 0.45 * side, 0.16, 0.6);
+    for (let i = 0; i < 3; i++) {
+      block(
+        mask,
+        stone,
+        0.18,
+        1.3,
+        0.19,
+        side * (1.25 + 0.22 * i),
+        -0.64,
+        0.22,
+      ).rotation.z = side * (0.7 - i * 0.27);
+      block(mask, ivory, 0.12, 0.34, 0.15, side * (1.7 + i * 0.1), -0.32, 0.3);
+    }
+  }
+  block(cart, stone, 2.4, 0.94, 0.16, 0, 0.36, 0.99);
+  block(cart, ivory, 1.1, 0.14, 0.2, 0, 0.5, 1);
+  block(pet, friend, 0.84, 0.76, 0.84, 0, 0, 0);
+  block(pet, ivory, 0.3, 0.18, 0.2, 0, 0.45, 0);
+  block(mask, 0x190d2d, 2.15, 1.72, 1.01, 0, 0, 0);
+  block(mask, 0x470f30, 1.63, 0.55, 0.18, 0, -0.46, 0.51);
+  for (let i = -4; i <= 4; i++)
+    block(
+      mask,
+      ivory,
+      0.13,
+      i % 2 ? 0.34 : 0.18,
+      0.1,
+      i * 0.17,
+      i % 2 ? -0.39 : -0.62,
+      0.63,
+    );
+  const bars = Array.from({ length: 10 }, (_, i) => {
+    const a = (i * Math.PI) / 5;
+    return block(
+      cell,
+      i % 2 ? stone : dark,
+      0.11,
+      2.45,
+      0.11,
+      1.05 * Math.sin(a),
+      0,
+      1.05 * Math.cos(a),
+    );
+  });
+  for (const side of [-1, 1])
+    block(cell, stone, 2.35, 0.17, 2.35, 0, side * 1.25, 0);
+  // The other missions use a mirror and a tripwire trap in place of the cage.
+  const mirror = node(scene),
+    trap = node(scene),
+    double = node(scene);
+  if (plot === 1) {
+    block(mirror, dark, 2.4, 3, 0.13, 0, 0, -0.46);
+    for (const side of [-1, 1]) {
+      block(mirror, friend, 0.13, 3.25, 0.25, side * 1.23, 0, -0.38);
+      block(mirror, friend, 2.6, 0.13, 0.25, 0, side * 1.53, -0.38);
+      block(double, dark, 0.28, 0.94, 0.33, side * 0.21, 0.47, 0);
+      block(double, dark, 0.27, 0.88, 0.36, side * 0.61, 1.31, 0).rotation.z =
+        side * 0.31;
+      block(double, friend, 0.11, 0.18, 0.06, side * 0.19, 2.11, 0.46);
+    }
+    block(double, dark, 0.92, 0.91, 0.6, 0, 1.3, 0);
+    block(double, dark, 1.08, 0.95, 0.89, 0, 2.16, 0);
+  }
+  if (plot === 2) {
+    for (let i = 0; i < 6; i++) {
+      block(trap, fire, 3.6, 0.052, 0.09, 0, 0.48 + i * 0.44, 0.7).rotation.z =
+        (i % 2 ? 1 : -1) * 0.31;
+    }
+    for (const side of [-1, 1])
+      block(trap, stone, 0.2, 3.9, 0.3, side * 1.68, 1.87, 0.7);
+  }
+  const sparks = Array.from({ length: 36 }, (_, i) =>
+    block(fx, i % 3 ? friend : ivory, 0.07, 0.13, 0.07, 0, 0, 0),
+  );
+  const shade = block(scene, dark, 1.45, 0.04, 2.1, 0, 0.07, 0);
+  const eyes = [-1, 1].map((s) =>
+    plot === 2
+      ? block(pet, fire, 0.12, 0.23, 0.04, s * 0.16, 0.04, 0.49)
+      : block(scene, fire, 0.22, 0.15, 0.11, s * 0.27, 2, -1),
+  );
+  return (time: number) => {
+    const shot = Math.min(9, Math.floor(time / 4)),
+      t = time - shot * 4,
+      u = t / 4;
+    const run = shot === 3 || (shot === 4 && route === 1),
+      step = Math.sin(time * 14);
+    const leap = shot === 4 ? Math.sin(Math.PI * u) : 0;
+    const air = shot === 8 ? ease(t, 0, 2) * 3 : 0;
+    const y =
+      leap * [1.4, 2.2, -2][route] + air + (run ? 0.16 * Math.abs(step) : 0);
+    const x =
+      shot === 5 || shot === 7
+        ? -1.15
+        : shot === 1
+          ? -0.76
+          : shot === 9
+            ? -0.46
+            : shot === 3
+              ? 0.7 * Math.sin(4 * u)
+              : 0;
+    pip.position.set(x, y, 0);
+    pip.rotation.y =
+      shot === 0
+        ? Math.PI * (1 - ease(t, 1.2, 3.5))
+        : shot === 5 || shot === 7
+          ? 1
+          : shot === 1
+            ? Math.PI
+            : shot === 8
+              ? -0.55
+              : 0;
+    body.rotation.z =
+      shot === 4
+        ? leap * (route === 2 ? Math.PI * 2 : -0.24)
+        : 0.045 * Math.sin(5 * time);
+    head.rotation.y = 0.28 * Math.sin(time * 3);
+    head.rotation.x = shot === 8 ? -0.35 : 0;
+    pip.visible = ![2, 6].includes(shot);
+    for (const { side, arm, leg } of limbs) {
+      leg.rotation.x = run
+        ? side * step * 0.83
+        : side * (leap * 0.7 + air * 0.13);
+      arm.rotation.x = run
+        ? -side * step * 0.88
+        : shot === 7
+          ? -1.6 * ease(t, 0, 0.8)
+          : -0.2;
+      arm.rotation.z = side * (0.11 + leap * 1.4 + air * 0.39);
+    }
+    shadow.visible = pip.visible && shot !== 4 && shot !== 8;
+    shadow.position.x = x;
+    hall.visible = shot !== 9 && shot !== 8;
+    hall.position.z = shot === 3 ? u * 15 : shot === 4 ? u * 8 : 0;
+    road.visible = shot !== 8 && !(shot === 4 && route === 2);
+    road.position.z = shot === 3 ? u * 12 : shot === 4 ? u * 9 : 0;
+    tiles.forEach((tile, i) => {
+      const drop =
+        shot === 3 ? Math.max(0, road.position.z + tile.position.z - 1.3) : 0;
+      tile.visible =
+        !(shot === 4 && Math.abs(tile.position.z + 4.5) < 3.5) &&
+        !(shot === 3 && i > 14);
+      tile.position.y = -drop * drop;
+      tile.rotation.x = drop * 0.43;
+    });
+    door.visible = shot === 1 || shot === 9;
+    door.position.z = -2.5;
+    panels.forEach(
+      (p, i) =>
+        (p.position.x =
+          (2 * i - 1) *
+          (1.3 + 2.65 * (shot === 1 ? ease(t, 0.7, 3) : 1 - ease(t, 0, 0.62)))),
+    );
+    const blast = shot === 7 ? ease(t, 0.9, 2.45) : 0;
+    const captive = [5, 6, 7].includes(shot) && blast < 1;
+    cell.visible = plot === 0 && captive;
+    mirror.visible = plot === 1 && captive;
+    mirror.position.set(shot === 6 ? 0 : 1, 1.65, -0.25);
+    mirror.scale.set(1 - blast, 1 + blast, 1);
+    mirror.rotation.z = blast * Math.PI;
+    trap.visible = plot === 2 && captive;
+    trap.position.set(shot === 6 ? 0 : 0.67, -blast * 4, 0);
+    trap.rotation.z = -blast * 1.2;
+    double.visible = plot === 1 && (shot === 0 || captive || shot === 8);
+    double.position.set(
+      shot === 0
+        ? -ease(t, 0.6, 3.2) * 3
+        : shot === 6
+          ? 0
+          : shot === 8
+            ? 1.25 * (1 - ease(t, 0, 2))
+            : 1,
+      shot === 8 ? air : 0.1,
+      shot === 0 ? -0.5 : 0,
+    );
+    double.rotation.x = shot === 0 ? 1.5 * (1 - ease(t, 0.4, 2)) : 0;
+    double.scale.setScalar(
+      shot === 8 ? 1 - ease(t, 1, 2.5) : shot === 7 ? 1 - blast : 1,
+    );
+    cell.position.set(shot === 6 ? 0 : 1, 1.6, -0.2);
+    cell.rotation.y = 0.22 + time * 0.23;
+    bars.forEach((b, i) => {
+      b.rotation.z = blast * (i % 2 ? 1 : -1) * 1.8;
+      b.position.y = (i % 2 ? 1 : -1) * blast * 4;
+    });
+    cell.scale.setScalar(1 + blast * 1.8);
+    cart.visible = shot === 4 && route === 0;
+    cart.position.y = y;
+    pet.visible = ![2, 3].includes(shot);
+    pet.rotation.y = shot < 5 ? Math.sin(time) * 0.35 : 0;
+    pet.position.set(
+      shot === 5 || shot === 7
+        ? 1
+        : shot === 6
+          ? 0
+          : shot === 1
+            ? 0
+            : shot === 4
+              ? 1.38
+              : 0.88,
+      shot === 5 || shot === 6 || shot === 7
+        ? 1.6 + blast
+        : 2 + y + 0.2 * Math.sin(time * 4),
+      shot === 1 ? -3.8 : shot === 6 ? 0.1 : 0.18,
+    );
+    pet.rotation.z = 0.16 * Math.sin(time * 6);
+    pet.scale.setScalar(shot === 8 ? 1.1 : shot < 5 ? 0.52 : 0.88);
+    if (plot === 1) {
+      pet.visible =
+        shot === 1 ||
+        shot === 4 ||
+        (shot === 7 && t > 1.4) ||
+        (shot === 8 && t < 1.5);
+      if (shot === 8) pet.scale.setScalar(1 - ease(t, 0.5, 1.5));
+    }
+    if (plot === 2 && shot === 7) {
+      pet.position.x = 1 - 1.25 * Math.sin(Math.PI * blast);
+      pet.position.y = 1.6 - Math.sin(Math.PI * blast);
+      pet.rotation.z = blast * Math.PI * 2;
+    }
+    lamp.position.copy(pet.position);
+    lamp.position.z += 0.95;
+    lamp.intensity = shot === 7 ? 12 + 55 * Math.sin(Math.PI * blast) : 12;
+    beam.visible = shot === 7 && t > 0.76 && t < 2;
+    beam.position.set(0, 1.66, 0.42);
+    beam.scale.set(2, 0.12, 0.12);
+    liftBeam.visible = shot === 4 && route === 2 && t > 1.4;
+    liftBeam.scale.y = 8 + 2 * y;
+    const scare = shot === 2 || shot === 6;
+    const lunge = ease(t, 1.88, 2.16);
+    mask.visible = scare || shot === 3 || shot === 8;
+    mask.position.set(
+      scare ? 0 : shot === 3 ? -x : -1,
+      scare
+        ? 2.05 + (shot === 6 ? -5 + 7 * ease(t, 1.32, 1.92) : 2) * (1 - lunge)
+        : shot === 3
+          ? 3.4 + 0.37 * Math.sin(time * 5)
+          : 1 - u * 6,
+      scare ? -7 + 9.7 * lunge : shot === 3 ? -5 + 3 * u : -3,
+    );
+    mask.rotation.x = shot === 6 ? -0.48 * (1 - lunge) : 0;
+    mask.rotation.z =
+      shot === 6
+        ? 0.38 - 0.28 * u
+        : scare
+          ? 0.1 * Math.sin(time * 15)
+          : 0.22 * Math.sin(time * 3);
+    mask.scale.setScalar(shot === 3 ? 1.5 : 1);
+    if (shot === 6 && t > 2.9) mask.position.z -= ease(t, 2.9, 4) * 6;
+    if (plot === 2 && shot === 8) {
+      mask.position.set(0, air - 0.89, 0.05);
+      mask.scale.setScalar(1.08);
+      mask.rotation.z = 0.04 * Math.sin(6 * t);
+      mask.rotation.y = -0.32 + u * 0.56;
+      pet.position.set(0.87, y + 1.3, 0.57);
+    } else mask.rotation.y = 0;
+    if (plot === 2 && shot === 6) pet.position.y = 1.6 - ease(t, 1.1, 1.9);
+    if (plot === 1 && shot === 8) {
+      for (const { side, arm } of limbs)
+        arm.rotation.z = side * (0.4 + u * 1.3);
+    }
+    shade.visible = shot === 9 && plot === 1;
+    shade.position.z = 1 + u;
+    eyes.forEach((e, i) => {
+      e.visible = shot === 9 && t > 2.8;
+      if (plot === 2) {
+        if (e.visible) lamp.intensity = 1;
+        return;
+      }
+      e.position.set(
+        (i * 2 - 1) * 0.26,
+        plot === 1 ? 0.15 : 4.08,
+        plot === 1 ? 1.8 : -2,
+      );
+      if (plot === 1) e.scale.y = t > 3.3 && t < 3.52 ? 0.015 : 0.15;
+    });
+    sparks.forEach((s, i) => {
+      const a = i * 2.4 + time * 0.6,
+        r = shot === 7 ? 0.53 + blast * 4 : 2.2 + (i % 5);
+      s.position.set(
+        Math.cos(a) * r,
+        shot === 7
+          ? 1.6 + Math.sin(a) * r
+          : ((i * 0.87 + time * (shot === 8 ? -3 : 0.6) + 150) % 10) - 2,
+        Math.sin(a) * r - 1,
+      );
+      s.rotation.z = a;
+    });
+    camera.fov = scare ? 48 - 9 * lunge : 42;
+    camera.updateProjectionMatrix();
+    function frame(cx: number, cy: number, cz: number, ty: number, tx = 0) {
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(tx, ty, 0);
+    }
+    switch (shot) {
+      case 0:
+        if (plot === 1) {
+          frame(-1, 5.4 - 2 * u, 7, 1.2, -0.54);
+          break;
+        }
+        frame(3.5 - 4 * u, 3.9 - 2 * u, 9 - 3 * u, 1.8);
+        break;
+      case 1:
+        frame(0.77, 3.25, 6.7 - u * 1.9, 2.35, 0.04);
+        break;
+      case 2:
+        frame(0, 2, 6.8 - u * 0.5, 2.05);
+        break;
+      case 6:
+        frame(0.58 - 1.16 * u, 2.65, 7.9 - u * 0.4, 2.24);
+        break;
+      case 3:
+        if (t < 1.55) frame(-2, 1, 7, 2);
+        else frame(1.2, 2.6, 7 - u, 2.1);
+        break;
+      case 4:
+        if (route === 2) frame(1, 6 - 5 * u, 6, y + 1.6);
+        else frame(5 - 7 * u, 3 + y, 8.6, 1.5 + y);
+        break;
+      case 5:
+        if (t < 1.65) frame(-0.7, 2.24, 8.6, 1.6);
+        else frame(1.55, 1.85, 3.7, 1.65, 1);
+        break;
+      case 7:
+        frame(-1.9 + u * 3, 2.4, 9.4 - u, 1.8);
+        break;
+      case 8:
+        if (plot === 2) {
+          frame(-2 + 4 * u, y + 1.5, 9.4, y + 0.8);
+          break;
+        }
+        frame(2 - u * 4, y + 0.45, 9, 1.25 + y);
+        break;
+      default:
+        if (plot === 1 && u > 0.5) {
+          frame(0, 4, 6 - u * 2, 0.12);
+          break;
+        }
+        if (plot === 2 && u > 0.5) {
+          frame(0.96, 2.25, 5 - 2.4 * u, 2, 0.88);
+          break;
+        }
+        frame(0, 2.7, 8.35 - 0.5 * u, 1.78, 0.14);
+    }
+    if (scare && t >= 2)
+      camera.rotateZ(0.105 * Math.sin(41 * t) * Math.exp(-2.7 * (t - 2)));
+    if (shot === 4) camera.rotateZ(0.18 * leap);
+  };
+}

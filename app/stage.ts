@@ -1,3 +1,4 @@
+import { night } from "./night";
 import { rescue } from "./rescue";
 import { actor } from "./cast";
 import { motionIndex } from "./local";
@@ -169,11 +170,13 @@ export function stage(
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.024;
   scene.add(shadow);
-  const winterScene = action
-    ? rescue(scene, camera, block, pip, body, head, limbs, shadow)
-    : flyingCap
-      ? winter(scene, camera, block, pip, head, limbs, shadow)
-      : null;
+  const winterScene = plan.night
+    ? night(scene, camera, block, pip, body, head, limbs, shadow, plan.night)
+    : action
+      ? rescue(scene, camera, block, pip, body, head, limbs, shadow)
+      : flyingCap
+        ? winter(scene, camera, block, pip, head, limbs, shadow)
+        : null;
   if (winterScene)
     for (const obj of [city, floor, gate, parcel, ...motes])
       obj.visible = false;

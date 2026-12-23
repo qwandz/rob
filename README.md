@@ -1,6 +1,11 @@
-# ROB · Storyboard studio
+# ROB · Adventure studio
 
-Private, single-owner dry run. See [ROADMAP.md](ROADMAP.md) for the full plan.
+Choose a setting, hero, mission and crossing. **Generate story** opens a 40-second adventure with ten timed lines and two jump scares. **Surprise me** changes the selections. The local generator combines three settings, three story arcs and three crossings. Matching selections reuse choreography and music. Dialogue edits change the script and optional captions.
+
+Play the preview to rehearse with the instrumental and effects. Select any timestamp to start from that line. Download **Script (.txt)** before starting another story. This browser saves the latest valid script in local storage. Anyone with access to this browser profile can read it.
+
+Choose **Export video** and **Render video**. The default HD export has music and effects, with no spoken voice or burned-in captions. Record your voice in your editor against the timing guide. Keep ROB open while rendering and download the finished file before leaving.
+
 
 ## Start locally
 
@@ -12,14 +17,16 @@ Use Node 24 and npm. From this checkout in PowerShell run
 
 Set ROB_OWNER_PASSWORD to a unique random password of at least 16 ASCII characters. Save, then run `npm run dev`. Open http://localhost:3000 and use **owner** and that password. Missing configuration locks the studio. Use HTTPS outside localhost. Close the private browser session to clear cached Basic credentials.
 
-Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and column estimates (1–10 each, fallback 5). Equal cells include gutters. Changing dimensions clears edits. Select cards, add short concepts and export JSON before refreshing. Screenshots and drafts stay in memory until you explicitly save a snapshot. No upload endpoint, paid inference, spending or publishing. The mock planner uses five templates with keyword matching and card-specific settings and props. Similar concepts can produce similar stories. English OCR is available. The mock planner does not interpret images.
+## Batch tools
+
+Open **Batch tools** at /tools for the title library, screenshot batches, snapshots and classic Sky Rescue. Paste, drop or choose a cropped grid up to 10 MB and 24 MP. Verify row and column estimates (1–10 each, fallback 5). Equal cells include gutters. Changing dimensions clears edits. Select cards, add short concepts and export JSON before refreshing. Screenshots and drafts stay in memory until you explicitly save a snapshot. No upload endpoint, paid inference, spending or publishing. Title keywords seed new adventures. A batch uses all 27 setting, mission and crossing combinations before recycling them. Each storyboard ZIP includes a voice-over script and SRT for every card. English OCR can read text. The planner does not interpret image artwork.
 
 ## Make clips without a video API
 
 1. Upload a grid or import storyboard JSON. Select cards and create a plan.
-2. Optional — expand **Write scripts with your chat subscription**. Copy a prompt for up to five concepts into your usual chat app, paste the JSON reply into ROB and review before applying. If concepts are missing, enable grid positions and attach your original cropped grid manually in chat. ROB never uploads the screenshot. This manual workflow needs no third-party key or account connection. You decide what to share. Your chat plan's usage limits apply.
-3. Save a snapshot after editing. Open **Render videos**. Start with one 360 × 640 draft at 15 fps. HD uses 720 × 1280 at 30 fps without the draft badge. Both use a local 3D renderer with optional captions and sound. The renderer makes no video API requests. The optional paid estimate panel only checks the published catalog when clicked.
-4. Choose Courier for scripted camera cues (Run, Wide, Inspect, Jump, Reveal). Flying cap always uses its own five shots. Auto selects Flying cap for hat, cap or snowman in the title or concept. Freeform scene text does not create custom 3D assets.
+2. For classic five-scene courier imports, expand **Write scripts with your chat subscription**. Copy a prompt for up to five concepts into your usual chat app, paste the JSON reply into ROB and review before applying. If concepts are missing, enable grid positions and attach your original cropped grid manually in chat. ROB never uploads the screenshot. This manual workflow needs no third-party key or account connection. You decide what to share. Your chat plan's usage limits apply.
+3. Save a snapshot after editing. Open **Render videos**. Start with one 360 × 640 draft at 15 fps. HD uses 720 × 1280 at 30 fps without the draft badge. Both use a local 3D renderer with optional captions and sound. The renderer makes no video API requests.
+4. Adventure batches select their own settings automatically. For classic imports choose Courier for scripted camera cues (Run, Wide, Inspect, Jump, Reveal). Flying cap always uses its own five shots. Auto selects Flying cap for hat, cap or snowman in the title or concept. Freeform scene text does not create custom 3D assets.
 5. The queue runs one clip at a time. Leave the tab open and the computer awake. Stop cancels the active clip. To resume, reopen the same snapshot or JSON on this device, choose the same quality and preset, then render the remaining clips. Completed videos are unencrypted in this browser profile until removed or evicted. Caption, camera, quality or animation changes may require another render. Old versions use storage until deleted or site data is cleared.
 6. Download individual clips or a **Video ZIP** of selected completed clips up to 160 MB per ZIP. Larger batches can be split using checkboxes. Download before deleting local copies. MP4 requires an H.264 WebCodecs encoder, with VP9 WebM as fallback. No AI inference fees apply. Your device does the rendering and normal hosting costs may apply.
 

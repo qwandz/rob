@@ -1,3 +1,4 @@
+import { script } from "./adventure";
 import { strToU8, zipSync } from "fflate";
 import { board, grid } from "./planner";
 import { z } from "zod";
@@ -27,12 +28,13 @@ export function pack(data: ReturnType<typeof manifest>) {
   for (const b of data.plans) {
     const dir = "short-" + String(b.card).padStart(2, "0") + "/";
     json(dir + "storyboard", b);
+    files[dir + "voice-over.txt"] = strToU8(script(b));
     json(dir + "metadata", {
       title: b.title.slice(0, 100),
       description: b.concept + " | " + b.setting,
       tags: ["Shorts", "BlockAnimation"],
       status: "draft",
-      durationSeconds: 30,
+      durationSeconds: b.night ? 40 : 30,
     });
     files[dir + "captions.srt"] = strToU8(
       b.scenes

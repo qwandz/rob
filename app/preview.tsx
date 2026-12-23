@@ -60,12 +60,14 @@ export function Preview({
     >
       <small>LOCAL PREVIEW　 /　 #{plan.card}</small>
       <h2>
-        {flyingCap
-          ? "Flying cap"
-          : isRescue(plan)
-            ? "Sky Rescue"
-            : "Courier test"}{" "}
-        · 30 seconds
+        {plan.night
+          ? "Adventure"
+          : flyingCap
+            ? "Flying cap"
+            : isRescue(plan)
+              ? "Sky Rescue"
+              : "Courier test"}{" "}
+        · {plan.night ? 40 : 30} seconds
       </h2>
       <p>Press play to hear the soundtrack. Dialogue is captioned only.</p>
       {error ? (
@@ -75,7 +77,6 @@ export function Preview({
           className="mx-auto max-h-[55vh]"
           controls
 
-          loop
           playsInline
           src={result.url}
         />

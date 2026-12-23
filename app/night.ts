@@ -30,7 +30,13 @@ export function night(
   head: T.Group,
   limbs: { arm: T.Group; leg: T.Group; side: number }[],
   shadow: T.Mesh,
-  { world, plot, route }: NonNullable<import("./bundle").Plan["night"]>,
+  {
+    world,
+    plot,
+    route,
+    intensity,
+    cue,
+  }: NonNullable<import("./bundle").Plan["night"]>,
   models?: (import("./character-template").Model | null)[],
   disposals: (() => void)[] = [],
 ) {
@@ -254,6 +260,32 @@ export function night(
   }
   const buddy = replace(pet, 1, 0.54, 1.65),
     enemy = replace(mask, 2, 1.12, 2.48);
+  const extras = (models?.slice(3, 5) ?? []).map((m) => {
+    if (!m) return null;
+    const actor = rig(m);
+    scene.add(actor.root);
+    actor.root.scale.setScalar(0.73);
+    disposals.push(actor.dispose);
+    return actor;
+  });
+  const power =
+    intensity === "Nightmare" ? 1 : intensity === "Cinematic" ? 0.58 : 0;
+  const tint =
+    cue === "fire"
+      ? 0xff5614
+      : cue === "ice"
+        ? 0x66ecff
+        : cue === "storm"
+          ? 0x957aff
+          : fire;
+  const flare = new T.PointLight(tint, 0, 10);
+  scene.add(flare);
+  const debris =
+    power || cue
+      ? Array.from({ length: 32 }, (_, i) =>
+          block(scene, i % 3 ? tint : 0xffe8bb, 0.048, 0.048, 0.22, 0, 0, 0),
+        )
+      : [];
   return (time: number) => {
     const shot = Math.min(9, Math.floor(time / 4)),
       t = time - shot * 4,
@@ -477,6 +509,64 @@ export function night(
       );
       s.rotation.z = a;
     });
+    extras.forEach((actor, i) => {
+      if (!actor) return;
+      const g = actor.root;
+      g.visible = shot === (i ? 7 : 3) || shot === 0;
+      if (!g.visible) return;
+      actor.pose(time + i);
+      const side = shot === 0 ? (i ? 1 : -1) : i ? -1 : 1;
+      g.position.set(
+        side * (1.16 + 0.16 * Math.sin(t * 3)),
+        0.08 * Math.abs(Math.sin(7 * t)),
+        shot === 0 ? -1.8 : -1.7 + ease(t, 0, 1.3) * 2,
+      );
+      g.rotation.y = -side * 0.38;
+      if (shot === 7) actor.limbs[1].arm.rotation.x = -1.45;
+    });
+    const rush = shot === 3 || shot === 4 || shot === 8;
+    const kick = scare
+      ? Math.exp(-Math.abs(t - 2.12) * 5)
+      : shot === 7
+        ? Math.sin(Math.PI * blast)
+        : 0;
+    flare.position.set(0, 2.7, 3.6);
+    flare.color.setHex(scare ? fire : tint);
+    flare.intensity =
+      power * kick * 42 +
+      (cue
+        ? cue === "storm"
+          ? 28 * Math.exp(-Math.abs(t - 1.22) * 6)
+          : 10 + 4 * Math.sin(time * 4)
+        : 0);
+    debris.forEach((d, i) => {
+      d.visible = !!cue || rush || kick > 0.025;
+      const a = i * 2.4,
+        r = 1.1 + (i % 7) * 0.31 + kick * 1.3;
+      d.position.set(
+        Math.cos(a) * r,
+        2.1 +
+          Math.sin(a) * r +
+          (cue === "ice" ? 1 - u * 2 : cue === "fire" ? u * 2 - 1 : 0),
+        ((i * 3.79 + time * (rush ? 11 : 3)) % 13) - 8,
+      );
+      d.rotation.z = a;
+      d.scale.z = rush ? 0.85 : 0.2;
+    });
+    if (scare && power) {
+      mask.rotation.y += power * 0.26 * Math.sin(t * 5) * (1 - lunge);
+      mask.position.x += Math.sin(t * 3) * power * (1 - lunge) * 1.35;
+      enemy?.pose(time, t > 1.7);
+    }
+    if (shot === 9 && intensity === "Nightmare" && t > 3.24) {
+      const ambush = ease(t, 3.24, 3.86);
+      mask.visible = true;
+      mask.rotation.set(0, 0, -0.22 * ambush);
+
+      mask.position.set(0, 2, -4 + ambush * 6);
+      enemy?.pose(time, true);
+      flare.intensity = ambush * 26;
+    }
     camera.fov = scare ? 48 - 9 * lunge : 42;
     camera.updateProjectionMatrix();
     function frame(cx: number, cy: number, cz: number, ty: number, tx = 0) {
@@ -532,6 +622,22 @@ export function night(
           break;
         }
         frame(0, 2.7, 8.35 - 0.5 * u, 1.78, 0.14);
+    }
+    if (power) {
+      if (rush) {
+        camera.rotateZ(power * 0.095 * Math.sin(t * 3));
+        camera.translateY(power * 0.075 * Math.sin(t * 13));
+        camera.translateZ(-power * ease(t, 0, 4) * 0.84);
+      }
+      if (scare || shot === 7) {
+        camera.translateZ(-kick * power * 0.64);
+        camera.rotateZ(power * kick * 0.145);
+      }
+      if (shot === 9 && intensity === "Nightmare" && t > 3.24) {
+        const a = ease(t, 3.24, 3.86);
+        camera.position.lerp(new T.Vector3(0, 2.3, 5.6), a);
+        camera.lookAt(0, 2, 0);
+      }
     }
     if (scare && t >= 2)
       camera.rotateZ(0.105 * Math.sin(41 * t) * Math.exp(-2.7 * (t - 2)));

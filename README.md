@@ -1,5 +1,13 @@
 # ROB · Adventure studio
 
+## Shows and episodes
+
+Use **Characters → Create character** to build reusable models without starting a story. Give each a unique name. In **New story**, add a show name, choose the three leads and optionally add two saved guests. The first guest joins the chase and the second joins the breakout.
+
+Set the location, mission and stunt or leave them on **From prompt**. For example, try “Rescue a missing friend in a mine during a storm. Jump the bridge.” Storm, fire and ice trigger different lighting and particles. Cinematic adds camera movement and impact effects. Nightmare adds an ending scare. Classic reduces the extra motion. These are local, keyword-driven scenes with editable scripts.
+
+**Next episode** copies the cast, sound and direction into a separately numbered story. **Save as template** makes a reusable setup. You can also start from **Templates → New template**. Using a template clears the prompt and script for the new episode. Set a show name to filter episodes together. Stories, templates, uploaded music and characters stay in this browser. Clearing site data removes them.
+
 ## My stories
 
 Choose **New story**, enter a title and an optional hint, then customise the hero, companion and hunter. **Artwork** estimates colours and a head style from a single character on a plain or transparent background. Choose Block, Round, Chibi, Slim or Giant and add a backpack, wings or a tail. Randomise changes the body, head style, accessory and palette locally while keeping the name and script. Undo restores the previous design. Detailed patterns and exact likenesses are not reconstructed. Rotate the preview and adjust the colours and head style before rehearsing. Use **Save character** to keep an independent copy in **Characters**. Older stories with artwork build models when opened. Images up to 10 MB and 24 MP are resized locally to a maximum side of 768 pixels. Uncheck **Auto name** to enter a unique name.

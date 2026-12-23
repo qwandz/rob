@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { createStore, set, del, values } from "idb-keyval";
 import {
   fresh,
+  nextEpisode,
+  makeTemplate,
+  type Person,
   checkNames,
   compose,
   recastProject,
@@ -51,6 +54,35 @@ export default function Studio() {
   const renderingNow = rendering >= 0;
   const library = useCharacters();
   const [characters, tab] = useState(false);
+  const [templates, showTemplates] = useState(false);
+  const [creator, create] = useState<Person>();
+  function startEpisode(r: Project) {
+    const next = nextEpisode(r, rows);
+    edit(next);
+    report("");
+    search("");
+    filterSeries("");
+    showTemplates(false);
+    window.scrollTo(0, 0);
+  }
+  async function snapshot(r: Project) {
+    const name = prompt(
+      "Name this reusable template",
+      r.title + " cast & settings",
+    )?.trim();
+    if (!name) return;
+    const item = makeTemplate(r, name);
+    try {
+      await set(item.id, item, db());
+      list((old) => [item, ...old]);
+      report(name + " saved to Templates.");
+    } catch {
+      report("Template could not be saved. Check browser storage.");
+    }
+  }
+  const [seriesFilter, filterSeries] = useState("");
+  const stories = rows.filter((r) => !r.template);
+  const selected = rows.filter((r) => !!r.template === templates);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const revision = useRef(0);
   async function resume(project: Project) {
@@ -120,6 +152,12 @@ export default function Studio() {
   function complete(next: Project) {
     return Boolean(
       next.title.trim() &&
+      new Set(
+        [...next.people, ...(next.guests ?? [])].map((c) =>
+          c.name.trim().toLowerCase(),
+        ),
+      ).size ===
+        3 + (next.guests?.length ?? 0) &&
       next.people.every((c) => c.name.trim()) &&
       new Set(next.people.map((c) => c.name.trim().toLowerCase())).size === 3 &&
       next.people.every((c) => c.name.trim().toLowerCase() !== "narrator") &&
@@ -139,6 +177,10 @@ export default function Studio() {
     revision.current++;
     dirty.current = false;
     tab(false);
+    search("");
+    filterSeries("");
+    showTemplates(!!p?.template);
+    create(undefined);
     edit(undefined);
     setMedia(undefined);
     finish(undefined);
@@ -154,7 +196,11 @@ export default function Studio() {
       list((prev) => [updated, ...prev.filter((r) => r.id !== updated.id)]);
       if (version !== revision.current) return;
       dirty.current = false;
-      report("Saved in Story library · This browser");
+      report(
+        project.template
+          ? "Saved in Templates · This browser"
+          : "Saved in Story library · This browser",
+      );
     } catch {
       report(
         "Browser storage is full or unavailable. Your changes are only in this tab.",
@@ -219,9 +265,25 @@ export default function Studio() {
       progress(-1);
     }
   }
-  const shown = rows
+  const shows = [
+    ...new Set(stories.map((r) => r.series?.trim()).filter(Boolean)),
+  ];
+  const shown = selected
+    .filter(
+      (r) =>
+        templates ||
+        !seriesFilter ||
+        !shows.includes(seriesFilter) ||
+        r.series?.trim() === seriesFilter,
+    )
     .filter((r) =>
-      [nameOf(r), r.hint, ...r.people.map((c) => c.name)]
+      [
+        nameOf(r),
+        r.series,
+        r.hint,
+        ...(r.guests ?? []).map((c) => c.name),
+        ...r.people.map((c) => c.name),
+      ]
         .join(" ")
         .toLowerCase()
         .includes(q.trim().toLowerCase()),
@@ -260,33 +322,88 @@ export default function Studio() {
           <div className="heading">
             <div>
               <small>STUDIO　 /　 ON THIS DEVICE</small>
-              <h1>Story library</h1>
+              <h1>
+                {templates
+                  ? "Templates"
+                  : characters
+                    ? "Characters"
+                    : "Story library"}
+              </h1>
             </div>
             <button
               className="btn"
               disabled={busy}
               onClick={() => {
-                edit(fresh());
+                edit({ ...fresh(), template: templates });
                 report("");
               }}
             >
-              ＋ New story
+              {templates ? "＋ New template" : "＋ New story"}
             </button>
           </div>
           <div className="tabs">
-            <button aria-pressed={!characters} onClick={() => tab(false)}>
-              Stories · {rows.length}
+            <button
+              aria-pressed={templates}
+              onClick={() => {
+                showTemplates(true);
+                tab(false);
+                search("");
+              }}
+            >
+              Templates · {rows.length - stories.length}
             </button>
-            <button aria-pressed={characters} onClick={() => tab(true)}>
+            <button
+              aria-pressed={!characters && !templates}
+              onClick={() => {
+                tab(false);
+                showTemplates(false);
+                search("");
+              }}
+            >
+              Stories · {stories.length}
+            </button>
+            <button
+              aria-pressed={characters}
+              onClick={() => {
+                tab(true);
+                showTemplates(false);
+              }}
+            >
               Characters · {library.characters.length}
             </button>
           </div>
           {characters ? (
             <>
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() =>
+                  create(
+                    creator ? undefined : { ...fresh().people[0], auto: false },
+                  )
+                }
+              >
+                {creator ? "Close editor" : "＋ Create character"}
+              </button>
+              {creator && (
+                <fieldset disabled={busy} className="paper solo">
+                  <ModelCard
+                    person={creator}
+                    index={0}
+                    library={library}
+                    work={work}
+                    report={report}
+                    patch={(v) =>
+                      create((old) => (old ? { ...old, ...v } : old))
+                    }
+                  />
+                </fieldset>
+              )}
+              {library.issue && <p role="status">{library.issue}</p>}
               {!library.characters.length && (
                 <p>
-                  Choose New story, customise a model and select Save character
-                  to reuse it here.
+                  Choose Create character, customise a model and select Save
+                  character to reuse it here.
                 </p>
               )}
               <div className="shelf">
@@ -314,10 +431,39 @@ export default function Studio() {
                   </section>
                 ))}
               </div>
-              {library.issue && <p>{library.issue}</p>}
             </>
-          ) : rows.length > 0 ? (
+          ) : templates && !selected.length ? (
+            <section className="paper">
+              <h2>Build your first template</h2>
+              <p>
+                Save a story, then choose Save as template on its library card.
+                Each episode gets its own script and a copy of your cast,
+                direction and sound.
+              </p>
+            </section>
+          ) : selected.length > 0 ? (
             <>
+              {!templates && shows.length > 0 && (
+                <div className="tabs">
+                  <button
+                    aria-pressed={
+                      !shows.includes(seriesFilter) || !seriesFilter
+                    }
+                    onClick={() => filterSeries("")}
+                  >
+                    All shows
+                  </button>
+                  {shows.map((v) => (
+                    <button
+                      key={v}
+                      aria-pressed={seriesFilter === v}
+                      onClick={() => filterSeries(v!)}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="browse">
                 <input
                   type="search"
@@ -342,7 +488,8 @@ export default function Studio() {
                       className="openCard"
                       disabled={busy}
                       onClick={() => {
-                        void resume(r);
+                        if (r.template) startEpisode(r);
+                        else void resume(r);
                         report("");
                       }}
                     >
@@ -358,17 +505,46 @@ export default function Studio() {
                       <strong>{nameOf(r)}</strong>
                     </button>
                     <p>
-                      {r.plan
-                        ? "40s · " + worlds[r.plan.night!.world]
-                        : "Draft"}{" "}
+                      {r.series && (
+                        <span>
+                          {r.series}
+                          {!r.template ? " · Episode " + (r.episode ?? 1) : ""}
+                          <br />
+                        </span>
+                      )}
+                      {r.template
+                        ? "Template"
+                        : r.plan
+                          ? "40s · " + worlds[r.plan.night!.world]
+                          : "Draft"}{" "}
                       · {r.people[0].name}
                     </p>
                     <div className="split">
                       <button
+                        className="episodeLink"
                         disabled={busy}
-                        onClick={() => (r.plan ? open(r) : resume(r))}
+                        onClick={() => startEpisode(r)}
                       >
-                        {r.plan ? "Rehearse →" : "Continue →"}
+                        {r.template ? "Use template →" : "Next episode →"}
+                      </button>
+                      {!r.template && (
+                        <button disabled={busy} onClick={() => snapshot(r)}>
+                          Save as template
+                        </button>
+                      )}
+                    </div>
+                    <div className="split">
+                      <button
+                        disabled={busy}
+                        onClick={() =>
+                          r.template ? resume(r) : r.plan ? open(r) : resume(r)
+                        }
+                      >
+                        {r.template
+                          ? "Edit template"
+                          : r.plan
+                            ? "Rehearse →"
+                            : "Continue →"}
                       </button>
                       <button
                         disabled={busy}
@@ -606,7 +782,15 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
       <div className="heading">
         <div>
           <small>STORY SETUP　 /　 40 SEC</small>
-          <h1>{p.plan ? "Edit story" : "New story"}</h1>
+          <h1>
+            {p.template
+              ? "Edit template"
+              : p.episode
+                ? "Episode " + p.episode
+                : p.plan
+                  ? "Edit story"
+                  : "New story"}
+          </h1>
         </div>
         <button
           type="button"
@@ -639,7 +823,7 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
               />
             )}
             <label>
-              Story name
+              {p.template ? "Template name" : "Story name"}
               <input
                 required
                 maxLength={80}
@@ -657,8 +841,18 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
               />
             </label>
             <label>
-              Story hint
+              Show name · optional
+              <input
+                maxLength={60}
+                placeholder="Midnight Club"
+                value={p.series ?? ""}
+                onChange={(e) => change({ ...p, series: e.target.value })}
+              />
+            </label>
+            <label>
+              Action prompt
               <textarea
+                aria-label="Story hint"
                 rows={3}
                 maxLength={100}
                 value={p.hint}
@@ -669,8 +863,59 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
               />
             </label>
             <p>
-              Words like train, mine, tower, shadow, bridge or lift guide the
-              adventure. Changing the hint rewrites the script.
+              Try “Rescue a friend in a mine during a storm. Jump the bridge.”
+              Keywords pick scenes. Storm, fire or ice add effects. Changing the
+              prompt or direction rewrites dialogue.
+            </p>
+            {(["world", "plot", "route"] as const).map((key, i) => (
+              <label key={key}>
+                {["Setting", "Mission", "Stunt"][i]}
+                <select
+                  value={p.direction?.[key] ?? -1}
+                  onChange={(e) =>
+                    change({
+                      ...p,
+                      plan: undefined,
+                      direction: { ...p.direction, [key]: +e.target.value },
+                    })
+                  }
+                >
+                  <option value={-1}>From prompt</option>
+                  {[
+                    worlds,
+                    ["Rescue", "Shadow thief", "Betrayal"],
+                    ["Runaway cart", "Broken bridge", "Falling lift"],
+                  ][i].map((v, j) => (
+                    <option key={v} value={j}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label>
+              Intensity
+              <select
+                value={p.intensity ?? "Classic"}
+                onChange={(e) => {
+                  const intensity = e.target.value as Project["intensity"];
+                  change({
+                    ...p,
+                    intensity,
+                    plan: p.plan?.night
+                      ? { ...p.plan, night: { ...p.plan.night, intensity } }
+                      : p.plan,
+                  });
+                }}
+              >
+                {["Classic", "Cinematic", "Nightmare"].map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <p>
+              Nightmare adds a final jump scare. Cinematic and Nightmare add
+              moving cameras and light bursts.
             </p>
           </section>
           <section className="paper">
@@ -772,6 +1017,67 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
               />
             ))}
           </div>
+          <h3>Guest stars · {(p.guests ?? []).length}/2</h3>
+          <p>
+            Guests join the opening and speak during the chase or breakout.
+            Changing guests regenerates the script.
+          </p>
+          {(p.guests ?? []).map((g, i) => (
+            <div key={g.name} className="split">
+              <strong>
+                {g.name} · {i ? "Breakout" : "Chase"}
+              </strong>
+              <button
+                type="button"
+                onClick={() =>
+                  change({
+                    ...p,
+                    guests: p.guests?.filter((_, j) => j !== i),
+                    plan: undefined,
+                  })
+                }
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          {(p.guests ?? []).length < 2 && (
+            <select
+              aria-label="Add guest"
+              value=""
+              onChange={(e) => {
+                const c = library.characters.find(
+                  (c) => c.id === e.target.value,
+                );
+                if (c)
+                  change({
+                    ...p,
+                    guests: [
+                      ...(p.guests ?? []),
+                      { name: c.name, auto: false, model: c.model },
+                    ],
+                    plan: undefined,
+                  });
+              }}
+            >
+              <option value="">
+                {library.characters.length
+                  ? "＋ Add guest from Characters"
+                  : "Save a character to add guests"}
+              </option>
+              {library.characters.map((c) => (
+                <option
+                  key={c.id}
+                  value={c.id}
+                  disabled={[...p.people, ...(p.guests ?? [])].some(
+                    (v) => v.name.trim().toLowerCase() === c.name.toLowerCase(),
+                  )}
+                >
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
           {library.issue && <p role="status">{library.issue}</p>}
         </section>
       </fieldset>

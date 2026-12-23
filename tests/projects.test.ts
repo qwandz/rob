@@ -17,13 +17,23 @@ test("custom story uses the title, hint and cast in the script without serialisi
   }));
   const plan = board.parse(compose(p));
   assert.equal(plan.title, p.title);
-  assert.deepEqual(plan.night, { world: 1, plot: 0, route: 1 });
+  assert.deepEqual(plan.night, {
+    world: 1,
+    plot: 0,
+    route: 1,
+    intensity: "Cinematic",
+  });
   assert.equal(plan.scenes[1].speaker, "Ivy");
   assert.equal(plan.scenes[2].speaker, "Marin");
   assert.match(script(plan), /Whisper/);
   assert.ok(!JSON.stringify(plan).includes("data:private"));
   p.hint = "Stolen shadow in the tower with a falling lift";
-  assert.deepEqual(compose(p).night, { world: 2, plot: 1, route: 2 });
+  assert.deepEqual(compose(p).night, {
+    world: 2,
+    plot: 1,
+    route: 2,
+    intensity: "Cinematic",
+  });
 });
 test("auto names are unique, manual duplicates and empty names rejected", () => {
   const p = fresh();

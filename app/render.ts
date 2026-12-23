@@ -39,18 +39,26 @@ export async function render(
   signal: AbortSignal,
   progress: (value: number) => void,
   flyingCap = false,
+  hd = false,
 ) {
-  const fps = 15,
+  const scale = hd ? 2 : 1,
+    fps = hd ? 30 : 15,
     frames = 30 * fps;
-  const options = { width: 360, height: 640, frameRate: fps, bitrate: 1200000 };
+  const options = {
+    width: 360 * scale,
+    height: 640 * scale,
+    frameRate: fps,
+    bitrate: hd ? 4800000 : 1200000,
+  };
   const mp4 = await canEncodeVideo("avc", options);
   if (!mp4 && !(await canEncodeVideo("vp9", options)))
     throw Error("Video encoding unavailable");
   signal.throwIfAborted();
   const canvas = document.createElement("canvas");
-  canvas.width = 360;
-  canvas.height = 640;
+  canvas.width = options.width;
+  canvas.height = options.height;
   const ctx = canvas.getContext("2d", { alpha: false })!;
+  ctx.scale(scale, scale);
   const output = new Output({
     format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(),
     target: new BufferTarget(),
@@ -61,7 +69,7 @@ export async function render(
     keyFrameInterval: 2,
   });
   output.addVideoTrack(track, { frameRate: fps });
-  const studio = stage(plan, flyingCap);
+  const studio = stage(plan, flyingCap, scale);
   try {
     await output.start();
     for (let n = 0; n < frames; n++) {
@@ -71,13 +79,15 @@ export async function render(
       const frame = studio.draw(time);
       if (!frame.width || frame.getContext("webgl2")?.isContextLost())
         throw Error("Context lost");
-      ctx.drawImage(frame, 0, 0);
-      ctx.fillStyle = "#141831";
-      ctx.fillRect(16, 26, 155, 27);
-      ctx.fillStyle = "#c0fb75";
-      ctx.font = "bold 12px monospace";
-      ctx.textAlign = "left";
-      ctx.fillText("ROB  /  DRAFT  0" + (shot + 1), 26, 44);
+      ctx.drawImage(frame, 0, 0, 360, 640);
+      if (!hd) {
+        ctx.fillStyle = "#141831";
+        ctx.fillRect(16, 26, 155, 27);
+        ctx.fillStyle = "#c0fb75";
+        ctx.font = "bold 12px monospace";
+        ctx.textAlign = "left";
+        ctx.fillText("ROB  /  DRAFT  0" + (shot + 1), 26, 44);
+      }
       caption(ctx, plan.scenes[shot].line);
       await track.add(time, 1 / fps);
       if (n % 5 === 0) {

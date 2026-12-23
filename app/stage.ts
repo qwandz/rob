@@ -1,3 +1,4 @@
+import { motionIndex } from "./local";
 import { winter } from "./winter";
 import * as T from "three";
 import type { Plan } from "./bundle";
@@ -8,14 +9,14 @@ const palettes = [
   [0x76d7d2, 0x247069, 0xffea65],
   [0xffae80, 0x8c4960, 0x93dfff],
 ];
-export function stage(plan: Plan, flyingCap = false) {
+export function stage(plan: Plan, flyingCap = false, scale = 1) {
   const [sky, base, accent] = palettes[(plan.card - 1) % 5];
   const scene = new T.Scene();
   scene.background = new T.Color(sky);
   scene.fog = new T.FogExp2(sky, 0.043);
   const camera = new T.PerspectiveCamera(42, 9 / 16, 0.1, 65);
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
-  renderer.setSize(360, 640, false);
+  renderer.setSize(360 * scale, 640 * scale, false);
   renderer.outputColorSpace = T.SRGBColorSpace;
   const cube = new T.BoxGeometry();
   const mats = new Map<number, T.MeshStandardMaterial>();
@@ -125,7 +126,8 @@ export function stage(plan: Plan, flyingCap = false) {
       renderer.render(scene, camera);
       return renderer.domElement;
     }
-    const shot = Math.min(4, Math.floor(time / 6)),
+    const sceneIndex = Math.min(4, Math.floor(time / 6)),
+      shot = motionIndex(plan.scenes[sceneIndex].camera, sceneIndex),
       t = time % 6,
       u = t / 6;
     const run = shot === 0 || shot === 3;

@@ -1,4 +1,6 @@
 "use client";
+import { Queue } from "./queue";
+import { Scripts } from "./scripts";
 import { Quote } from "./quote";
 import { Preview } from "./preview";
 import { useEffect, useState, useRef } from "react";
@@ -267,6 +269,12 @@ export default function Studio() {
             Mock drafts · Edit before export. ZIP includes storyboards, draft
             metadata and scene-timed SRT captions.
           </p>
+          <Queue plans={plans} />
+          <Scripts
+            key={plans.map((p) => p.card).join(",")}
+            plans={plans}
+            update={set}
+          />
           <Quote count={plans.length} />
           {plans.map((b, i) => (
             <details key={b.card} open={i === 0}>

@@ -31,7 +31,7 @@ export function Quote({ count }: { count: number }) {
   const quote = price ? estimate(count, price) : null;
   return (
     <details>
-      <summary>Video cost estimate · {count} Shorts</summary>
+      <summary>Optional paid video estimate · {count} Shorts</summary>
       <p>
         Read-only catalog lookup for reference video models listing vertical
         9:16 and six-second clips. No screenshots or scripts are sent.

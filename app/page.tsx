@@ -1,5 +1,5 @@
 "use client";
-import { Lights } from "./lights";
+import { Sidebar } from "./sidebar";
 import { Workshop } from "./workshop";
 import { useEffect, useRef, useState } from "react";
 import { createStore, set, del, values } from "idb-keyval";
@@ -57,7 +57,26 @@ export default function Studio() {
   const library = useCharacters();
   const [characters, tab] = useState(false);
   const [templates, showThemes] = useState(false);
-  const [workshop, launch] = useState<{ start: number; seed?: Project }>();
+  const [workshop, setWorkshop] = useState<{ start: number; seed?: Project }>();
+  const [shelf, onShelf] = useState(false);
+  function launch(data: { start: number; seed?: Project }) {
+    onShelf(false);
+    setWorkshop(data);
+  }
+  async function navigate(i: number) {
+    if (p && !(await home())) return;
+    report("");
+    search("");
+    filterSeries("");
+    window.scrollTo(0, 0);
+    if (i < 3) {
+      launch({ ...workshop, start: i });
+      return;
+    }
+    onShelf(true);
+    tab(i === 4);
+    showThemes(i === 5);
+  }
   const [ready, mounted] = useState(false);
   useEffect(() => {
     mounted(true);
@@ -183,7 +202,6 @@ export default function Studio() {
     );
   }
   async function home() {
-    launch(undefined);
     if (dirty.current && p && complete(p)) {
       work(true);
       await save(p);
@@ -205,6 +223,7 @@ export default function Studio() {
     finish(undefined);
     report("");
     window.scrollTo(0, 0);
+    return true;
   }
   async function save(project: Project) {
     clearTimeout(timer.current);
@@ -314,56 +333,54 @@ export default function Studio() {
     );
   return (
     <main className="director projects">
-      <header>
-        <button disabled={busy || renderingNow} onClick={home}>
-          <strong>
-            <span aria-hidden="true" className="beats">
-              <b />
-              <b />
-              <b />
-              <b />
-              <b />
-            </span>{" "}
-            ROB
-          </strong>
-        </button>
-        {p || workshop ? (
-          <button disabled={busy || renderingNow} onClick={home}>
-            ← Library
-          </button>
-        ) : (
-          <div className="controls">
-            <button onClick={() => launch({ start: 2 })}>Actions</button>
-            <a href="/quick">Quick adventure</a>
-            <a href="/tools">Thumbnail grid →</a>
-          </div>
-        )}
-        <Lights />
-      </header>
+      <Sidebar
+        active={
+          p
+            ? 3
+            : shelf || !workshop
+              ? characters
+                ? 4
+                : templates
+                  ? 5
+                  : 3
+              : workshop.start
+        }
+        busy={busy || renderingNow}
+        go={navigate}
+        counts={[
+          stories.length,
+          library.characters.length,
+          rows.length - stories.length,
+        ]}
+      />
       {message && (
         <p role="status" className="notice">
           {message}
         </p>
       )}
-      {!p && ready && workshop ? (
-        <Workshop
-          key={workshop.seed?.id ?? "create"}
-          rows={rows}
-          library={library}
-          start={workshop.start}
-          seed={workshop.seed}
-          busy={busy}
-          work={work}
-          report={report}
-          saveTheme={saveTheme}
-          play={open}
-          details={edit}
-        />
-      ) : !p ? (
+      {!p && ready && workshop && (
+        <div hidden={shelf}>
+          <Workshop
+            key={workshop.seed?.id ?? "create"}
+            rows={rows}
+            library={library}
+            start={workshop.start}
+            move={(i) => launch({ ...workshop, start: i })}
+            seed={workshop.seed}
+            busy={busy}
+            work={work}
+            report={report}
+            saveTheme={saveTheme}
+            play={open}
+            details={edit}
+          />
+        </div>
+      )}
+      {!p && !shelf && workshop ? null : !p ? (
         <>
           <div className="heading">
             <div>
-              <small>STUDIO　 /　 ON THIS DEVICE</small>
+              <small>Library　 /　 On this device</small>
               <h1>
                 {templates
                   ? "Themes"
@@ -381,37 +398,6 @@ export default function Studio() {
               }}
             >
               {characters ? "＋ Create character" : "＋ Create theme"}
-            </button>
-          </div>
-          <div className="tabs">
-            <button
-              aria-pressed={templates}
-              onClick={() => {
-                showThemes(true);
-                tab(false);
-                search("");
-              }}
-            >
-              Themes · {rows.length - stories.length}
-            </button>
-            <button
-              aria-pressed={!characters && !templates}
-              onClick={() => {
-                tab(false);
-                showThemes(false);
-                search("");
-              }}
-            >
-              Stories · {stories.length}
-            </button>
-            <button
-              aria-pressed={characters}
-              onClick={() => {
-                tab(true);
-                showThemes(false);
-              }}
-            >
-              Characters · {library.characters.length}
             </button>
           </div>
           {characters ? (

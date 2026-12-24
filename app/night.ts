@@ -1,3 +1,4 @@
+import { skies } from "./palettes";
 import { rig } from "./rig";
 import * as T from "three";
 type Block = (
@@ -35,14 +36,21 @@ export function night(
     plot,
     route,
     intensity,
+    style,
     cue,
   }: NonNullable<import("./bundle").Plan["night"]>,
   models?: (import("./character-template").Model | null)[],
   disposals: (() => void)[] = [],
 ) {
+  const colors = style && style !== "Midnight" ? skies[style] : undefined;
+  const bright = colors ? Number.parseInt(colors[1].slice(1), 16) : undefined;
   const dark = 0x10112a,
-    stone = [0x384369, 0x246479, 0x653569][world],
-    cyan = [0x57eaff, 0xa7ff55, 0xffbf47][world],
+    stone = colors
+      ? [0x7543f9, 0x008cd5, 0xeb348d][world]
+      : [0x384369, 0x246479, 0x653569][world],
+    cyan = colors
+      ? Number.parseInt(colors[2].slice(1), 16)
+      : [0x57eaff, 0xa7ff55, 0xffbf47][world],
     fire = 0xff224d,
     ivory = 0xfff3c1,
     friend = [0x3dffe4, 0xbe83ff, 0xffae3d][plot];
@@ -51,13 +59,15 @@ export function night(
   sky.height = 640;
   const ctx = sky.getContext("2d")!,
     g = ctx.createLinearGradient(0, 0, 0, 640);
-  [
-    "#07051b",
-    ["#403588", "#086b8e", "#912868"][world],
-    "#ff9360",
-    "#2a1249",
-    "#08061e",
-  ].forEach((c, i) => g.addColorStop(i / 4, c));
+  (
+    colors ?? [
+      "#07051b",
+      ["#403588", "#086b8e", "#912868"][world],
+      "#ff9360",
+      "#2a1249",
+      "#08061e",
+    ]
+  ).forEach((c, i) => g.addColorStop(i / 4, c));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 360, 640);
   ctx.fillStyle = "#ffe5ba";
@@ -68,10 +78,18 @@ export function night(
   ctx.beginPath();
   ctx.arc(218, 137, 59, 0, Math.PI * 2);
   ctx.fill();
+  if (colors) {
+    ctx.shadowBlur = 0;
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = colors[1];
+    for (let j = 0; j < 6; j++) ctx.fillRect(150, 139 + j * 9, 140, j + 1);
+    ctx.restore();
+  }
   const texture = new T.CanvasTexture(sky);
   texture.colorSpace = T.SRGBColorSpace;
   scene.background = texture;
-  scene.fog = new T.FogExp2(0x322460, 0.057);
+  scene.fog = new T.FogExp2(bright ?? 0x322460, colors ? 0.036 : 0.057);
   const lamp = new T.PointLight(friend, 12, 7);
   scene.add(lamp);
   const hall = node(scene),

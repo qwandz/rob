@@ -11,6 +11,8 @@ import {
   preset,
   shapes,
   builds,
+  cuts,
+  outfits,
   gear,
   randomModel,
   type Model,
@@ -159,6 +161,8 @@ export function ModelCard({
           mood: m?.mood,
           build: m?.build,
           gear: m?.gear,
+          cut: m?.cut,
+          outfit: m?.outfit,
         },
       });
     } catch {
@@ -363,6 +367,36 @@ export function ModelCard({
             >
               {shapes.map((s) => (
                 <option key={s}>{s}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Hairstyle
+            <select
+              aria-label={role + " hairstyle"}
+              value={m.cut ?? "Original"}
+              onChange={(e) =>
+                patch({ model: { ...m, cut: e.target.value as Model["cut"] } })
+              }
+            >
+              {cuts.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Outfit
+            <select
+              aria-label={role + " outfit"}
+              value={m.outfit ?? "Classic"}
+              onChange={(e) =>
+                patch({
+                  model: { ...m, outfit: e.target.value as Model["outfit"] },
+                })
+              }
+            >
+              {outfits.map((v) => (
+                <option key={v}>{v}</option>
               ))}
             </select>
           </label>

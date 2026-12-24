@@ -844,3 +844,10 @@ body .btn:disabled {
 .director .split .outlineBtn:hover {
   background: #ff79ad;
 }
+.skyPreview {
+  overflow: hidden;
+  border-radius: 14px;
+}
+.skyPreview .sceneCover {
+  display: block;
+}

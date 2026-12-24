@@ -35,3 +35,25 @@ test("saved atmosphere and action select separate controls", () => {
     intensity: "Nightmare",
   });
 });
+test("hero archetypes change the whole costume and preserve explicit choices", () => {
+  const first = characterIdea("superman", preset(0));
+  assert.equal(first.gear, "Cape");
+  assert.equal(first.build, "Giant");
+  const next = characterIdea("superman", first);
+  assert.notEqual(next.cut, first.cut);
+  assert.notEqual(next.outfit, first.outfit);
+  const pilot = characterIdea(
+    "pilot with pink hair and a yellow jacket",
+    first,
+  );
+  assert.equal(pilot.look, "Goggles");
+  assert.equal(pilot.head, "#ed75c1");
+  assert.equal(pilot.suit, "#ffcf36");
+  assert.equal(pilot.outfit, "Jacket");
+});
+test("vivid settings travel with the plan", () => {
+  const p = fresh();
+  p.title = "Night";
+  p.style = "Candy Rush";
+  assert.equal(compose(p).night?.style, "Candy Rush");
+});

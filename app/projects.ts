@@ -19,6 +19,7 @@ export type SoundSettings = {
 };
 export type Project = {
   themePrompt?: string;
+  style?: import("./palettes").Style;
   series?: string;
   episode?: number;
   template?: boolean;
@@ -92,6 +93,7 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
       : /ice|freeze|frost|snow/i.test(atmosphere)
         ? "ice"
         : undefined;
+  if (p.style) plan.night!.style = p.style;
   plan.night!.intensity = p.intensity ?? "Classic";
   if (cue) plan.night!.cue = cue;
   const scenes = plan.scenes.map((s, i) => {

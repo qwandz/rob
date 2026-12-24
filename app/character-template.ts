@@ -7,7 +7,17 @@ export const shapes = [
   "Natural",
 ] as const;
 export const builds = ["Block", "Round", "Chibi", "Slim", "Giant"] as const;
-export const gear = ["Backpack", "Wings", "Tail", "None"] as const;
+export const gear = [
+  "Backpack",
+  "Wings",
+  "Tail",
+  "Cape",
+  "Headphones",
+  "Crown",
+  "Jetpack",
+  "Scarf",
+  "None",
+] as const;
 export const kinds = ["Girl", "Boy", "Monster", "Pet"] as const;
 export type Kind = (typeof kinds)[number];
 const human = [
@@ -74,7 +84,29 @@ export const moods = [
   "Grin",
   "Silly",
 ] as const;
+export const cuts = [
+  "Original",
+  "Spikes",
+  "Mohawk",
+  "Buns",
+  "Ponytail",
+  "Curls",
+  "Side sweep",
+  "Bob",
+] as const;
+export const outfits = [
+  "Classic",
+  "Racer",
+  "Armour",
+  "Jacket",
+  "Hero",
+  "Streetwear",
+  "Ninja",
+  "Varsity",
+] as const;
 export type Model = {
+  cut?: (typeof cuts)[number];
+  outfit?: (typeof outfits)[number];
   kind?: Kind;
   look?: string;
   mood?: (typeof moods)[number];
@@ -89,25 +121,36 @@ export type Model = {
 export function preset(role: number): Model {
   return [
     {
-      shape: "Hood",
-      head: "#534eb3",
+      shape: "Natural",
+      kind: "Boy",
+      look: "Freckles",
+      mood: "Happy",
+      cut: "Spikes",
+      outfit: "Jacket",
+      gear: "Headphones",
+      build: "Round",
+      head: "#ff6724",
       face: "#ffd5a7",
-      suit: "#7564fa",
-      accent: "#91fff1",
+      suit: "#ff217d",
+      accent: "#e4ff28",
     },
     {
       shape: "Cat ears",
-      head: "#f29249",
+      gear: "Tail",
+      outfit: "Varsity",
+      head: "#ffaa09",
       face: "#ffe9ba",
-      suit: "#219c99",
-      accent: "#fdf591",
+      suit: "#00e599",
+      accent: "#ff31ae",
     },
     {
       shape: "Horns",
-      head: "#533464",
+      gear: "Wings",
+      outfit: "Armour",
+      head: "#a52cff",
       face: "#382640",
-      suit: "#831941",
-      accent: "#ff5935",
+      suit: "#ff3625",
+      accent: "#c6ff1a",
     },
   ][role] as Model;
 }
@@ -257,14 +300,14 @@ export async function fromImage(src: string, role: number) {
 }
 
 const palettes = [
-  ["#232654", "#ffce9d", "#6254dc", "#7fffe1"],
-  ["#9e304a", "#ffe0bd", "#ed6840", "#ffe562"],
-  ["#103e49", "#bdfdee", "#168981", "#ffa641"],
-  ["#39213e", "#df94af", "#7d355e", "#ffdc89"],
-  ["#392853", "#aa8dff", "#202441", "#85ecff"],
-  ["#69372c", "#bd7b52", "#303575", "#ffc756"],
-  ["#335637", "#edf6ab", "#639144", "#ffb663"],
-  ["#d6eaff", "#86dfff", "#3766c8", "#ff98cc"],
+  ["#ff4512", "#ffce9d", "#ff1081", "#eeff24"],
+  ["#ffbd08", "#ffe0bd", "#f63912", "#21ffe6"],
+  ["#02d9c6", "#bdfdee", "#ff248a", "#fff22a"],
+  ["#ef247d", "#ffbd98", "#ffdc0d", "#14ff98"],
+  ["#af39ff", "#ce9eff", "#ff4320", "#bdff04"],
+  ["#ff7b04", "#bd7b52", "#00df92", "#ffff18"],
+  ["#9dfc00", "#edf6ab", "#9712ff", "#ffbe09"],
+  ["#ff3f9b", "#ffe2ad", "#00c6ec", "#faff19"],
 ] as const;
 export function randomModel(current: Model): Model {
   function pick<T>(items: readonly T[]) {
@@ -285,7 +328,11 @@ export function randomModel(current: Model): Model {
       look: pick(faces[current.kind].filter((f) => f !== current.look)),
       mood: pick(moods),
     }),
-    gear: pick(gear),
+    gear: pick(gear.filter((g) => g !== current.gear && g !== "None")),
+    cut: pick(cuts.filter((c) => c !== current.cut && c !== "Original")),
+    outfit: pick(
+      outfits.filter((o) => o !== current.outfit && o !== "Classic"),
+    ),
   };
 }
 

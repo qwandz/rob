@@ -92,12 +92,20 @@ export function Screening({
         </audio>
         {media && (
           <div className="audition">
-            {[
-              ["Scare 1", 9],
-              ["Chase", 12],
-              ["Scare 2", 25],
-              ["Escape", 29],
-            ].map(([label, t]) => (
+            {(plan.night?.race
+              ? [
+                  ["Start", 0],
+                  ["Overtake", 12],
+                  ["Jump", 16],
+                  ["Finish", 32],
+                ]
+              : [
+                  ["Scare 1", 9],
+                  ["Chase", 12],
+                  ["Scare 2", 25],
+                  ["Escape", 29],
+                ]
+            ).map(([label, t]) => (
               <button type="button" key={label} onClick={() => playAt(+t)}>
                 {label}
               </button>

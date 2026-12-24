@@ -18,6 +18,7 @@ export type SoundSettings = {
   effects: number;
 };
 export type Project = {
+  mode?: "auto" | "race" | "adventure";
   themePrompt?: string;
   style?: import("./palettes").Style;
   series?: string;
@@ -73,6 +74,32 @@ export function checkNames(p: Project) {
     );
   return names;
 }
+export function carRace(p: Project) {
+  if (p.mode && p.mode !== "auto") return p.mode === "race";
+  const text = [p.hint, p.themePrompt, p.title].join(" ");
+  return (
+    /\b(?:cyberrace|racecars?|racetrack|karting|motorsport|nascar|formula ?(?:one|1)|f1|go[ -]?karts?|drag race|street rac(?:e|ing)|grand prix)\b/i.test(
+      text,
+    ) ||
+    (/\b(?:cars?|supercars?|sports ?cars?|vehicles?|automobiles?|drivers?|drift(?:ing)?|karts?)\b/i.test(
+      text,
+    ) &&
+      /\b(?:rac(?:e|es|ers?|ing)|compete|lap|overtake|finish line|speedway)\b/i.test(
+        text,
+      ))
+  );
+}
+export function raceCopy(p: Project): Project {
+  return {
+    ...p,
+    id: crypto.randomUUID(),
+    title: p.title + " · Car race",
+    mode: "race",
+    plan: undefined,
+    scriptNames: undefined,
+    updated: Date.now(),
+  };
+}
 export function compose(p: Project, branch?: Plan["night"]): Plan {
   const [hero, friend, hunter] = checkNames(p);
   const plan = adventure(
@@ -96,6 +123,84 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
   if (p.style) plan.night!.style = p.style;
   plan.night!.intensity = p.intensity ?? "Classic";
   if (cue) plan.night!.cue = cue;
+  if (carRace(p)) {
+    const lines = [
+      [
+        "Starting grid",
+        friend,
+        "Three lights. One lap. Go, " + hero + "!",
+        "Two drivers launch from the grid.",
+      ],
+      [
+        "Launch",
+        hero,
+        hunter + " got the jump on me!",
+        "The rival pulls ahead.",
+      ],
+      [
+        "Roadblock",
+        friend,
+        "Cones ahead! Left, hard left!",
+        "The lead car dodges road cones.",
+      ],
+      [
+        "Overtake",
+        hero,
+        "There's a gap. I'm taking it!",
+        "The hero edges ahead.",
+      ],
+      [
+        "Ramp",
+        friend,
+        "Hit the ramp! Keep the wheels straight!",
+        "The car launches over the ramp.",
+      ],
+      [
+        "Counterattack",
+        hunter,
+        "Nice landing. But I'm taking that lead back.",
+        "The rival surges past.",
+      ],
+      [
+        "Last stretch",
+        friend,
+        "You're losing ground. Use the boost!",
+        "The rival blocks the inside lane.",
+      ],
+      [
+        "Boost",
+        hero,
+        "Hold on. This is everything we've got!",
+        "Exhaust jets flare on the final sprint.",
+      ],
+      [
+        "Photo finish",
+        "Narrator",
+        "Two cars. One finish line. Who got there first?",
+        "The cars cross the chequered line.",
+      ],
+      [
+        "Victory",
+        friend,
+        hero + " wins! Now who wants a rematch?",
+        "The winner rolls past the camera.",
+      ],
+    ];
+    return {
+      ...plan,
+      title: p.title.trim(),
+      setting: "Neon Speedway",
+      night: { ...plan.night!, race: true },
+      scenes: plan.scenes.map((s, i) => ({
+        ...s,
+        camera: lines[i][0],
+        speaker: lines[i][1],
+        line: lines[i][2],
+        action: lines[i][3],
+        sound: "Race soundtrack",
+      })),
+    };
+  }
   const scenes = plan.scenes.map((s, i) => {
     const speaker =
       s.speaker === "Narrator"

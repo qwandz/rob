@@ -64,7 +64,7 @@ export async function prepare(p: Project): Promise<Media> {
   }
   const { random, score, file, volume, effects } = p.audio;
   await add(random ? score : (file ?? score), volume);
-  await add("effects", effects);
+  if (!p.plan?.night?.race) await add("effects", effects);
   const buffer = await ctx.startRendering();
   let peak = 0;
   for (let ch = 0; ch < 2; ch++)

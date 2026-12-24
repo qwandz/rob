@@ -1,3 +1,4 @@
+import { deckPose } from "./bridge";
 import * as T from "three";
 import { rig } from "./rig";
 import { preset, type Model } from "./character-template";
@@ -19,6 +20,7 @@ export function race(
   models: (Model | null)[] | undefined,
   dispose: (() => void)[],
   style?: Style,
+  bridge = false,
 ) {
   const dark = 0x12132b,
     white = 0xfff9dc,
@@ -52,16 +54,20 @@ export function race(
     parent.add(o);
     return o;
   }
-  block(scene, 0x282747, 10, 0.24, 120, 0, -0.12, 0);
+  if (!bridge) block(scene, 0x282747, 10, 0.24, 120, 0, -0.12, 0);
+  const skyline: T.Group[] = [];
   const strips = Array.from({ length: 20 }, (_, i) => {
     const o = group(scene);
+    if (bridge) block(o, 0x282747, 10, 0.42, 6, 0, -0.21, 0);
     block(o, white, 0.135, 0.02, 2, 0, 0.01, 0);
     for (const s of [-1, 1]) {
       const h = 4 + ((i * 7 + (s + 1) * 3) % 15);
-      block(o, i % 2 ? 0x364182 : 0x2c2960, 5, h, 5.6, s * 8, h / 2, 0);
+      const building = bridge ? group(scene) : o;
+      if (bridge) skyline.push(building);
+      block(building, i % 2 ? 0x364182 : 0x2c2960, 5, h, 5.6, s * 8, h / 2, 0);
       for (let j = 0; j < 3; j++)
         block(
-          o,
+          building,
           j === 0 ? 0xff357d : 0x22ddff,
           0.06,
           h * 0.74,
@@ -224,14 +230,21 @@ export function race(
     const u = Math.max(0, Math.min(1, t));
     return u * u * (3 - 2 * u);
   };
-  return (time: number) => {
+  return (clock: number) => {
+    const opening = bridge && clock < 1.35;
+    const time = opening ? 29.6 + clock * 0.64 : clock;
     const shot = Math.min(9, Math.floor(time / 4)),
       u = time / 4 - shot;
     const run = Math.max(0, time - 3);
     const distance = run < 2 ? 3 * run * run : 12 * (run - 1);
-    strips.forEach(
-      (o, i) => (o.position.z = ((i * 6 - (distance % 120) + 180) % 120) - 60),
-    );
+    strips.forEach((o, i) => {
+      o.position.z = ((i * 6 - (distance % 120) + 180) % 120) - 60;
+      if (!bridge) return;
+      skyline[i * 2].position.z = skyline[i * 2 + 1].position.z = o.position.z;
+      const pose = deckPose(Math.round(distance + o.position.z), time);
+      o.position.y = pose.y;
+      o.rotation.set(pose.pitch, 0, pose.roll);
+    });
     const gap =
       3.2 * ease((time - 4) / 5) -
       4.4 * ease((time - 10) / 4) +
@@ -267,6 +280,13 @@ export function race(
         j.visible = fly > 0.01 || shot === 8;
         j.scale.z = 0.88 + 0.2 * Math.sin(time * 24);
       });
+    }
+    if (bridge && time > 37) {
+      for (const [i, c] of [a, b].entries()) {
+        const step = Math.sin((time - 37) * 6 + i * Math.PI);
+        c.o.position.y += Math.max(0, step) * 0.38;
+        c.o.rotation.z += step * 0.16;
+      }
     }
     const split = ease((time - 24) / 1.45);
     stars.forEach((star, i) => {
@@ -417,6 +437,14 @@ export function race(
         if (t < 1) close(true);
         else if (t < 2) close();
         else front();
+    }
+    if (bridge) {
+      if (opening || (time >= 29 && time < 30.45))
+        view(0, 15 + lift, -6, 0, lift, 2);
+      else if (time >= 24 && time < 25.35) view(0, 7, -10, 0, 1, 7);
+      else if (time >= 25.35 && time < 26.6) view(0, 3, 12, 0, 2, -1);
+      else if (time >= 27 && time < 29) view(0, 6 + lift, -13, 0, lift, 4);
+      else if (time >= 36) view(0, 2.4, 13, 0, 1.4, 0);
     }
     camera.rotateZ(0.038 * Math.sin(time * 3) + pulse * 0.06);
     camera.updateProjectionMatrix();

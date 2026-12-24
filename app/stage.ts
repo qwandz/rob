@@ -178,7 +178,15 @@ export function stage(
     shadow.visible = false;
   }
   const winterScene = plan.night?.race
-    ? race(scene, camera, block, models, disposals, plan.night.style)
+    ? race(
+        scene,
+        camera,
+        block,
+        models,
+        disposals,
+        plan.night.style,
+        plan.night.course === "broken-bridge",
+      )
     : plan.night
       ? night(
           scene,

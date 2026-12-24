@@ -1,3 +1,4 @@
+import { bridgeScript } from "./bridge";
 import { preset, type Model } from "./character-template";
 import { adventure } from "./adventure";
 import type { Plan } from "./bundle";
@@ -127,73 +128,82 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
   plan.night!.intensity = p.intensity ?? "Classic";
   if (cue) plan.night!.cue = cue;
   if (carRace(p)) {
-    const lines = [
-      [
-        "One wish",
-        friend,
-        "That star grants ONE wish.",
-        "A gold star spins over the starting grid.",
-      ],
-      [
-        "Launch",
-        hunter,
-        "Dibs on super speed!",
-        "Both racers launch. The rival takes the lead.",
-      ],
-      [
-        "Roadblock",
-        hero,
-        "Traffic cones? Try airspace.",
-        "The hero vaults the roadblock.",
-      ],
-      [
-        "Star catch",
-        friend,
-        "Catch it, " + hero + "!",
-        "A falling star lights up the hero’s car.",
-      ],
-      [
-        "Sky flip",
-        hero,
-        "Gravity? Never heard of it.",
-        "The car barrel-rolls over the jump.",
-      ],
-      [
-        "Breakdown",
-        hunter,
-        "Uh… my engine's toast.",
-        "Smoke pours out of the rival’s car.",
-      ],
-      [
-        "The wish",
-        hero,
-        "I wish we BOTH could fly.",
-        "The star splits between the cars.",
-      ],
-      [
-        "Wings",
-        hunter,
-        "You wasted your wish on ME?",
-        "Both cars grow wings and climb.",
-      ],
-      [
-        "Photo finish",
-        hero,
-        "Who else would I beat?",
-        "The rivals fly across the finish side by side.",
-      ],
-      [
-        "Rematch",
-        friend,
-        "Dead heat. Best of three?",
-        "Two stars appear over the tied winners.",
-      ],
-    ];
+    const bridge = /\b(?:bridge|overpass|viaduct)\b/i.test(
+      atmosphere + " " + p.title,
+    );
+    const lines = bridge
+      ? bridgeScript(hero, hunter)
+      : [
+          [
+            "One wish",
+            friend,
+            "That star grants ONE wish.",
+            "A gold star spins over the starting grid.",
+          ],
+          [
+            "Launch",
+            hunter,
+            "Dibs on super speed!",
+            "Both racers launch. The rival takes the lead.",
+          ],
+          [
+            "Roadblock",
+            hero,
+            "Traffic cones? Try airspace.",
+            "The hero vaults the roadblock.",
+          ],
+          [
+            "Star catch",
+            friend,
+            "Catch it, " + hero + "!",
+            "A falling star lights up the hero’s car.",
+          ],
+          [
+            "Sky flip",
+            hero,
+            "Gravity? Never heard of it.",
+            "The car barrel-rolls over the jump.",
+          ],
+          [
+            "Breakdown",
+            hunter,
+            "Uh… my engine's toast.",
+            "Smoke pours out of the rival’s car.",
+          ],
+          [
+            "The wish",
+            hero,
+            "I wish we BOTH could fly.",
+            "The star splits between the cars.",
+          ],
+          [
+            "Wings",
+            hunter,
+            "You wasted your wish on ME?",
+            "Both cars grow wings and climb.",
+          ],
+          [
+            "Photo finish",
+            hero,
+            "Who else would I beat?",
+            "The rivals fly across the finish side by side.",
+          ],
+          [
+            "Rematch",
+            friend,
+            "Dead heat. Best of three?",
+            "Two stars appear over the tied winners.",
+          ],
+        ];
     return {
       ...plan,
       title: p.title.trim(),
       setting: "Neon Speedway",
-      night: { ...plan.night!, race: true },
+      night: {
+        ...plan.night!,
+        race: true,
+        ...(bridge ? { course: "broken-bridge" as const } : {}),
+      },
       scenes: plan.scenes.map((s, i) => ({
         ...s,
         camera: lines[i][0],

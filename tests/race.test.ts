@@ -68,3 +68,29 @@ test("comic accents match story beats and clear between hits", () => {
   p.intensity = "Classic";
   assert.equal(comicBeat(compose(p), 17.7), undefined);
 });
+
+import { deckPose } from "../app/bridge";
+test("bridge pilot survives saving and stays separate from ordinary races", () => {
+  const p = {
+    ...fresh(),
+    title: "Last lap",
+    hint: "car race across a collapsing bridge",
+  };
+  const pilot = board.parse(JSON.parse(JSON.stringify(compose(p))));
+  assert.equal(pilot.night?.course, "broken-bridge");
+  assert.match(pilot.scenes[0].line, /BRIDGE/);
+  assert.match(pilot.scenes[6].line, /two wingsuits/);
+  assert.ok(pilot.scenes.every((s) => s.line.split(/\s+/).length <= 8));
+  assert.equal(compose({ ...p, hint: "car race" }).night?.course, undefined);
+  assert.equal(
+    compose({ ...p, hint: "cross a bridge on foot" }).night?.course,
+    undefined,
+  );
+});
+test("deck collapses ahead of the cars and ends before touchdown, even on seek", () => {
+  for (let z = 282; z <= 348; z += 6) {
+    assert.ok(deckPose(z, 4 + z / 12).y < -10);
+    assert.equal(Math.abs(deckPose(z, 23).y), 0);
+  }
+  for (const z of [276, 354]) assert.equal(Math.abs(deckPose(z, 39).y), 0);
+});

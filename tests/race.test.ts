@@ -56,3 +56,15 @@ test("new episodes get action pacing and short dialogue without prompt instructi
       );
   }
 });
+import { comicBeat } from "../app/impact";
+test("comic accents match story beats and clear between hits", () => {
+  const p = fresh();
+  p.title = "race day";
+  p.hint = "car race";
+  assert.equal(comicBeat(compose(p), 17.7)?.[1], "FLIP!");
+  assert.equal(comicBeat(compose(p), 18.8), undefined);
+  p.hint = "rescue across the bridge";
+  assert.equal(comicBeat(compose(p), 17.7)?.[1], "GO!");
+  p.intensity = "Classic";
+  assert.equal(comicBeat(compose(p), 17.7), undefined);
+});

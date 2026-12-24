@@ -1,3 +1,4 @@
+import { punch } from "./impact";
 import type { Media } from "./projects";
 import { soundtrack, editedTrack } from "./soundtrack";
 import { recording, isRescue, type Mix } from "./episode";
@@ -116,6 +117,7 @@ export async function render(
       if (!frame.width || frame.getContext("webgl2")?.isContextLost())
         throw Error("Context lost");
       ctx.drawImage(frame, 0, 0, 360, 640);
+      punch(ctx, plan, time);
       if (!hd) {
         ctx.fillStyle = "#141831";
         ctx.fillRect(16, 26, 155, 27);

@@ -1,4 +1,5 @@
 "use client";
+import { punch } from "./impact";
 import { useEffect, useRef, useState } from "react";
 import type { Plan } from "./bundle";
 export function Screening({
@@ -18,6 +19,11 @@ export function Screening({
   // Dialogue edits do not rebuild the WebGL scene.
   const initial = useRef(plan);
   useEffect(() => {
+    const ink = document.createElement("canvas");
+    ink.width = 360;
+    ink.height = 640;
+    ink.className = "punch";
+    const overlay = ink.getContext("2d")!;
     let dead = false,
       id = 0,
       studio: ReturnType<typeof import("./stage").stage> | undefined;
@@ -29,6 +35,8 @@ export function Screening({
       if (Math.abs(t - previous) > 1 / 30) {
         previous = t;
         studio.draw(t);
+        overlay.clearRect(0, 0, 360, 640);
+        punch(overlay, initial.current, t);
         select(Math.floor(t / 4));
       }
       if (!player.paused) id = requestAnimationFrame(paint);
@@ -41,7 +49,7 @@ export function Screening({
       .then(({ stage }) => {
         if (dead) return;
         studio = stage(initial.current, false, 1, false, media?.models);
-        host.current!.replaceChildren(studio.draw(0));
+        host.current!.replaceChildren(studio.draw(0), ink);
         sync();
         player.addEventListener("play", sync);
         player.addEventListener("seeked", sync);

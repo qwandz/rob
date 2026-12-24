@@ -20,7 +20,9 @@ import {
 import { roles, readImage, fresh, type Person } from "./projects";
 export type Character = { id: string; name: string; model: Model };
 const store = () => createStore("rob-character-library-v1", "models");
-export function useCharacters() {
+export function useCharacters(
+  celebrate?: (win: import("./celebration").Win) => void,
+) {
   const [characters, list] = useState<Character[]>([]),
     [issue, problem] = useState("");
   useEffect(() => {
@@ -29,15 +31,17 @@ export function useCharacters() {
       .catch(() => problem("Character storage unavailable."));
   }, []);
   async function add(name: string, model: Model) {
-    if (!name.trim()) {
-      problem("Name your character first.");
+    if (!name.trim() || name.trim().toLowerCase() === "narrator") {
+      problem("Choose a name other than Narrator.");
       return;
     }
     const item = { id: crypto.randomUUID(), name: name.trim(), model };
     try {
       await set(item.id, item, store());
       list((old) => [item, ...old]);
-      problem(item.name + " saved to Characters.");
+      problem("");
+      celebrate?.({ title: "Character saved!", detail: item.name });
+      return true;
     } catch {
       problem("Could not save this character. Check browser storage.");
     }
@@ -201,38 +205,45 @@ export function ModelCard({
           Build 3D model
         </button>
       )}
-      <div className="split">
-        <label>
+      {!standalone && (
+        <>
+          {" "}
+          <div className="split">
+            <label>
+              <input
+                type="checkbox"
+                checked={person.auto}
+                onChange={(e) =>
+                  patch(
+                    e.target.checked
+                      ? { name: fresh().people[index].name, auto: true }
+                      : { auto: false },
+                  )
+                }
+              />{" "}
+              Auto name
+            </label>
+            {person.image && (
+              <button
+                type="button"
+                onClick={() =>
+                  patch({ image: undefined, model: preset(index) })
+                }
+              >
+                Reset art
+              </button>
+            )}
+          </div>
           <input
-            type="checkbox"
-            checked={person.auto}
-            onChange={(e) =>
-              patch(
-                e.target.checked
-                  ? { name: fresh().people[index].name, auto: true }
-                  : { auto: false },
-              )
-            }
-          />{" "}
-          Auto name
-        </label>
-        {person.image && (
-          <button
-            type="button"
-            onClick={() => patch({ image: undefined, model: preset(index) })}
-          >
-            Reset art
-          </button>
-        )}
-      </div>
-      <input
-        aria-label={role + " name"}
-        maxLength={18}
-        required
-        disabled={person.auto}
-        value={person.name}
-        onChange={(e) => patch({ name: e.target.value })}
-      />
+            aria-label={role + " name"}
+            maxLength={18}
+            required
+            disabled={person.auto}
+            value={person.name}
+            onChange={(e) => patch({ name: e.target.value })}
+          />
+        </>
+      )}{" "}
       {!standalone && library.characters.length > 0 && (
         <select
           value=""
@@ -284,161 +295,168 @@ export function ModelCard({
               </button>
             )}
           </div>
-          <label>
-            Character type
-            <select
-              aria-label={role + " type"}
-              value={m.kind ?? ""}
-              onChange={(e) =>
-                patch({
-                  model: changeKind(
-                    m,
-                    (e.target.value || undefined) as Kind | undefined,
-                  ),
-                })
-              }
-            >
-              <option value="">Classic</option>
-              {kinds.map((v) => (
-                <option key={v}>{v}</option>
+          <details className="tuneMore">
+            <summary>Customise look</summary>
+            <label>
+              Character type
+              <select
+                aria-label={role + " type"}
+                value={m.kind ?? ""}
+                onChange={(e) =>
+                  patch({
+                    model: changeKind(
+                      m,
+                      (e.target.value || undefined) as Kind | undefined,
+                    ),
+                  })
+                }
+              >
+                <option value="">Classic</option>
+                {kinds.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            {m.kind && (
+              <>
+                <label>
+                  Face style
+                  <select
+                    aria-label={role + " face style"}
+                    value={m.look}
+                    onChange={(e) =>
+                      patch({ model: { ...m, look: e.target.value } })
+                    }
+                  >
+                    {faces[m.kind].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Expression
+                  <select
+                    aria-label={role + " expression"}
+                    value={m.mood}
+                    onChange={(e) =>
+                      patch({
+                        model: { ...m, mood: e.target.value as Model["mood"] },
+                      })
+                    }
+                  >
+                    {moods.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            )}
+            <label>
+              Body
+              <select
+                aria-label={role + " body"}
+                value={m.build ?? "Block"}
+                onChange={(e) =>
+                  patch({
+                    model: { ...m, build: e.target.value as Model["build"] },
+                  })
+                }
+              >
+                {builds.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Head style
+              <select
+                aria-label={role + " head style"}
+                value={m.shape}
+                onChange={(e) =>
+                  patch({
+                    model: { ...m, shape: e.target.value as Model["shape"] },
+                  })
+                }
+              >
+                {shapes.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Hairstyle
+              <select
+                aria-label={role + " hairstyle"}
+                value={m.cut ?? "Original"}
+                onChange={(e) =>
+                  patch({
+                    model: { ...m, cut: e.target.value as Model["cut"] },
+                  })
+                }
+              >
+                {cuts.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Outfit
+              <select
+                aria-label={role + " outfit"}
+                value={m.outfit ?? "Classic"}
+                onChange={(e) =>
+                  patch({
+                    model: { ...m, outfit: e.target.value as Model["outfit"] },
+                  })
+                }
+              >
+                {outfits.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Accessory
+              <select
+                aria-label={role + " accessory"}
+                value={m.gear ?? "Backpack"}
+                onChange={(e) =>
+                  patch({
+                    model: { ...m, gear: e.target.value as Model["gear"] },
+                  })
+                }
+              >
+                {gear.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </select>
+            </label>
+            <div className="inks">
+              {(["head", "face", "suit", "accent"] as const).map((key) => (
+                <label key={key}>
+                  {key}
+                  <input
+                    aria-label={role + " " + key}
+                    type="color"
+                    value={m[key]}
+                    onChange={(e) =>
+                      patch({ model: { ...m, [key]: e.target.value } })
+                    }
+                  />
+                </label>
               ))}
-            </select>
-          </label>
-          {m.kind && (
-            <>
-              <label>
-                Face style
-                <select
-                  aria-label={role + " face style"}
-                  value={m.look}
-                  onChange={(e) =>
-                    patch({ model: { ...m, look: e.target.value } })
-                  }
-                >
-                  {faces[m.kind].map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Expression
-                <select
-                  aria-label={role + " expression"}
-                  value={m.mood}
-                  onChange={(e) =>
-                    patch({
-                      model: { ...m, mood: e.target.value as Model["mood"] },
-                    })
-                  }
-                >
-                  {moods.map((v) => (
-                    <option key={v}>{v}</option>
-                  ))}
-                </select>
-              </label>
-            </>
+            </div>
+          </details>
+          {!standalone && (
+            <button
+              type="button"
+              disabled={!person.name.trim()}
+              className="switch keepModel"
+              onClick={() => library.add(person.name, m)}
+            >
+              Save character
+            </button>
           )}
-          <label>
-            Body
-            <select
-              aria-label={role + " body"}
-              value={m.build ?? "Block"}
-              onChange={(e) =>
-                patch({
-                  model: { ...m, build: e.target.value as Model["build"] },
-                })
-              }
-            >
-              {builds.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Head style
-            <select
-              aria-label={role + " head style"}
-              value={m.shape}
-              onChange={(e) =>
-                patch({
-                  model: { ...m, shape: e.target.value as Model["shape"] },
-                })
-              }
-            >
-              {shapes.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Hairstyle
-            <select
-              aria-label={role + " hairstyle"}
-              value={m.cut ?? "Original"}
-              onChange={(e) =>
-                patch({ model: { ...m, cut: e.target.value as Model["cut"] } })
-              }
-            >
-              {cuts.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Outfit
-            <select
-              aria-label={role + " outfit"}
-              value={m.outfit ?? "Classic"}
-              onChange={(e) =>
-                patch({
-                  model: { ...m, outfit: e.target.value as Model["outfit"] },
-                })
-              }
-            >
-              {outfits.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Accessory
-            <select
-              aria-label={role + " accessory"}
-              value={m.gear ?? "Backpack"}
-              onChange={(e) =>
-                patch({
-                  model: { ...m, gear: e.target.value as Model["gear"] },
-                })
-              }
-            >
-              {gear.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-          </label>
-          <div className="inks">
-            {(["head", "face", "suit", "accent"] as const).map((key) => (
-              <label key={key}>
-                {key}
-                <input
-                  aria-label={role + " " + key}
-                  type="color"
-                  value={m[key]}
-                  onChange={(e) =>
-                    patch({ model: { ...m, [key]: e.target.value } })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-          <button
-            type="button"
-            disabled={!person.name.trim()}
-            className="switch keepModel"
-            onClick={() => library.add(person.name, m)}
-          >
-            Save character
-          </button>
         </>
       )}
     </section>

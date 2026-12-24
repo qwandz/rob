@@ -33,13 +33,14 @@ export function direction(plan: Plan, time: number) {
     plan.scenes[Math.min(plan.scenes.length - 1, Math.floor(time / 4))];
   const t = time - scene.start;
   const enabled = !!plan.pacing && plan.night?.intensity !== "Classic";
+  const pacing = scene.cut ?? plan.pacing;
   const fast =
-    plan.pacing === "rush" ||
-    (plan.pacing === "auto" &&
+    pacing === "rush" ||
+    (pacing === "auto" &&
       /chase|leap|vault|jump|rush|race|fly|launch|run|roll|sprint/i.test(
         scene.action,
       ));
-  const hold = plan.pacing === "suspense";
+  const hold = pacing === "suspense";
   const words = scene.line.trim().split(/\s+/).length;
   const length = Math.min(3.26, 0.34 + words * 0.34);
   const start = hold ? 1.35 : fast ? 0.48 : 0.82;
@@ -48,7 +49,7 @@ export function direction(plan: Plan, time: number) {
     start + (hold ? 1.72 : fast ? 0.86 : 1.23) + Math.min(words, 6) * 0.055,
   );
   const progress = ease(t, start, end);
-  const reaction = enabled && t >= start && t < end;
+  const reaction = enabled && pacing !== "wide" && t >= start && t < end;
   const emphasis = /[!?]/.test(scene.line);
   const accent =
     enabled && emphasis ? Math.sin(Math.PI * ease(t, 0.04, 0.5)) : 0;
@@ -112,3 +113,10 @@ export const flinch = [
   [0.46, 0.6],
   [0.95, 0],
 ] as const;
+
+// Only the picture cuts ahead. Narration, captions and the soundtrack start at zero.
+export function pictureTime(plan: Plan, t: number) {
+  if (!plan.night || !plan.teaser || t >= 1.35) return t;
+  const at = plan.teaser === "stunt" ? 17.24 : plan.night.race ? 20.17 : 13.48;
+  return at + t;
+}

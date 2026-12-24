@@ -1,4 +1,5 @@
 "use client";
+import { Bot, ArcadeTitle } from "./mirror";
 import { useRef } from "react";
 import { Lights } from "./lights";
 const links = [
@@ -50,15 +51,9 @@ export function Sidebar({
 }) {
   const drawer = useRef<HTMLDialogElement>(null);
   const brand = (
-    <strong className="wordmark">
-      <span aria-hidden className="beats">
-        <b />
-        <b />
-        <b />
-        <b />
-        <b />
-      </span>
-      ROB
+    <strong aria-label="ROB" className="wordmark">
+      <Bot />
+      <ArcadeTitle label="ROB" />
     </strong>
   );
   const menu = (

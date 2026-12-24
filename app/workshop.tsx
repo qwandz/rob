@@ -1,4 +1,6 @@
 "use client";
+import { AiTools } from "./ai-tools";
+import { decode, direct, worldIndex, type Brief } from "./ai";
 import { Bot, ArcadeTitle, Skyline } from "./mirror";
 import { useState, useEffect } from "react";
 import { createStore, values, set, del } from "idb-keyval";
@@ -127,6 +129,27 @@ export function Workshop({
       },
     };
   }
+  const actionInput: Brief = {
+    task: "action",
+    text: hint,
+    theme: base.themePrompt,
+    cast: cast.map((c) => c.name),
+    mode,
+  };
+  const signature = JSON.stringify(actionInput);
+  const [generated, setGenerated] = useState<{
+    signature: string;
+    raw: string;
+  }>();
+  const [take, pickTake] = useState(0);
+  const ai =
+    generated?.signature === signature
+      ? decode("action", generated.raw)
+      : undefined;
+  function directed() {
+    const p = story();
+    return ai ? direct(p, ai, take) : p;
+  }
   async function keepAction() {
     const item = { id: crypto.randomUUID(), hint: hint.trim(), mode };
     if (!item.hint) return;
@@ -184,11 +207,12 @@ export function Workshop({
       work(false);
       return;
     }
-    play(story());
+    play(directed());
   }
   const plan = (() => {
     try {
-      return compose(story());
+      const p = directed();
+      return p.plan ?? compose(p);
     } catch {
       return null;
     }
@@ -302,6 +326,19 @@ export function Workshop({
                   placeholder="A skateboarding ninja with pink hair"
                 />
               </label>
+              <AiTools
+                key={idea}
+                input={{ task: "character", text: idea }}
+                work={work}
+                apply={(raw) => {
+                  design({
+                    ...actor,
+                    image: undefined,
+                    model: decode("character", raw),
+                  });
+                  queue(false);
+                }}
+              />
               {idea.trim() && !pending && (
                 <button className="switch" onClick={apply}>
                   Remix prompt
@@ -424,6 +461,23 @@ export function Workshop({
                     }}
                   />
                 </label>
+                <AiTools
+                  key={base.themePrompt}
+                  work={work}
+                  input={{ task: "theme", text: base.themePrompt ?? "" }}
+                  apply={(raw) => {
+                    const a = decode("theme", raw);
+                    update({
+                      ...base,
+                      style: a.style,
+                      intensity: a.intensity,
+                      direction: {
+                        ...base.direction,
+                        world: worldIndex(a.world),
+                      },
+                    });
+                  }}
+                />
                 <p>Try a train, mine or tower. Add ice, fire or a storm.</p>
                 {!plan && (
                   <p role="alert">
@@ -651,6 +705,45 @@ export function Workshop({
                   onChange={(e) => rename(e.target.value)}
                 />
               </label>
+              <AiTools
+                key={signature}
+                input={actionInput}
+                work={work}
+                apply={(raw) => {
+                  pickTake(0);
+                  setGenerated({ signature, raw });
+                }}
+              />
+              {ai?.alternatives && (
+                <div className="takes">
+                  <strong>Choose an opening & ending</strong>
+                  {[
+                    { opening: ai.lines[0], ending: ai.lines[9] },
+                    ...ai.alternatives,
+                  ].map((pair, i) => (
+                    <button
+                      type="button"
+                      aria-pressed={take === i}
+                      key={i}
+                      onClick={() => pickTake(i)}
+                    >
+                      <b>
+                        {["Original cut", "Stunt first", "Danger first"][i]}
+                      </b>
+                      {pair.opening}
+                      <small>Ending · {pair.ending}</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {generated?.signature === signature && (
+                <button
+                  className="switch"
+                  onClick={() => setGenerated(undefined)}
+                >
+                  Restore local direction
+                </button>
+              )}
               {plan ? (
                 <>
                   {plan.night?.race ? (
@@ -683,7 +776,7 @@ export function Workshop({
               <button
                 className="switch"
                 disabled={!plan}
-                onClick={() => details(story())}
+                onClick={() => details(directed())}
               >
                 Advanced settings &amp; music
               </button>

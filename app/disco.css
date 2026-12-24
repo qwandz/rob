@@ -1104,3 +1104,12 @@ body .btn:disabled {
     max-width: none;
   }
 }
+.aiTools {padding:12px 14px;border:1px solid #69e7ff66;border-radius:14px;background:#101534;color:white;margin:12px 0}
+.aiTools summary{color:#70efff;font-weight:900;cursor:pointer}
+.aiTools textarea{width:100%;margin:10px 0}
+.aiTools p{font-size:14px;line-height:1.45}
+.takes{display:grid;gap:10px;margin:16px 0}
+.takes button{border:2px solid #6473a0;border-radius:16px;background:#101534;color:white;padding:14px;text-align:left;font:inherit;cursor:pointer}
+.takes button[aria-pressed=true]{background:#193b51;border-color:#70efff}
+.takes b,.takes small{display:block;color:#70efff;margin:4px 0}
+.takes small{color:#d6e4ff}

@@ -1,3 +1,4 @@
+import { pictureTime } from "./director";
 import { race } from "./race";
 import { night } from "./night";
 import { rescue } from "./rescue";
@@ -249,7 +250,7 @@ export function stage(
   for (const prop of [beam, heart, hurdle]) prop.visible = false;
   function draw(time: number) {
     if (winterScene) {
-      winterScene(time);
+      winterScene(pictureTime(plan, time));
       renderer.render(scene, camera);
       return renderer.domElement;
     }

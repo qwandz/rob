@@ -262,7 +262,7 @@ export default function Studio() {
       );
     }
   }
-  async function open(project: Project) {
+  async function open(project: Project, created = false) {
     work(true);
     report("");
     try {
@@ -278,7 +278,7 @@ export default function Studio() {
       edit(next);
       setMedia(ready);
       finish(undefined);
-      await save(next, !project.plan);
+      await save(next, created || !project.plan);
       window.scrollTo(0, 0);
     } catch (e) {
       report(e instanceof Error ? e.message : "Could not open the story.");
@@ -392,7 +392,7 @@ export default function Studio() {
             report={report}
             saveTheme={saveTheme}
             celebrate={cheer}
-            play={open}
+            play={(project) => open(project, true)}
             details={edit}
           />
         </div>

@@ -116,3 +116,11 @@ Choose **Load Sky Rescue** for a rooftop chase, battery handoff and dive rescue.
 Open **Rehearse voice-over** on the storyboard and select a line to hear the auto mix from its six-second cue. For a clean edit, choose HD, clear **Burn in captions** and add your narration in your editor. The storyboard ZIP contains an SRT timing guide.
 
 The default mixes pair original instrumental music with preset effects. Courier and Rescue share a score. Flying cap has its own score. Music only and Silent are available in the batch renderer. Audio is bundled locally as AAC and Opus, with no microphone use or generation service at render time. Custom shot orders can put effects out of sync.
+
+### Optional AI director
+
+Character, theme and action steps have an optional AI director. Copy the brief into a chat service of your choice, then paste its JSON reply into ROB. The app validates fields before applying them. Only the selected take is saved with the episode. Keep the original JSON if you want to try the other takes later.
+
+For one-click generation, set ROB_GEMINI_KEY as a private server variable on the owner-protected app and restart or redeploy. Use a dedicated Google AI Studio project without billing for free-tier use where available. A billed project may charge for requests. Never paste a key into a prompt, reply, source file or client variable. Remove the variable and redeploy to disable direct access.
+
+Ask Gemini once sends a text brief to Gemini 3.1 Flash-Lite. Actions include theme text, mode and cast names. No artwork or rendered media is uploaded. The route limits input and output per call, with no automatic retries. There is no aggregate spending cap. Normal creation, rendering and replay make no model calls. The model directs supported movements and settings only. Review output before publishing.

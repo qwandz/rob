@@ -99,3 +99,16 @@ test("different opening shots and payoffs reuse one result and leave the middle 
   assert.equal(pictureTime(second, 1.35), 1.35);
   assert.equal(direct(p, ai).plan!.scenes[0].line, "Line 0");
 });
+import { chatBrief, instruction } from "../app/ai";
+test("compact chat brief preserves three takes and only relevant beats", () => {
+  const b = {
+    task: "action" as const,
+    text: "midnight circuit",
+    mode: "race" as const,
+  };
+  const prompt = chatBrief(b);
+  assert.ok(prompt.length < instruction(b).length * 0.6);
+  assert.match(prompt, /alternatives/);
+  assert.match(prompt, /midnight circuit/);
+  assert.doesNotMatch(prompt, /captive/);
+});

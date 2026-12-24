@@ -116,9 +116,7 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
     branch?.route ?? p.direction?.route,
   );
   const plot = plan.night!.plot;
-  plan.pacing = /slow|stealth|sneak|suspense|creep|quiet/i.test(
-    p.hint,
-  )
+  plan.pacing = /slow|stealth|sneak|suspense|creep|quiet/i.test(p.hint)
     ? "suspense"
     : /fast|sprint|turbo|speed|chase|drift|explos/i.test(p.hint)
       ? "rush"
@@ -209,6 +207,7 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
       night: {
         ...plan.night!,
         race: true,
+        trackText: atmosphere.slice(0, 900),
         ...(bridge ? { course: "broken-bridge" as const } : {}),
       },
       scenes: plan.scenes.map((s, i) => ({

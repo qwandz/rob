@@ -1,3 +1,6 @@
+import { circuit, roadPoint, blocking, metres, transfer } from "./circuit";
+import { environment, nightSky } from "./industrial";
+import { roadster } from "./roadster";
 import { track, glance, flinch } from "./director";
 import {
   shotAt,
@@ -31,6 +34,9 @@ export function race(
   bridge = false,
   plan?: import("./bundle").Plan,
 ) {
+  const course = circuit(plan?.night?.trackText ?? plan?.concept ?? "");
+  if (plan?.night?.cue === "storm") course.storm = true;
+  const world = environment(scene, course, dispose);
   const dark = 0x12132b,
     white = 0xfff9dc,
     lime = 0xcaff00;
@@ -54,37 +60,28 @@ export function race(
     ctx.fillStyle = colors[1];
     ctx.fillRect(96, 200 + 10 * i, 148, 2 + i);
   }
+  if (course.storm || style === "Midnight") nightSky(ctx);
   const texture = new T.CanvasTexture(sky);
   texture.colorSpace = T.SRGBColorSpace;
   scene.background = texture;
-  scene.fog = new T.Fog(0xbb70cc, 22, 58);
+  scene.fog = new T.Fog(course.storm ? 0x503b93 : 0x9a60ce, 15, 47);
   function group(parent: T.Object3D) {
     const o = new T.Group();
     parent.add(o);
     return o;
   }
-  if (!bridge) block(scene, 0x282747, 10, 0.24, 120, 0, -0.12, 0);
+
   const skyline: T.Group[] = [];
   const strips = Array.from({ length: 20 }, (_, i) => {
     const o = group(scene);
-    if (bridge) block(o, 0x282747, 10, 0.42, 6, 0, -0.21, 0);
+    block(o, 0x282747, 10, 0.42, 6.005, 0, -0.21, 0).material = world.asphalt;
     block(o, white, 0.135, 0.02, 2, 0, 0.01, 0);
     for (const s of [-1, 1]) {
       const h = 4 + ((i * 7 + (s + 1) * 3) % 15);
-      const building = bridge ? group(scene) : o;
-      if (bridge) skyline.push(building);
-      block(building, i % 2 ? 0x364182 : 0x2c2960, 5, h, 5.6, s * 8, h / 2, 0);
-      for (let j = 0; j < 3; j++)
-        block(
-          building,
-          j === 0 ? 0xff357d : 0x22ddff,
-          0.06,
-          h * 0.74,
-          0.3,
-          s * 5.46,
-          h / 2,
-          j * 1.3 - 1,
-        );
+      const building = group(scene);
+      skyline.push(building);
+      block(building, dark, 4, h + 14, 5.4, s * 9, h / 2 - 7, 0).material =
+        world.towers[(i + (s + 1)) % 3];
       block(o, dark, 0.35, 0.72, 6, s * 4.8, 0.36, 0);
       block(o, i % 2 ? white : 0xff2260, 0.4, 0.2, 6, s * 4.8, 0.68, 0);
       block(o, 0x42ffff, 0.11, 0.03, 6, s * 4.25, 0.02, 0);
@@ -113,6 +110,7 @@ export function race(
   });
   function car(index: number, paint: number, trim: number) {
     const o = group(scene);
+    const chassis = group(o);
     const wheels: T.Group[] = [];
     const b = (
       c: number,
@@ -122,22 +120,9 @@ export function race(
       x: number,
       y: number,
       z: number,
-    ) => block(o, c, w, h, d, x, y, z);
-    b(dark, 2.16, 0.3, 4.1, 0, 0.38, 0);
-    b(paint, 2.05, 0.52, 3.94, 0, 0.69, 0);
-    b(paint, 1.94, 0.23, 1.47, 0, 0.94, 1.18).rotation.x = 0.095;
-    b(trim, 0.48, 0.04, 1.49, 0, 1.077, 1.18).rotation.x = 0.095;
-    b(dark, 1.5, 0.14, 1.62, 0, 0.99, -0.31);
-    b(dark, 1.4, 0.36, 0.22, 0, 1.17, -0.97);
-    b(trim, 2.38, 0.11, 0.52, 0, 1.36, -1.76);
-    b(dark, 1.05, 0.18, 0.05, 0, 0.52, 1.99);
+    ) => block(chassis, c, w, h, d, x, y, z);
+    roadster(chassis, paint, trim, dispose);
     for (const s of [-1, 1]) {
-      b(paint, 0.27, 0.32, 2.3, s * 0.9, 1, -0.3);
-      b(trim, 0.04, 0.16, 1.73, s * 1.036, 0.62, 0);
-      b(white, 0.57, 0.2, 0.08, s * 0.66, 0.81, 1.99);
-      b(0xff153b, 0.68, 0.19, 0.07, s * 0.64, 0.76, -1.99);
-      b(dark, 0.11, 0.42, 0.12, s * 0.72, 1.12, -1.76);
-      b(dark, 0.29, 0.18, 0.18, s * 0.56, 0.44, -2.05);
       for (const z of [-1.29, 1.29]) {
         const wheel = group(o);
         wheel.position.set(s * 1.05, 0.435, z);
@@ -151,7 +136,7 @@ export function race(
     const driver = rig(models?.[index] ?? preset(index));
     driver.root.scale.setScalar(0.54);
     driver.root.position.set(0, 0.37, -0.25);
-    o.add(driver.root);
+    chassis.add(driver.root);
     driver.limbs.forEach(({ arm, leg, side }) => {
       leg.visible = false;
       arm.rotation.x = -1.36;
@@ -162,7 +147,7 @@ export function race(
     const jets = [-1, 1].map((s) =>
       b(0x27faff, 0.16, 0.16, 0.9, s * 0.56, 0.44, -2.55),
     );
-    const wings = group(o);
+    const wings = group(chassis);
     for (const side of [-1, 1])
       for (let i = 0; i < 3; i++) {
         const feather = block(
@@ -178,10 +163,10 @@ export function race(
         feather.rotation.z = side * 0.49;
         feather.rotation.y = side * 0.29;
       }
-    return { o, driver, wheels, jets, wings };
+    return { o, chassis, driver, wheels, jets, wings };
   }
-  const a = car(0, 0xff235e, 0xffed1c),
-    b = car(2, 0x2a43ee, 0x4dffcc);
+  const a = car(0, 0xff1550, 0xffdb26),
+    b = car(2, 0x5330ff, 0x38ffdf);
   const flare = new T.PointLight(0xffcf36, 0, 9);
   scene.add(flare);
   const shape = new T.Shape();
@@ -265,40 +250,91 @@ export function race(
         : clock;
     const shot = Math.min(9, Math.floor(time / 4)),
       u = time / 4 - shot;
-    const run = Math.max(0, time - 3);
-    const distance = run < 2 ? 3 * run * run : 12 * (run - 1);
+    const pass = transfer(time);
+    const split = pass.travel;
+    const distance = metres(time, course.boost);
+    function place(obj: T.Object3D, worldZ: number, x = 0, y = 0) {
+      const z = worldZ - distance,
+        p = roadPoint(distance, z, course.bend);
+      obj.position.set(x + p.x, y + p.y, z);
+    }
     strips.forEach((o, i) => {
-      o.position.z = ((i * 6 - (distance % 120) + 180) % 120) - 60;
-      if (!bridge) return;
-      skyline[i * 2].position.z = skyline[i * 2 + 1].position.z = o.position.z;
-      const pose = deckPose(Math.round(distance + o.position.z), time);
-      o.position.y = pose.y;
-      o.rotation.set(pose.pitch, 0, pose.roll);
+      const z = ((i * 6 - (distance % 120) + 180) % 120) - 60;
+      const start = roadPoint(distance, z - 3, course.bend),
+        end = roadPoint(distance, z + 3, course.bend);
+      const x = (start.x + end.x) / 2,
+        y = (start.y + end.y) / 2;
+      const broken = bridge
+        ? deckPose(Math.round(distance + z), time)
+        : { y: 0, pitch: 0, roll: 0 };
+      o.matrixAutoUpdate = false;
+      o.matrix.set(
+        1,
+        0,
+        (end.x - start.x) / 6,
+        x,
+        0,
+        1,
+        (end.y - start.y) / 6,
+        y + broken.y,
+        0,
+        0,
+        1,
+        z,
+        0,
+        0,
+        0,
+        1,
+      );
+      if (broken.pitch)
+        o.matrix.multiply(
+          new T.Matrix4().makeRotationFromEuler(
+            new T.Euler(broken.pitch, 0, broken.roll),
+          ),
+        );
+      o.matrixWorldNeedsUpdate = true;
+      o.visible = broken.y > -24;
+      for (const tower of [skyline[2 * i], skyline[2 * i + 1]]) {
+        tower.position.set(x, y, z);
+        tower.visible =
+          Math.abs(z) < 43 && !(distance + z > 271 && distance + z < 361);
+      }
     });
-    const gap =
-      3.2 * ease((time - 4) / 5) -
-      4.4 * ease((time - 10) / 4) +
-      2.4 * ease((time - 18) / 2) -
-      4 * ease((time - 20) / 2.4) +
-      2.8 * ease((time - 25) / 4);
+    const { hero, rival, skid, gap } = blocking(time, course);
+    const right = roadPoint(distance, gap, course.bend);
     const arc = (center: number, length: number) =>
       Math.max(0, 1 - ((time - center) / length) ** 2);
     const fly = ease((time - 26) / 1.6) * (1 - ease((time - 33) / 1.65));
     const lift = fly * (1.1 + arc(30.8, 1.7) * 1.85);
     const leap = arc(10, 0.82) * 1.55 + arc(18, 1.1) * 2.6;
-    a.o.position.set(-1.6 - 0.66 * arc(10, 1) - 0.7 * fly, leap + lift, 0);
-    b.o.position.set(
-      1.55 + 0.38 * Math.sin(time * 0.67) * ease(run) + 0.78 * fly,
-      lift,
-      gap,
-    );
+    a.o.position.set(hero - 0.61 * fly, leap + lift, 0);
+    b.o.position.set(rival + right.x + 0.61 * fly, lift + right.y, gap);
+    world.draw(time, distance, b.o.position);
     a.o.rotation.x = leap * (time - (time < 14 ? 10 : 18)) * 0.28;
     a.o.rotation.z =
       Math.PI * 2 * ease((time - 17) / 2) + fly * Math.sin(time * 3) * 0.12;
-    a.o.rotation.y = 0.22 * Math.sin(time * 3) * arc(10, 1);
-    b.o.rotation.y = 0.24 * Math.sin(time * 6) * arc(21, 1.3);
+    a.o.rotation.y =
+      skid +
+      0.18 * Math.sin(time * 3) * arc(10, 1) +
+      0.34 * arc(6.1, 0.8) * Number(course.pass);
+    b.o.rotation.y =
+      -0.34 * arc(6.1, 0.8) * Number(course.pass) -
+      skid * 0.55 +
+      0.61 * Math.sin(time * 5) * arc(21, 1.3);
     b.o.rotation.z = -fly * Math.sin(time * 3) * 0.12;
     for (const c of [a, b]) {
+      const landing =
+        c === a
+          ? Math.max(0, time - (time < 15 ? 10.82 : 19.1))
+          : Math.max(0, time - 21);
+      const settle = Math.sin(landing * 19) * Math.exp(-landing * 6);
+      c.chassis.position.y =
+        -0.16 * settle - 0.14 * (c === a ? pass.windup : pass.recoil);
+      c.chassis.rotation.set(
+        0.08 * settle - 0.092 * arc(3.6, 0.62),
+        0,
+        -0.18 * c.o.rotation.y,
+      );
       if (d?.enabled) {
         const speaking = d.role === (c === a ? "lead" : "rival");
         c.driver.act(
@@ -312,7 +348,7 @@ export function race(
           time,
           c === a ? [9.18, 10.82, 16.9, 19.1, 34.65] : [21, 34.65],
         );
-        c.o.scale.y = 1 - 0.13 * squeeze;
+        c.chassis.scale.y = 1 - 0.1 * squeeze;
         c.driver.head.rotation.x = 0.25 * squeeze - 0.12 * d.accent;
         c.driver.head.rotation.z =
           -0.12 * c.o.rotation.y + (speaking ? 0.1 * d.accent : 0);
@@ -324,12 +360,17 @@ export function race(
         (c === a ? 1 : -1) *
         (0.19 + 0.27 * Math.sin(time * 2)) *
         (shot === 0 || shot === 5 || shot === 6 || shot === 9 ? 1 : 0.2);
+      if (pass.look) {
+        c.driver.head.rotation.y =
+          (c === a ? 1 : -1) * pass.look * 0.76 * (c === a ? split : 1 - split);
+        c.driver.head.rotation.x = -0.38 * pass.look - 0.2 * pass.height;
+      }
       const shade = shadows[c === a ? 0 : 1];
       const loc = c.o.position;
       shade.visible =
         !!d?.enabled &&
         !(bridge && distance + loc.z > 279 && distance + loc.z < 351);
-      shade.position.set(loc.x, 0.039, loc.z);
+      shade.position.set(loc.x, (c === a ? 0 : right.y) + 0.055, loc.z);
       shade.scale.set(1.64 + 0.16 * loc.y, 2.62 + 0.15 * loc.y, 1);
       shade.material.opacity = 0.63 / (1 + loc.y);
       if (d?.enabled) {
@@ -341,8 +382,13 @@ export function race(
         c.driver.body.rotation.z = -0.22 * c.o.rotation.y;
       }
       c.jets.forEach((j) => {
-        j.visible = fly > 0.01 || shot === 8;
-        j.scale.z = 0.88 + 0.2 * Math.sin(time * 24);
+        j.visible =
+          fly > 0.01 ||
+          shot === 8 ||
+          (course.boost &&
+            (arc(5.6, 1.2) > 0 || arc(11.8, 1) > 0 || arc(19.7, 0.6) > 0));
+        j.scale.z = 1.5 + 0.42 * Math.sin(time * 31);
+        j.position.z = -2.25 - 0.45 * j.scale.z;
       });
     }
     if (bridge && time > 37) {
@@ -352,7 +398,6 @@ export function race(
         c.o.rotation.z += step * 0.16;
       }
     }
-    const split = ease((time - 24) / 1.45);
     stars.forEach((star, i) => {
       star.visible =
         i === 0
@@ -360,13 +405,16 @@ export function race(
           : (time > 24 && time < 26.5) || time > 36;
       const x = i ? b.o.position.x : a.o.position.x;
       star.position.set(
-        time < 3 ? 0 : i ? -1.6 + split * (x + 1.6) : x,
+        time < 3 ? 0 : i ? hero + split * (x - hero) : x,
         time < 3
           ? 2.6
           : time < 15
             ? 3.7 - 1.1 * ease((time - 12) / 2)
-            : 2.85 + 0.17 * Math.sin(time * 5),
-        time < 3 ? 1.3 : i ? gap : 0,
+            : 2.85 +
+              0.17 * Math.sin(time * 5) +
+              (i ? pass.height + split * right.y : leap - 0.36 * pass.windup) -
+              1.65 * ease((time - 26) / 0.5),
+        time < 3 ? 1.3 : i ? gap * split : 0,
       );
       star.rotation.y = 0.65 * Math.sin(time * 5);
       star.rotation.z = 0.22 * Math.cos(time * 4);
@@ -414,11 +462,10 @@ export function race(
       if (time > 35.4) d.position.y = 5 - ((time * 3 + i * 5.13) % 6);
       d.scale.z = fly ? 1.8 : 0.09;
     });
-    cone.position.set(-1.9, 0, 96 - distance);
-    ramp.position.z = 154 - distance;
-    ramp.position.y = 0.22;
+    place(cone, metres(10, course.boost), course.pass ? 0.88 : -2.58);
+    place(ramp, metres(16.91, course.boost), -1.72, 0.22);
     arch.visible = time < 4.4 || time > 20;
-    arch.position.z = time < 20 ? 3.5 - distance : 378 - distance;
+    place(arch, time < 20 ? 3.5 : 378);
     lights.forEach((l, i) => (l.visible = time >= i * 0.85 && time < 3));
     green.visible = time >= 3 && time < 20;
     function view(
@@ -564,6 +611,60 @@ export function race(
     }
     if (d?.reaction && shot === 8)
       view(-0.8 + d.progress * 1.6, 6 + lift, -13, 0, 1.5 + lift, 1);
+    if (!opening) {
+      const x = a.o.position.x,
+        y = a.o.position.y;
+      const rx = b.o.position.x,
+        ry = b.o.position.y;
+      if (time >= 3 && time < 4.6)
+        view(x - 0.75, 0.74, -5.45 - time * 0.36, x, 0.97, 1);
+      if (time >= 5.25 && time < 7.25) {
+        view(x, 1.49, 1.01, rx * 0.78, 1.1, gap + 1);
+        camera.fov = 71;
+        camera.rotateZ(-0.09 * a.o.rotation.y);
+      } else if (time >= 7.25 && time < 8.55) view(1, 14, -4, 0, 0.5, 1);
+      else if (time >= 8.55 && time < 9.52) view(x, 1.83, -7, x, 1, 4);
+      else if (time >= 9.52 && time < 10.94)
+        view(x + 2.65, 0.58 + y * 0.31, 7.5, x, 1 + y, 0);
+      else if (time >= 10.94 && time < 12.78) view(0, 15, 3, 0, 0, -2);
+      else if (time > 13.55 && time < 15.66) {
+        view(x - 2.6, 1.21, 7.66, x, 1.32, 0);
+        camera.rotateZ(-skid * 0.26);
+      } else if (time > 16.32 && time < 17.43)
+        view(x, 1.9 + y, -7.65, x, 1.2 + y, 3);
+      else if (time >= 17.43 && time < 18.94) {
+        const angle = (time - 18) * 1.55;
+        view(
+          x + Math.sin(angle) * 5,
+          2.15 + y * 0.6,
+          8.8 * Math.cos(angle),
+          x,
+          y + 1,
+          0,
+        );
+        camera.rotateZ(-0.24 * Math.cos(angle));
+      } else if (time >= 19.85 && time < 21.1)
+        view(rx - 1.85, 1.42 + ry, gap - 7, rx, 1.24 + ry, gap);
+      else if (time >= 22 && time < 23.25)
+        view(rx, 1.43, gap - 8, rx * 0.63, 0.87, gap + 1);
+      else if (time >= 23.25 && time < 26.65) {
+        // Keep both faces and the entire throw in one frame.
+        view(
+          -1.3 + 2.6 * split,
+          3.55,
+          12.5 - pass.recoil * 0.6,
+          0,
+          1.85 + 0.35 * pass.height,
+          gap * 0.5,
+        );
+        camera.fov = 51;
+      } else if (time >= 27.25 && time < 28.9)
+        view(x - 0.74, y + 1.28, -6.6, x + 0.65, y + 0.65, 2);
+      else if (time >= 30.45 && time < 32.4)
+        view(0, -2 + lift, 15, 0, lift + 0.85, 0);
+      if (time > 3 && time < 36) camera.fov += course.boost ? 8 : 3;
+      camera.rotateZ(0.084 * Math.sin(distance / 17) * course.bend);
+    }
     camera.rotateZ(0.038 * Math.sin(time * 3) + pulse * 0.06);
     camera.updateProjectionMatrix();
   };

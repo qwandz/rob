@@ -58,6 +58,7 @@ export const board = z
       .object({
         world: z.number().int().min(0).max(2),
         plot: z.number().int().min(0).max(2),
+        trackText: z.string().max(900).optional(),
         race: z.boolean().optional(),
         course: z.literal("broken-bridge").optional(),
         style: z.enum(styles).optional(),

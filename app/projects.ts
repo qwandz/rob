@@ -2,7 +2,7 @@ import { preset, type Model } from "./character-template";
 import { adventure } from "./adventure";
 import type { Plan } from "./bundle";
 export const roles = ["Hero", "Companion", "Hunter"];
-export const scores = ["Midnight", "Chase", "Frost"] as const;
+export const scores = ["Overdrive", "Midnight", "Chase", "Frost"] as const;
 export type Score = (typeof scores)[number];
 export type Person = {
   name: string;
@@ -59,7 +59,7 @@ export function fresh(): Project {
     hint: "",
     intensity: "Cinematic",
     people: names.map((name, i) => ({ name, auto: true, model: preset(i) })),
-    audio: { random: true, score: pickScore(), volume: 42, effects: 80 },
+    audio: { random: false, score: "Overdrive", volume: 42, effects: 80 },
     updated: Date.now(),
   };
 }
@@ -93,7 +93,10 @@ export function raceCopy(p: Project): Project {
   return {
     ...p,
     id: crypto.randomUUID(),
-    title: p.title + " · Car race",
+    title: p.title + (p.plan?.night?.race ? " · Star Rush" : " · Car race"),
+    audio: p.audio.random
+      ? { ...p.audio, random: false, score: "Overdrive" }
+      : p.audio,
     mode: "race",
     plan: undefined,
     scriptNames: undefined,
@@ -126,64 +129,64 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
   if (carRace(p)) {
     const lines = [
       [
-        "Starting grid",
+        "One wish",
         friend,
-        "Three lights. One lap. Go, " + hero + "!",
-        "Two drivers launch from the grid.",
+        "That star grants ONE wish.",
+        "A gold star spins over the starting grid.",
       ],
       [
         "Launch",
-        hero,
-        hunter + " got the jump on me!",
-        "The rival pulls ahead.",
+        hunter,
+        "Dibs on super speed!",
+        "Both racers launch. The rival takes the lead.",
       ],
       [
         "Roadblock",
-        friend,
-        "Cones ahead! Left, hard left!",
-        "The lead car dodges road cones.",
-      ],
-      [
-        "Overtake",
         hero,
-        "There's a gap. I'm taking it!",
-        "The hero edges ahead.",
+        "Traffic cones? Try airspace.",
+        "The hero vaults the roadblock.",
       ],
       [
-        "Ramp",
+        "Star catch",
         friend,
-        "Hit the ramp! Keep the wheels straight!",
-        "The car launches over the ramp.",
+        "Catch it, " + hero + "!",
+        "A falling star lights up the hero’s car.",
       ],
       [
-        "Counterattack",
+        "Sky flip",
+        hero,
+        "Gravity? Never heard of it.",
+        "The car barrel-rolls over the jump.",
+      ],
+      [
+        "Breakdown",
         hunter,
-        "Nice landing. But I'm taking that lead back.",
-        "The rival surges past.",
+        "Uh… my engine's toast.",
+        "Smoke pours out of the rival’s car.",
       ],
       [
-        "Last stretch",
-        friend,
-        "You're losing ground. Use the boost!",
-        "The rival blocks the inside lane.",
-      ],
-      [
-        "Boost",
+        "The wish",
         hero,
-        "Hold on. This is everything we've got!",
-        "Exhaust jets flare on the final sprint.",
+        "I wish we BOTH could fly.",
+        "The star splits between the cars.",
+      ],
+      [
+        "Wings",
+        hunter,
+        "You wasted your wish on ME?",
+        "Both cars grow wings and climb.",
       ],
       [
         "Photo finish",
-        "Narrator",
-        "Two cars. One finish line. Who got there first?",
-        "The cars cross the chequered line.",
+        hero,
+        "Who else would I beat?",
+        "The rivals fly across the finish side by side.",
       ],
       [
-        "Victory",
+        "Rematch",
         friend,
-        hero + " wins! Now who wants a rematch?",
-        "The winner rolls past the camera.",
+        "Dead heat. Best of three?",
+        "Two stars appear over the tied winners.",
       ],
     ];
     return {
@@ -201,6 +204,7 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
       })),
     };
   }
+  const alternate = (p.episode ?? 1) % 2 === 0;
   const scenes = plan.scenes.map((s, i) => {
     const speaker =
       s.speaker === "Narrator"
@@ -208,36 +212,109 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
         : s.speaker === plan.hero.id
           ? hero
           : friend;
-    const line =
-      i === 0
+    const line = (
+      alternate
         ? [
-            "The last signal from " +
-              friend +
-              " led me to " +
-              plan.setting +
-              ".",
-            "My shadow vanished at " + plan.setting + ".",
-            friend + " promised to guide me through " + plan.setting + ".",
-          ][plot]
-        : i === 1
-          ? [
-              hero + ", turn back. " + hunter + " can hear you.",
-              hero + ", that thing has your shadow.",
-              hero + ", stay close. I know the way.",
-            ][plot]
-          : i === 2
-            ? [
-                hunter + "! How did it find us?",
-                hunter + " is wearing my face!",
-                friend + ", you said this was safe!",
-              ][plot]
-            : i === 6
-              ? [
-                  "Behind you! " + hunter + " is back!",
-                  hunter + " wants the rest of you.",
-                  "I’m sorry. " + hunter + " promised to free me.",
-                ][plot]
-              : s.line;
+            [
+              friend + " left a glowing breadcrumb.",
+              "My shadow escaped. Again.",
+              friend + " promised a safe route.",
+            ][plot],
+            [
+              hero + ", whisper! " + hunter + " is listening.",
+              hero + ", don’t trust that mirror!",
+              hero + ", just follow the lights.",
+            ][plot],
+            [
+              hunter + "! You heard that?",
+              hunter + " looks better as me!",
+              friend + ", those lights have teeth!",
+            ][plot],
+            ["Rails out!", "Bridge down!", "Going down. Too fast."][
+              plan.night!.route
+            ],
+            ["Catch that cart!", "Jump! No looking down!", "Blue beam! Now!"][
+              plan.night!.route
+            ],
+            [
+              "That knock means help!",
+              "Get me out of this mirror!",
+              "You sold me out?",
+            ][plot],
+            [
+              hunter + " cracked our code!",
+              hunter + " wants your reflection!",
+              "I wanted out. I’m sorry.",
+            ][plot],
+            [
+              "New code. One big blast!",
+              "Take my reflection instead!",
+              "Prove it. Cut the wire!",
+            ][plot],
+            [
+              "Hold tight. We’re flying!",
+              "Two of us. One escape.",
+              "Guess who’s driving now?",
+            ][plot],
+            [
+              "Someone just knocked back.",
+              "My shadow winked first.",
+              "Safe route? One star.",
+            ][plot],
+          ]
+        : [
+            [
+              friend + " vanished. Their light didn’t.",
+              "My shadow just ran away.",
+              friend + " knew a shortcut. Big mistake.",
+            ][plot],
+            [
+              hero + ", hide! " + hunter + " hears everything.",
+              hero + ", it stole your shadow!",
+              hero + ", trust me. No traps.",
+            ][plot],
+            [
+              hunter + "! So much for hiding.",
+              hunter + " stole my face, too!",
+              friend + "! Define ‘no traps’!",
+            ][plot],
+            [
+              "No tracks. No brakes.",
+              "The bridge just quit.",
+              "Next stop… rock bottom.",
+            ][plan.night!.route],
+            [
+              "Last cart! Jump!",
+              "Jump! I like being alive!",
+              "Grab the light!",
+            ][plan.night!.route],
+            [
+              "Three knocks. That’s our code!",
+              "That mirror’s holding me hostage!",
+              "You set me up?",
+            ][plot],
+            [
+              hunter + " followed the sound!",
+              hunter + " wants the real you!",
+              hunter + " promised me freedom.",
+            ][plot],
+            [
+              "Then let’s make some noise!",
+              "Keep the reflection. I’m leaving!",
+              "One more chance. Cut it!",
+            ][plot],
+            [
+              "My turn. I’ll lift you!",
+              "Two shadows. Twice the lift.",
+              "I stole the controls. Go!",
+            ][plot],
+            [
+              "Three knocks. We’re both here.",
+              "My shadow blinked. I didn’t.",
+              "Next time, I pick the shortcut.",
+            ][plot],
+          ]
+    )[i];
     const guest = i === 3 ? p.guests?.[0] : i === 7 ? p.guests?.[1] : undefined;
     const weather =
       cue === "storm"
@@ -258,9 +335,7 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
         ]
           .filter(Boolean)
           .join(" "),
-        line: [i === 3 ? weather : "", guest ? hero + "!" : "", line]
-          .filter(Boolean)
-          .join(" "),
+        line: [guest ? hero + "!" : "", line].filter(Boolean).join(" "),
       };
     return { ...s, speaker, line };
   });

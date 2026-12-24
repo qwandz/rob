@@ -39,3 +39,20 @@ test("cyberrace can be rebuilt without changing the user's saved story", () => {
     false,
   );
 });
+test("new episodes get action pacing and short dialogue without prompt instructions", () => {
+  const p = fresh();
+  p.title = "Next";
+  assert.equal(p.audio.score, "Overdrive");
+  for (const hint of ["rescue", "shadow", "betrayal", "car race"]) {
+    const plan = compose({ ...p, hint });
+    assert.ok(plan.scenes.every((s) => s.line.split(/\s+/).length <= 8));
+    if (hint === "car race") {
+      assert.match(script(plan), /wish/);
+      assert.match(script(plan), /wings/);
+    } else
+      assert.notDeepEqual(
+        plan.scenes,
+        compose({ ...p, hint, episode: 2 }).scenes,
+      );
+  }
+});

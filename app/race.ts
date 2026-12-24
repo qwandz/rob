@@ -147,10 +147,71 @@ export function race(
     const jets = [-1, 1].map((s) =>
       b(0x27faff, 0.16, 0.16, 0.9, s * 0.56, 0.44, -2.55),
     );
-    return { o, driver, wheels, jets };
+    const wings = group(o);
+    for (const side of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        const feather = block(
+          wings,
+          i === 1 ? trim : white,
+          1.45 - 0.29 * i,
+          0.13,
+          0.41,
+          side * (1.42 - 0.09 * i),
+          1.15 - 0.14 * i,
+          -0.38 - 0.43 * i,
+        );
+        feather.rotation.z = side * 0.49;
+        feather.rotation.y = side * 0.29;
+      }
+    return { o, driver, wheels, jets, wings };
   }
   const a = car(0, 0xff235e, 0xffed1c),
     b = car(2, 0x2a43ee, 0x4dffcc);
+  const flare = new T.PointLight(0xffcf36, 0, 9);
+  scene.add(flare);
+  const shape = new T.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 0.49 : 1,
+      theta = Math.PI / 2 + (i * Math.PI) / 5;
+    if (i) shape.lineTo(r * Math.cos(theta), r * Math.sin(theta));
+    else shape.moveTo(0, 1);
+  }
+  shape.closePath();
+  const gold = new T.MeshStandardMaterial({
+    color: 0xffed27,
+    emissive: 0xff7300,
+    emissiveIntensity: 0.46,
+  });
+  const gem = new T.ExtrudeGeometry(shape, {
+    depth: 0.16,
+    bevelSize: 0.06,
+    bevelThickness: 0.06,
+    bevelSegments: 1,
+  });
+  dispose.push(() => {
+    gold.dispose();
+    gem.dispose();
+  });
+  const stars = [-1, 1].map(() => {
+    const star = new T.Mesh(gem, gold);
+    scene.add(star);
+    return star;
+  });
+  const dust = Array.from({ length: 42 }, (_, i) =>
+    block(
+      scene,
+      [0xffe924, 0x44fffa, 0xff3275][i % 3],
+      0.08,
+      0.13,
+      0.07,
+      0,
+      0,
+      0,
+    ),
+  );
+  const smoke = Array.from({ length: 7 }, (_, i) =>
+    block(scene, i % 2 ? 0x494460 : 0x877799, 0.36, 0.36, 0.36, 0, 0, 0),
+  );
   const cone = group(scene);
   for (let i = 0; i < 3; i++) {
     block(cone, 0xff6900, 0.62, 0.15, 0.62, i * 0.86, 0.09, 0);
@@ -172,36 +233,106 @@ export function race(
       (o, i) => (o.position.z = ((i * 6 - (distance % 120) + 180) % 120) - 60),
     );
     const gap =
-      3.2 * ease((time - 4) / 6) -
-      4.3 * ease((time - 10) / 5) +
-      3 * ease((time - 19) / 4) -
-      3.9 * ease((time - 28) / 7);
-    const leap = Math.max(0, 1 - ((time - 18) / 0.78) ** 2);
-    a.o.position.set(
-      -1.6 - 1.27 * Math.exp(-((time - 10) ** 2)),
-      1.6 * leap,
-      0,
+      3.2 * ease((time - 4) / 5) -
+      4.4 * ease((time - 10) / 4) +
+      2.4 * ease((time - 18) / 2) -
+      4 * ease((time - 20) / 2.4) +
+      2.8 * ease((time - 25) / 4);
+    const arc = (center: number, length: number) =>
+      Math.max(0, 1 - ((time - center) / length) ** 2);
+    const fly = ease((time - 26) / 1.6) * (1 - ease((time - 33) / 1.65));
+    const lift = fly * (1.1 + arc(30.8, 1.7) * 1.85);
+    const leap = arc(10, 0.82) * 1.55 + arc(18, 1.1) * 2.6;
+    a.o.position.set(-1.6 - 0.66 * arc(10, 1) - 0.7 * fly, leap + lift, 0);
+    b.o.position.set(
+      1.55 + 0.38 * Math.sin(time * 0.67) * ease(run) + 0.78 * fly,
+      lift,
+      gap,
     );
-    b.o.position.set(1.55 + 0.55 * Math.sin(time * 0.67) * ease(run), 0, gap);
-    a.o.rotation.x = leap * (time - 18) * 0.7;
-    a.o.rotation.y =
-      0.24 * Math.sin((time - 10) * 2) * Math.exp(-((time - 10) ** 2)) +
-      0.22 * Math.sin(u * Math.PI) * (shot === 6 ? 1 : 0);
-    b.o.rotation.y = -0.18 * Math.sin(u * Math.PI) * (shot === 5 ? 1 : 0);
+    a.o.rotation.x = leap * (time - (time < 14 ? 10 : 18)) * 0.28;
+    a.o.rotation.z =
+      Math.PI * 2 * ease((time - 17) / 2) + fly * Math.sin(time * 3) * 0.12;
+    a.o.rotation.y = 0.22 * Math.sin(time * 3) * arc(10, 1);
+    b.o.rotation.y = 0.24 * Math.sin(time * 6) * arc(21, 1.3);
+    b.o.rotation.z = -fly * Math.sin(time * 3) * 0.12;
     for (const c of [a, b]) {
+      c.wings.visible = fly > 0.01;
+      c.wings.scale.x = fly;
       c.wheels.forEach((w) => (w.rotation.x = distance / 0.43));
       c.driver.head.rotation.y =
         (c === a ? 1 : -1) *
-        (0.13 + 0.39 * Math.sin(time * 2)) *
-        (shot === 0 || shot === 5 ? 1 : 0.18);
+        (0.19 + 0.27 * Math.sin(time * 2)) *
+        (shot === 0 || shot === 5 || shot === 6 || shot === 9 ? 1 : 0.2);
       c.jets.forEach((j) => {
-        j.visible = shot === 7 || shot === 8;
-        j.scale.z = 0.8 + 0.27 * Math.sin(time * 24);
+        j.visible = fly > 0.01 || shot === 8;
+        j.scale.z = 0.88 + 0.2 * Math.sin(time * 24);
       });
     }
-    cone.position.set(-1.2, 0, 96 - distance);
-    ramp.position.z = 158 - distance;
-    ramp.position.y = 0.27;
+    const split = ease((time - 24) / 1.45);
+    stars.forEach((star, i) => {
+      star.visible =
+        i === 0
+          ? time < 3 || (time > 11.6 && time < 26.5) || time > 36
+          : (time > 24 && time < 26.5) || time > 36;
+      const x = i ? b.o.position.x : a.o.position.x;
+      star.position.set(
+        time < 3 ? 0 : i ? -1.6 + split * (x + 1.6) : x,
+        time < 3
+          ? 2.6
+          : time < 15
+            ? 3.7 - 1.1 * ease((time - 12) / 2)
+            : 2.85 + 0.17 * Math.sin(time * 5),
+        time < 3 ? 1.3 : i ? gap : 0,
+      );
+      star.rotation.y = 0.65 * Math.sin(time * 5);
+      star.rotation.z = 0.22 * Math.cos(time * 4);
+      star.scale.setScalar(
+        time < 3
+          ? 0.99
+          : time < 14
+            ? 0.81
+            : time < 26
+              ? 0.48
+              : time < 27
+                ? 0.48 * (1 - ease((time - 26) / 0.5))
+                : 0.63,
+      );
+    });
+    smoke.forEach((p, i) => {
+      const v = (time * 1.3 + i / 7) % 1;
+      p.visible = time > 20 && time < 25;
+      p.position.set(
+        b.o.position.x + 0.27 * Math.sin(i * 7),
+        1.1 + v * 2.6,
+        gap - 1.32 - v,
+      );
+      p.scale.setScalar(0.12 + v * 0.42);
+      p.rotation.z = time + i;
+    });
+    const pulse = Math.max(
+      ...[3, 10.8, 14, 19.1, 25.5, 31, 35.5].map((t) =>
+        Math.exp(-Math.abs(time - t) * 6),
+      ),
+    );
+    flare.position.set(0, 3, 1);
+    flare.intensity = pulse * 58;
+    dust.forEach((d, i) => {
+      const theta = i * 2.4,
+        r = (1 - pulse) * 3.8 + 0.34;
+      d.visible = pulse > 0.05 || fly > 0.01 || time > 35.4;
+      d.position.set(
+        Math.cos(theta) * r,
+        1.7 + Math.sin(theta) * r,
+        (i % 8) - 4,
+      );
+      d.rotation.z = time * 4 + i;
+      if (fly) d.position.z = 10 - ((time * 26 + i * 5.73) % 20);
+      if (time > 35.4) d.position.y = 5 - ((time * 3 + i * 5.13) % 6);
+      d.scale.z = fly ? 1.8 : 0.09;
+    });
+    cone.position.set(-1.9, 0, 96 - distance);
+    ramp.position.z = 154 - distance;
+    ramp.position.y = 0.22;
     arch.visible = time < 4.4 || time > 20;
     arch.position.z = time < 20 ? 3.5 - distance : 378 - distance;
     lights.forEach((l, i) => (l.visible = time >= i * 0.85 && time < 3));
@@ -217,41 +348,77 @@ export function race(
       camera.position.set(x, y, z);
       camera.lookAt(tx, ty, tz);
     }
-    camera.fov = 48;
-    camera.updateProjectionMatrix();
+    const t = time - shot * 4;
+    camera.fov = 50 + pulse * 6;
+    const wide = () => view(0, 4 + lift, -14, 0, 1.62 + lift, 0);
+    const front = () =>
+      view(2 * Math.sin(time), 2.2 + lift, 14, 0, 1.4 + lift, 0);
+    const close = (rival = false) => {
+      const v = (rival ? b : a).o.position;
+      view(
+        v.x + Math.sin(time) * 0.8,
+        2.04 + v.y,
+        v.z + 4.3,
+        v.x,
+        1.5 + v.y,
+        v.z,
+      );
+    };
+    const high = () => view(0, 16 + lift, -4, 0, 0, 0);
     switch (shot) {
       case 0:
-        view(-3 + u * 3, 3.4 + u, -14 + u * 2, 0, 1.85, 0);
+        if (t < 0.92) view(0, 2.55, -3, 0, 2.55, 1);
+        else if (t < 1.8) close(true);
+        else wide();
         break;
       case 1:
-        view(2.4 - 4 * u, 1.15 + u, 14, 0, 1, 0);
+        if (t < 1.4) front();
+        else if (t < 2.45) close();
+        else view(2.7, 1.2, -6, 1, 1, gap);
         break;
       case 2:
-        view(-0.3, 10, -8, -1, 0, 2);
+        if (t < 1.42) high();
+        else if (t < 2.8) view(-3.9, 1.4, 8, -1.8, 1 + leap * 0.62, 0);
+        else wide();
         break;
       case 3:
-        view(-4, 1.2 + u, -7, -1.5, 1, 0);
+        if (t < 1.1) front();
+        else if (t < 3) view(-3.6, 2.7, 6, -1.6, 2.1, 0);
+        else close();
         break;
       case 4:
-        camera.fov = 73;
-        camera.updateProjectionMatrix();
-        view(-4.3, 4.4, 7.6, -1.05, 1 + leap, 0);
+        if (t < 0.94) wide();
+        else if (t < 3.2) {
+          view(-4 + u * 5, 3.8, 10, -1.3, 1.5 + leap, 0);
+          camera.rotateZ(0.18 * Math.sin(t * 3));
+        } else high();
         break;
       case 5:
-        view(1.4, 2.6, 7 + gap, 1.4, 1.42, gap);
+        if (t < 1.6) view(2.25, 2, gap - 6, 1.6, 1.5, gap);
+        else if (t < 2.97) close(true);
+        else wide();
         break;
       case 6:
-        view(3, 5, -13, 0, 1, 1);
-        camera.rotateZ(0.13 * Math.sin(Math.PI * u));
+        if (t < 2) front();
+        else if (t < 3) close();
+        else wide();
         break;
       case 7:
-        view(-2, 1.22, -7, -1.5, 1.05, 0);
+        if (t < 1.1) close(true);
+        else if (t < 2.2) high();
+        else view(0, 1.5, 18, 0, 1.5 + lift, 0);
         break;
       case 8:
-        view(0, 16, -4, 0, 0, 0);
+        if (t < 1.15) wide();
+        else if (t < 2.5) close();
+        else high();
         break;
       default:
-        view(-4 + u * 3, 2, 9 - 3 * u, -1.6, 1.1, 0);
+        if (t < 1) close(true);
+        else if (t < 2) close();
+        else front();
     }
+    camera.rotateZ(0.038 * Math.sin(time * 3) + pulse * 0.06);
+    camera.updateProjectionMatrix();
   };
 }

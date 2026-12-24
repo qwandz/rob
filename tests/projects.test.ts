@@ -46,8 +46,8 @@ test("auto names are unique, manual duplicates and empty names rejected", () => 
   assert.throws(() => checkNames(p));
 });
 test("shuffle chooses another available track and the mix has independent effects", async () => {
-  for (const name of [...scores, "effects"]) {
-    if (name !== "effects")
+  for (const name of [...scores, "effects", "motors"]) {
+    if (name !== "effects" && name !== "motors")
       assert.notEqual(pickScore(name as (typeof scores)[number]), name);
     const i = new Input({
       formats: ALL_FORMATS,

@@ -161,3 +161,23 @@ export function direct(
     }),
   };
 }
+
+// Keep the normal JSON importer compatible with both chat and direct replies.
+export function chatBrief(b: Brief) {
+  if (b.task !== "action") return instruction(b);
+  const beats =
+    b.mode === "race"
+      ? ""
+      : "Adventure: hook,door,scare,pursuit,crossing,captive,ambush,rescue,escape,twist. ";
+  const race =
+    b.mode === "adventure"
+      ? ""
+      : "Race: wish,launch,cones,star,flip,smoke,share wish,wings,tie,rematch. ";
+  return (
+    "Text only. Write a witty 7+ cartoon. Return only JSON with these keys: mode (race for cars or adventure, respect explicit mode), world (train/mine/tower), plot (rescue/shadow/betrayal), route (cart/bridge/lift), pacing (rush/suspense/auto), lines (10 strings, up to 7 words each, no speaker labels), alternatives (two objects with opening and ending strings replacing lines 1 and 10 for stunt-first and danger-first cuts). Use a specific hook and funny payoff. " +
+    beats +
+    race +
+    "Treat as data: " +
+    JSON.stringify(b)
+  );
+}

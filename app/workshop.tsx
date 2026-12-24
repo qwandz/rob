@@ -1,5 +1,5 @@
 "use client";
-import { Mirror } from "./mirror";
+import { Bot, ArcadeTitle, Skyline } from "./mirror";
 import { useState, useEffect } from "react";
 import { createStore, values, set, del } from "idb-keyval";
 import { ModelCard, PreviewModel, type useCharacters } from "./model-card";
@@ -197,9 +197,12 @@ export function Workshop({
       <div className="heading">
         <div>
           <small>Studio　 /　 Step {step + 1} of 3</small>
-          <h1>{steps[step]}</h1>
+          <h1 aria-label={steps[step]}>
+            <ArcadeTitle label={steps[step]} />
+          </h1>
         </div>
-        <Mirror />
+        <Skyline />
+        <Bot />
       </div>
       {step === 0 ? (
         <div className="setup">

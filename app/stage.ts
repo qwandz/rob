@@ -186,6 +186,7 @@ export function stage(
         disposals,
         plan.night.style,
         plan.night.course === "broken-bridge",
+        plan,
       )
     : plan.night
       ? night(
@@ -200,6 +201,7 @@ export function stage(
           plan.night,
           models,
           disposals,
+          plan,
         )
       : action
         ? rescue(scene, camera, block, pip, body, head, limbs, shadow)

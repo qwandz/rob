@@ -18,3 +18,28 @@ Store returning cast IDs, relationships, unresolved bets and outcomes. Make the 
 
 ## 5. Audience trial
 After editorial review, release in batches of five up to 30. Track hook, duration, viewed vs swiped, average percentage viewed, shares and subscribers per thousand views after seven days. Compare similar lengths, change one variable per batch and revise weak openings before scaling. Consider paid custom shorts only after repeat demand and reliable exports.
+
+## Engine priority — December 2026
+
+Pause episode authoring. Evaluate the renderer on the same inputs across releases. The first pass adds prompt pacing, speaker-aware acting, tracked camera inserts, retimed impacts and weighted joint keyframes. Existing saved plans without pacing retain legacy direction. Classic disables expressive direction.
+
+### Reference set
+
+Indexed YouTube view counts are rounded snapshots. Titles, creator notes and production interviews were accessible. Shot durations and retention curves were not measured. Use these as quality references only.
+
+| Format | Reference | Approx. views |
+| --- | --- | ---: |
+| Roblox | [Mashles, When mom is coming home in 5 minutes](https://www.youtube.com/watch?v=1GETMAqmrDw) | 92M |
+| Cartoon | [The Land of Boggs, Bestie Cam](https://www.youtube.com/watch?v=lN9MELjEMuM) | 72M |
+| Action animation | [Alan Becker, Ricochet](https://www.youtube.com/watch?v=iBzLtNUspY0) | 95M |
+| 3D | [Chann Studio, upgrade yourself](https://www.youtube.com/watch?v=XJ7yQIK_x3U) | 235M |
+| 3D | [Jake Fellman, Circle of Life](https://www.youtube.com/watch?v=pC75hmIEAmw) | 451M |
+
+[Production interview](https://www.tubefilter.com/2021/07/21/creators-on-the-rise-jake-fellman/) explains how Fellman plans camera angles, reuses assets and animates keyframes.
+
+### Engine acceptance tests
+
+1. Inspect a muted portrait render at phone size. At each cut mark subject, action and visible consequence. Reject obstructed faces and repeated angles that convey no new information.
+2. Compare fast and suspense direction with identical cast and action. Seek out of order. Check silhouettes, hand contact, feet, recovery and expression reset.
+3. Next engineering milestone is a flexible action timeline. Bind actors and props by ID, animate approach, grasp, carry, release and collision with persistent world state, and derive camera cuts from those events. Remove the dependency on ten equal dialogue windows before increasing the number of environments.
+4. Capture comparable exports and test viewer understanding before claiming a quality or retention improvement.

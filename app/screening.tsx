@@ -17,7 +17,10 @@ export function Screening({
     [failed, warn] = useState(false);
   const rows = useRef<HTMLDivElement>(null);
   // Dialogue edits do not rebuild the WebGL scene.
-  const initial = useRef(plan);
+  const initial = useRef({ ...plan });
+  useEffect(() => {
+    initial.current.scenes = plan.scenes;
+  }, [plan.scenes]);
   useEffect(() => {
     const ink = document.createElement("canvas");
     ink.width = 360;

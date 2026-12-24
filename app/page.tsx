@@ -1,4 +1,6 @@
 "use client";
+import { Celebration, type Win } from "./celebration";
+import { useCallback } from "react";
 import { Sidebar } from "./sidebar";
 import { Workshop } from "./workshop";
 import { useEffect, useRef, useState } from "react";
@@ -56,7 +58,9 @@ export default function Studio() {
   const ctrl = useRef<AbortController | null>(null),
     dirty = useRef(false);
   const renderingNow = rendering >= 0;
-  const library = useCharacters();
+  const [win, cheer] = useState<Win>();
+  const closeWin = useCallback(() => cheer(undefined), []);
+  const library = useCharacters(cheer);
   const [characters, tab] = useState(false);
   const [templates, showThemes] = useState(false);
   const [workshop, setWorkshop] = useState<{ start: number; seed?: Project }>();
@@ -89,9 +93,12 @@ export default function Studio() {
     try {
       await set(item.id, item, db());
       list((old) => [item, ...old]);
-      report(item.title + " saved to Themes.");
+      report("");
+      cheer({ title: "Theme saved!", detail: item.title });
+      return true;
     } catch {
       report("Unable to save theme. Check browser storage.");
+      return false;
     }
   }
 
@@ -114,7 +121,7 @@ export default function Studio() {
     try {
       await set(item.id, item, db());
       list((old) => [item, ...old]);
-      report(name + " saved to Themes.");
+      cheer({ title: "Theme saved!", detail: name });
     } catch {
       report("Template could not be saved. Check browser storage.");
     }
@@ -227,7 +234,7 @@ export default function Studio() {
     window.scrollTo(0, 0);
     return true;
   }
-  async function save(project: Project) {
+  async function save(project: Project, explicit = false) {
     clearTimeout(timer.current);
     const version = ++revision.current;
     const updated = { ...project, updated: Date.now() };
@@ -236,6 +243,14 @@ export default function Studio() {
       list((prev) => [updated, ...prev.filter((r) => r.id !== updated.id)]);
       if (version !== revision.current) return;
       dirty.current = false;
+      if (explicit) {
+        report("");
+        cheer({
+          title: project.template ? "Theme saved!" : "Story saved!",
+          detail: nameOf(project),
+        });
+        return;
+      }
       report(
         project.template
           ? "Saved in Themes · This browser"
@@ -263,7 +278,7 @@ export default function Studio() {
       edit(next);
       setMedia(ready);
       finish(undefined);
-      await save(next);
+      await save(next, !project.plan);
       window.scrollTo(0, 0);
     } catch (e) {
       report(e instanceof Error ? e.message : "Could not open the story.");
@@ -293,8 +308,10 @@ export default function Studio() {
         subs,
         media,
       );
-      if (!c.signal.aborted)
+      if (!c.signal.aborted) {
         finish({ url: URL.createObjectURL(r.blob), ext: r.ext });
+        cheer({ title: "Video ready!", detail: "Download your short below" });
+      }
     } catch {
       if (!c.signal.aborted)
         report(
@@ -355,6 +372,7 @@ export default function Studio() {
           rows.length - stories.length,
         ]}
       />
+      {win && <Celebration win={win} close={closeWin} />}
       {message && (
         <p role="status" className="notice">
           {message}
@@ -373,6 +391,7 @@ export default function Studio() {
             work={work}
             report={report}
             saveTheme={saveTheme}
+            celebrate={cheer}
             play={open}
             details={edit}
           />
@@ -628,7 +647,7 @@ export default function Studio() {
           busy={busy}
           work={work}
           report={report}
-          save={save}
+          save={(item) => save(item, true)}
           open={open}
         />
       ) : (
@@ -667,7 +686,7 @@ export default function Studio() {
                 }
                 onClick={async () => {
                   work(true);
-                  await save(p);
+                  await save(p, true);
                   work(false);
                 }}
               >
@@ -692,33 +711,36 @@ export default function Studio() {
               }
             />
           </fieldset>
-          <div className="foot">
-            <div className="controls">
-              <select
-                aria-label="Video quality"
-                disabled={renderingNow}
-                value={hd ? "hd" : "draft"}
-                onChange={(e) => {
-                  quality(e.target.value === "hd");
-                  finish(undefined);
-                }}
-              >
-                <option value="hd">HD · 720p</option>
-                <option value="draft">Draft · 360p</option>
-              </select>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={subs}
+          <div className="foot finalStep">
+            <details>
+              <summary>Export settings</summary>
+              <div className="controls">
+                <select
+                  aria-label="Video quality"
                   disabled={renderingNow}
+                  value={hd ? "hd" : "draft"}
                   onChange={(e) => {
-                    caption(e.target.checked);
+                    quality(e.target.value === "hd");
                     finish(undefined);
                   }}
-                />{" "}
-                Captions
-              </label>
-            </div>
+                >
+                  <option value="hd">HD · 720p</option>
+                  <option value="draft">Draft · 360p</option>
+                </select>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={subs}
+                    disabled={renderingNow}
+                    onChange={(e) => {
+                      caption(e.target.checked);
+                      finish(undefined);
+                    }}
+                  />{" "}
+                  Captions
+                </label>
+              </div>
+            </details>
             {renderingNow ? (
               <button
                 className="outlineBtn"
@@ -740,7 +762,7 @@ export default function Studio() {
                 disabled={busy || p.plan.scenes.some((s) => !s.line.trim())}
                 onClick={renderVideo}
               >
-                Render video →
+                Make video →
               </button>
             )}
           </div>

@@ -2,9 +2,11 @@
 
 ## Shows and episodes
 
-1. **Create character** accepts a prompt such as “angry purple vampire with wings” or an existing character. Apply the prompt, adjust the model and save. Choose a role and select **Add to theme**.
-2. **Create theme** accepts a saved theme or a prompt like “a scary mine in a storm”. Choose a setting, intensity, three leads and up to two saved guests. Name and save the theme to reuse its cast.
-3. **Add action** accepts a saved action or a prompt like “Rescue a friend and jump the bridge”. Save the action to reuse it across themes. Choose **Create & rehearse** or **Advanced settings & music**.
+1. **Create character** accepts a prompt or a saved model. Preview your prompt, then choose **Save character & continue**. Open **Customise look** for wardrobe and face options.
+2. **Create theme** accepts a saved theme or a prompt like “a scary mine in a storm”. Expand **Edit cast** or **Change the vibe** for more control. **Save theme & continue** keeps the setup for later.
+3. **Add action** accepts a saved action or a prompt like “Rescue a friend and jump the bridge”. **Save & preview story** saves the action and opens rehearsal. Choose **Make video** to export.
+
+Save celebrations close automatically. Click or press Escape to dismiss them. Turn off studio lights or enable reduced motion to stop dashboard animations. Classic intensity skips comic impact graphics in the rendered video.
 
 Give each actor a unique name. The first guest joins the chase and the second joins the breakout.
 

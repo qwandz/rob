@@ -1,4 +1,5 @@
 "use client";
+import { Lights } from "./lights";
 import { useEffect, useRef, useState } from "react";
 import { adventure, worlds, script } from "./adventure";
 import { cast } from "./cast";
@@ -212,7 +213,14 @@ export default function Studio() {
     <main className="director">
       <header>
         <strong>
-          <span>◩</span> ROB
+          <span aria-hidden="true" className="beats">
+            <b />
+            <b />
+            <b />
+            <b />
+            <b />
+          </span>{" "}
+          ROB
         </strong>
         <nav aria-label="Progress">
           {labels.map((l, i) => (
@@ -231,6 +239,7 @@ export default function Studio() {
         >
           All stories →
         </a>
+        <Lights />
       </header>
       {step === 0 ? (
         <section>

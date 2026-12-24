@@ -1,4 +1,5 @@
 "use client";
+import { Lights } from "./lights";
 import { Workshop } from "./workshop";
 import { useEffect, useRef, useState } from "react";
 import { createStore, set, del, values } from "idb-keyval";
@@ -316,7 +317,14 @@ export default function Studio() {
       <header>
         <button disabled={busy || renderingNow} onClick={home}>
           <strong>
-            <span>◩</span> ROB
+            <span aria-hidden="true" className="beats">
+              <b />
+              <b />
+              <b />
+              <b />
+              <b />
+            </span>{" "}
+            ROB
           </strong>
         </button>
         {p || workshop ? (
@@ -330,6 +338,7 @@ export default function Studio() {
             <a href="/tools">Thumbnail grid →</a>
           </div>
         )}
+        <Lights />
       </header>
       {message && (
         <p role="status" className="notice">

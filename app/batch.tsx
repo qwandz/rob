@@ -1,4 +1,5 @@
 "use client";
+import { Lights } from "./lights";
 import { Thumbnails } from "./thumbnails";
 import { Rehearsal } from "./rehearsal";
 import { rescuePlan, isRescue } from "./episode";
@@ -179,6 +180,7 @@ export default function Studio() {
           ← Story library
         </a>
         <small>BATCH TOOLS</small>
+        <Lights />
       </header>
       <section className="my-12 flex flex-wrap items-end justify-between gap-4">
         <div>

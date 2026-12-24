@@ -526,15 +526,19 @@ export default function Studio() {
                           : "Draft"}{" "}
                       · {r.people[0].name}
                     </p>
-                    {!r.template && !r.plan?.night?.race && carRace(r) && (
-                      <button
-                        className="btn"
-                        disabled={busy}
-                        onClick={() => open(raceCopy(r))}
-                      >
-                        Create car race copy
-                      </button>
-                    )}
+                    {!r.template &&
+                      carRace(r) &&
+                      r.plan?.scenes[0]?.camera !== "One wish" && (
+                        <button
+                          className="btn"
+                          disabled={busy}
+                          onClick={() => open(raceCopy(r))}
+                        >
+                          {r.plan?.night?.race
+                            ? "Remix race as new story"
+                            : "Create car race copy"}
+                        </button>
+                      )}
                     <div className="split">
                       <button
                         className="episodeLink"
@@ -903,7 +907,7 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
             {carRace(p) ? (
               <p>
                 Neon Speedway · Hero versus Hunter. Companion on the radio.
-                Music only.
+                Engine FX + music.
               </p>
             ) : (
               (["world", "plot", "route"] as const).map((key, i) => (
@@ -1034,7 +1038,11 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
                 <span>{a[k]}%</span>
               </label>
             ))}
-            <p>Effects include both scares, footsteps, knocks and impacts.</p>
+            <p>
+              {carRace(p)
+                ? "Engines, jumps and race effects."
+                : "Scares, footsteps, knocks and impacts."}
+            </p>
           </section>
         </div>
         <section className="paper castbox">

@@ -244,6 +244,21 @@ export function night(
   const sparks = Array.from({ length: 36 }, (_, i) =>
     block(fx, i % 3 ? friend : ivory, 0.07, 0.13, 0.07, 0, 0, 0),
   );
+  const rings = [0, 1, 2].map((i) => {
+    const geo = new T.TorusGeometry(1, 0.023, 5, 40);
+    const mat = new T.MeshBasicMaterial({
+      color: [friend, ivory, cyan][i],
+      transparent: true,
+      depthWrite: false,
+    });
+    const ring = new T.Mesh(geo, mat);
+    scene.add(ring);
+    disposals.push(() => {
+      geo.dispose();
+      mat.dispose();
+    });
+    return ring;
+  });
   const shade = block(scene, dark, 1.45, 0.04, 2.1, 0, 0.07, 0);
   const eyes = [-1, 1].map((s) =>
     plot === 2
@@ -287,7 +302,7 @@ export function night(
     return actor;
   });
   const power =
-    intensity === "Nightmare" ? 1 : intensity === "Cinematic" ? 0.58 : 0;
+    intensity === "Nightmare" ? 1 : intensity === "Classic" ? 0 : 0.8;
   const tint =
     cue === "fire"
       ? 0xff5614
@@ -320,8 +335,13 @@ export function night(
       step = Math.sin(time * 14);
     const leap = shot === 4 ? Math.sin(Math.PI * u) : 0;
     const air = shot === 8 ? ease(t, 0, 2) * 3 : 0;
+    const vault =
+      shot === 3 ? Math.max(0, 1 - ((t - 2.26) / 0.54) ** 2) * power : 0;
     const y =
-      leap * [1.4, 2.2, -2][route] + air + (run ? 0.16 * Math.abs(step) : 0);
+      vault +
+      leap * [1.4, 2.2, -2][route] +
+      air +
+      (run ? 0.16 * Math.abs(step) : 0);
     const x =
       shot === 5 || shot === 7
         ? -1.15
@@ -513,6 +533,17 @@ export function night(
       g.rotation.y = -side * 0.38;
       if (shot === 7) actor.limbs[1].arm.rotation.x = -1.45;
     });
+    rings.forEach((ring, i) => {
+      const at =
+        shot === 4 ? 1.54 : shot === 7 ? 1.36 : shot === 8 ? 0.05 : -10;
+      const f = clamp((t - at - i * 0.19) / 1.1);
+      ring.visible = power > 0 && f > 0 && f < 1;
+      ring.scale.setScalar(0.16 + f * 2.5);
+      ring.position.set(shot === 7 ? 0.65 : x, shot === 7 ? 1.6 : y + 1, 0);
+      ring.rotation.x = shot === 7 ? 0.23 : 1.28;
+      ring.rotation.y = 0.12 * Math.sin(time * 6);
+      ring.material.opacity = (1 - f) * 0.94;
+    });
     const rush = shot === 3 || shot === 4 || shot === 8;
     const kick = scare
       ? Math.exp(-Math.abs(t - 2.12) * 5)
@@ -631,5 +662,17 @@ export function night(
     if (scare && t >= 2)
       camera.rotateZ(0.105 * Math.sin(41 * t) * Math.exp(-2.7 * (t - 2)));
     if (shot === 4) camera.rotateZ(0.18 * leap);
+    if (power) {
+      if (t > 1.05 && t < 2.14 && !scare) {
+        camera.translateX((shot % 2 ? 1 : -1) * 0.67 * power);
+        camera.rotateY((shot % 2 ? 1 : -1) * 0.106 * power);
+        camera.rotateZ(-0.066 * power);
+        camera.zoom = 1.16;
+      } else if (t > 2.94 && shot !== 9) {
+        camera.zoom = 1.1;
+        camera.rotateZ(0.045 * power);
+      } else camera.zoom = 1;
+      camera.updateProjectionMatrix();
+    }
   };
 }

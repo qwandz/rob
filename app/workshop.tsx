@@ -575,7 +575,7 @@ export function Workshop({
                 {plan.night?.race ? (
                   <p>
                     Car race · Neon Speedway · {cast[0].name} vs {cast[2].name}{" "}
-                    · {cast[1].name} on radio · Music only
+                    · {cast[1].name} on radio · Engine FX + music
                   </p>
                 ) : (
                   <p>

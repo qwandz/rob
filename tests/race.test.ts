@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fresh, compose, raceCopy, carRace } from "../app/projects";
+import { board } from "../app/planner";
+import { script } from "../app/adventure";
+test("car race beats a conflicting adventure theme and has a matching script", () => {
+  for (const hint of [
+    "car race",
+    "two cars racing",
+    "race the cars",
+    "street racing",
+    "grand prix",
+    "racecar",
+  ]) {
+    const p = {
+      ...fresh(),
+      title: "Final lap",
+      themePrompt: "rescue in the mine",
+      hint,
+    };
+    const plan = board.parse(compose(p));
+    assert.equal(plan.night?.race, true);
+    assert.equal(plan.scenes.length, 10);
+    assert.match(script(plan), /Photo finish/);
+    assert.doesNotMatch(script(plan), /scare|cage|mine|shadow/i);
+    assert.equal(carRace({ ...p, mode: "adventure" }), false);
+  }
+});
+test("cyberrace can be rebuilt without changing the user's saved story", () => {
+  const p = { ...fresh(), title: "cyberrace", hint: "race" };
+  const old = { ...p, plan: compose({ ...p, mode: "adventure" }) };
+  const copy = raceCopy(old);
+  assert.notEqual(old.id, copy.id);
+  assert.equal(old.plan.night?.race, undefined);
+  assert.equal(compose(copy).night?.race, true);
+  assert.equal(carRace(p), true);
+  assert.equal(
+    carRace({ ...p, title: "foot race", hint: "two runners race" }),
+    false,
+  );
+});

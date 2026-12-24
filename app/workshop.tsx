@@ -17,7 +17,7 @@ import { characterIdea, themeIdea, actionIdea } from "./prompt-options";
 import { styles, skies, lighting, type Style } from "./palettes";
 import { preset } from "./character-template";
 const actions = () => createStore("rob-actions-v1", "actions");
-type Action = { id: string; hint: string };
+type Action = { id: string; hint: string; mode?: Project["mode"] };
 const steps = ["Create character", "Create theme", "Add action"];
 export function Workshop({
   rows,
@@ -55,6 +55,7 @@ export function Workshop({
     auto: false,
   }));
   const [slot, target] = useState(0);
+  const [mode, setMode] = useState<Project["mode"]>(seed?.mode ?? "auto");
   const [hint, promptAction] = useState(seed?.hint ?? "");
   const [episode, rename] = useState(seed?.title ?? "");
   const [saved, store] = useState<Action[]>([]);
@@ -100,6 +101,7 @@ export function Workshop({
       style,
       title: episode.trim() || p.title,
       hint: hint.trim(),
+      mode,
       direction: {
         ...p.direction,
         ...Object.fromEntries(
@@ -111,7 +113,7 @@ export function Workshop({
     };
   }
   async function keepAction() {
-    const item = { id: crypto.randomUUID(), hint: hint.trim() };
+    const item = { id: crypto.randomUUID(), hint: hint.trim(), mode };
     if (!item.hint) return;
     try {
       await set(item.id, item, actions());
@@ -485,6 +487,9 @@ export function Workshop({
                 value={chosen}
                 onChange={(e) => {
                   choose(e.target.value);
+                  setMode(
+                    saved.find((a) => a.id === e.target.value)?.mode ?? "auto",
+                  );
                   promptAction(
                     saved.find((a) => a.id === e.target.value)?.hint ?? "",
                   );
@@ -499,10 +504,24 @@ export function Workshop({
               </select>
             </label>
             <label>
+              Scene type
+              <select
+                value={mode}
+                onChange={(e) => {
+                  setMode(e.target.value as Project["mode"]);
+                  choose("");
+                }}
+              >
+                <option value="auto">From prompt</option>
+                <option value="race">Car race</option>
+                <option value="adventure">Adventure</option>
+              </select>
+            </label>
+            <label>
               Action prompt
               <textarea
                 maxLength={100}
-                placeholder="Rescue a friend. Jump a broken bridge in a fire."
+                placeholder="Try a car race or rescue a friend on a bridge."
                 value={hint}
                 onChange={(e) => {
                   promptAction(e.target.value);
@@ -553,11 +572,18 @@ export function Workshop({
             </label>
             {plan ? (
               <>
-                <p>
-                  {plan.setting} ·{" "}
-                  {["Rescue", "Shadow thief", "Betrayal"][plan.night!.plot]} ·{" "}
-                  {["Cart", "Bridge", "Lift"][plan.night!.route]}
-                </p>
+                {plan.night?.race ? (
+                  <p>
+                    Car race · Neon Speedway · {cast[0].name} vs {cast[2].name}{" "}
+                    · {cast[1].name} on radio · Music only
+                  </p>
+                ) : (
+                  <p>
+                    {plan.setting} ·{" "}
+                    {["Rescue", "Shadow thief", "Betrayal"][plan.night!.plot]} ·{" "}
+                    {["Cart", "Bridge", "Lift"][plan.night!.route]}
+                  </p>
+                )}
                 <p>{plan.scenes[0].line}</p>
                 <p>{plan.scenes[3].line}</p>
               </>

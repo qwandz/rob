@@ -54,6 +54,7 @@ export const board = z
       .object({
         world: z.number().int().min(0).max(2),
         plot: z.number().int().min(0).max(2),
+        race: z.boolean().optional(),
         style: z.enum(styles).optional(),
         intensity: z.enum(["Classic", "Cinematic", "Nightmare"]).optional(),
         cue: z.enum(["storm", "fire", "ice"]).optional(),

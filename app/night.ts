@@ -394,7 +394,7 @@ export function night(
     trap.visible = plot === 2 && captive;
     trap.position.set(shot === 6 ? 0 : 0.67, -blast * 4, 0);
     trap.rotation.z = -blast * 1.2;
-    double.visible = plot === 1 && (shot === 0 || captive || shot === 8);
+    double.visible = plot === 1 && captive;
     double.position.set(
       shot === 0
         ? -ease(t, 0.6, 3.2) * 3
@@ -419,42 +419,14 @@ export function night(
     cell.scale.setScalar(1 + blast * 1.8);
     cart.visible = shot === 4 && route === 0;
     cart.position.y = y;
-    pet.visible = ![2, 3].includes(shot);
-    pet.rotation.y = shot < 5 ? Math.sin(time) * 0.35 : 0;
-    pet.position.set(
-      shot === 5 || shot === 7
-        ? 1
-        : shot === 6
-          ? 0
-          : shot === 1
-            ? 0
-            : shot === 4
-              ? 1.38
-              : 0.88,
-      shot === 5 || shot === 6 || shot === 7
-        ? 1.6 + blast
-        : 2 + y + 0.2 * Math.sin(time * 4),
-      shot === 1 ? -3.8 : shot === 6 ? 0.1 : 0.18,
-    );
-    pet.rotation.z = 0.16 * Math.sin(time * 6);
-    pet.scale.setScalar(shot === 8 ? 1.1 : shot < 5 ? 0.52 : 0.88);
-    if (plot === 1) {
-      pet.visible =
-        shot === 1 ||
-        shot === 4 ||
-        (shot === 7 && t > 1.4) ||
-        (shot === 8 && t < 1.5);
-      if (shot === 8) pet.scale.setScalar(1 - ease(t, 0.5, 1.5));
-    }
-    if (plot === 2 && shot === 7) {
-      pet.position.x = 1 - 1.25 * Math.sin(Math.PI * blast);
-      pet.position.y = 1.6 - Math.sin(Math.PI * blast);
-      pet.rotation.z = blast * Math.PI * 2;
-    }
-    if (models?.[1] && plot === 1 && captive) {
-      pet.visible = true;
-      pet.position.z = 0.68;
-      pet.scale.setScalar(0.58);
+    // Only show the captive inside the cage. Never attach a miniature to the lead.
+    pet.visible = shot === 5 && plot !== 1;
+    pet.position.set(1, 1.6, -0.2);
+    pet.rotation.set(0, 0.25, 0);
+    pet.scale.setScalar(0.85);
+    if (pet.visible && t >= 1.65) {
+      pip.visible = false;
+      shadow.visible = false;
     }
     lamp.position.copy(pet.position);
     lamp.position.z += 0.95;
@@ -493,9 +465,8 @@ export function night(
       mask.scale.setScalar(1.08);
       mask.rotation.z = 0.04 * Math.sin(6 * t);
       mask.rotation.y = -0.32 + u * 0.56;
-      pet.position.set(0.87, y + 1.3, 0.57);
     } else mask.rotation.y = 0;
-    if (plot === 2 && shot === 6) pet.position.y = 1.6 - ease(t, 1.1, 1.9);
+
     if (plot === 1 && shot === 8) {
       for (const { side, arm } of limbs)
         arm.rotation.z = side * (0.4 + u * 1.3);

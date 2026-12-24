@@ -242,7 +242,9 @@ export function script(plan: Plan) {
     ...(plan.night
       ? [
           "",
-          "Read each line in its four-second window. Leave a beat for the scares at 0:10 and 0:26.",
+          plan.night.race
+            ? "Read each line in its four-second window. The companion speaks by radio."
+            : "Read each line in its four-second window. Leave a beat for the scares at 0:10 and 0:26.",
         ]
       : []),
     "",

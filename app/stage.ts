@@ -1,3 +1,4 @@
+import { race } from "./race";
 import { night } from "./night";
 import { rescue } from "./rescue";
 import { actor } from "./cast";
@@ -172,25 +173,31 @@ export function stage(
   shadow.position.y = 0.024;
   scene.add(shadow);
   const disposals: (() => void)[] = [];
-  const winterScene = plan.night
-    ? night(
-        scene,
-        camera,
-        block,
-        pip,
-        body,
-        head,
-        limbs,
-        shadow,
-        plan.night,
-        models,
-        disposals,
-      )
-    : action
-      ? rescue(scene, camera, block, pip, body, head, limbs, shadow)
-      : flyingCap
-        ? winter(scene, camera, block, pip, head, limbs, shadow)
-        : null;
+  if (plan.night?.race) {
+    pip.visible = false;
+    shadow.visible = false;
+  }
+  const winterScene = plan.night?.race
+    ? race(scene, camera, block, models, disposals, plan.night.style)
+    : plan.night
+      ? night(
+          scene,
+          camera,
+          block,
+          pip,
+          body,
+          head,
+          limbs,
+          shadow,
+          plan.night,
+          models,
+          disposals,
+        )
+      : action
+        ? rescue(scene, camera, block, pip, body, head, limbs, shadow)
+        : flyingCap
+          ? winter(scene, camera, block, pip, head, limbs, shadow)
+          : null;
   if (winterScene)
     for (const obj of [city, floor, gate, parcel, ...motes])
       obj.visible = false;

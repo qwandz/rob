@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { createStore, set, del, values } from "idb-keyval";
 import {
   fresh,
+  carRace,
+  raceCopy,
   nextEpisode,
   makeTemplate,
   type Person,
@@ -517,10 +519,22 @@ export default function Studio() {
                       {r.template
                         ? "Template"
                         : r.plan
-                          ? "40s · " + worlds[r.plan.night!.world]
+                          ? "40s · " +
+                            (r.plan.night?.race
+                              ? "Car race"
+                              : worlds[r.plan.night!.world])
                           : "Draft"}{" "}
                       · {r.people[0].name}
                     </p>
+                    {!r.template && !r.plan?.night?.race && carRace(r) && (
+                      <button
+                        className="btn"
+                        disabled={busy}
+                        onClick={() => open(raceCopy(r))}
+                      >
+                        Create car race copy
+                      </button>
+                    )}
                     <div className="split">
                       <button
                         className="episodeLink"
@@ -869,32 +883,56 @@ function Setup({ library, p, change, busy, work, report, save, open }: Props) {
               Keywords pick scenes. Storm, fire or ice add effects. Changing the
               prompt or direction rewrites dialogue.
             </p>
-            {(["world", "plot", "route"] as const).map((key, i) => (
-              <label key={key}>
-                {["Setting", "Mission", "Stunt"][i]}
-                <select
-                  value={p.direction?.[key] ?? -1}
-                  onChange={(e) =>
-                    change({
-                      ...p,
-                      plan: undefined,
-                      direction: { ...p.direction, [key]: +e.target.value },
-                    })
-                  }
-                >
-                  <option value={-1}>From prompt</option>
-                  {[
-                    worlds,
-                    ["Rescue", "Shadow thief", "Betrayal"],
-                    ["Runaway cart", "Broken bridge", "Falling lift"],
-                  ][i].map((v, j) => (
-                    <option key={v} value={j}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
+            <label>
+              Scene type
+              <select
+                value={p.mode ?? "auto"}
+                onChange={(e) =>
+                  change({
+                    ...p,
+                    mode: e.target.value as Project["mode"],
+                    plan: undefined,
+                  })
+                }
+              >
+                <option value="auto">From prompt</option>
+                <option value="race">Car race</option>
+                <option value="adventure">Adventure</option>
+              </select>
+            </label>
+            {carRace(p) ? (
+              <p>
+                Neon Speedway · Hero versus Hunter. Companion on the radio.
+                Music only.
+              </p>
+            ) : (
+              (["world", "plot", "route"] as const).map((key, i) => (
+                <label key={key}>
+                  {["Setting", "Mission", "Stunt"][i]}
+                  <select
+                    value={p.direction?.[key] ?? -1}
+                    onChange={(e) =>
+                      change({
+                        ...p,
+                        plan: undefined,
+                        direction: { ...p.direction, [key]: +e.target.value },
+                      })
+                    }
+                  >
+                    <option value={-1}>From prompt</option>
+                    {[
+                      worlds,
+                      ["Rescue", "Shadow thief", "Betrayal"],
+                      ["Runaway cart", "Broken bridge", "Falling lift"],
+                    ][i].map((v, j) => (
+                      <option key={v} value={j}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))
+            )}
             <label>
               Intensity
               <select

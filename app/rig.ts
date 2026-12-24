@@ -102,6 +102,129 @@ export function rig(m: Model) {
     box(head, m.head, [1.38, 0.25, 1.3], [0, 1.09, 0]);
   if (m.shape === "Hood")
     box(head, m.accent, [0.31, 0.21, 0.11], [0, 1.095, 0.65]).rotation.z = 0.77;
+
+  // All wardrobe pieces share the body or head transform during the chase.
+  const trim = m.accent;
+  const stripe = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r = 0,
+    c = trim,
+  ) => box(body, c, [w, h, 0.115], [x, y, 0.42], r, geo);
+  for (const d of [-1, 1]) {
+    if (m.outfit === "Hero") {
+      stripe(d * 0.17, 0.64, 0.45, 0.15, d * 0.64);
+      box(body, trim, [0.36, 0.29, 0.82], [d * 0.53, 0.88, 0]);
+    }
+    if (m.outfit === "Armour") {
+      box(body, trim, [0.48, 0.4, 0.85], [d * 0.56, 0.86, 0], d * 0.19);
+      stripe(d * 0.22, 0.55, 0.39, 0.32, d * 0.22, ink);
+    }
+    if (m.outfit === "Jacket" || m.outfit === "Varsity") {
+      stripe(d * 0.31, 0.55, 0.39, 0.74, 0, m.suit);
+      stripe(
+        d * 0.19,
+        0.76,
+        0.16,
+        0.46,
+        d * -0.5,
+        m.outfit === "Jacket" ? trim : white,
+      );
+      stripe(d * 0.33, 0.39, 0.23, 0.07, d * 0.18, ink);
+    }
+    if (m.outfit === "Streetwear") {
+      stripe(d * 0.12, 0.75, 0.05, 0.38, 0, white);
+      stripe(d * 0.18, 0.36, 0.37, 0.21, d * -0.16);
+    }
+    if (m.gear === "Headphones") {
+      box(head, ink, [0.25, 0.56, 0.52], [d * 0.708, 0.54, 0]);
+      box(head, trim, [0.24, 0.43, 0.43], [d * 0.78, 0.54, 0]);
+      box(head, trim, [0.1, 0.53, 0.14], [d * 0.65, 0.91, 0], -d * 0.21);
+    }
+    if (m.gear === "Jetpack") {
+      box(body, ink, [0.42, 1.22, 0.57], [d * 0.55, 0.51, -0.47]);
+      box(body, trim, [0.46, 0.36, 0.59], [d * 0.55, 0.78, -0.47]);
+      box(body, "#ff7033", [0.24, 0.48, 0.28], [d * 0.55, -0.19, -0.47]);
+    }
+    if (m.cut === "Buns")
+      box(head, m.head, [0.65, 0.63, 0.67], [d * 0.58, 1.15, -0.1]);
+    if (m.cut === "Bob")
+      box(head, m.head, [0.34, 1.29, 0.92], [d * 0.6, 0.5, -0.04], d * 0.1);
+  }
+  if (m.outfit === "Ninja") {
+    stripe(0, 0.58, 0.21, 1.22, -0.8, ink);
+    stripe(0, 0.31, 1, 0.15);
+  }
+  if (m.outfit === "Racer") {
+    stripe(-0.24, 0.59, 0.17, 0.85);
+    stripe(-0.08, 0.59, 0.08, 0.85, 0, white);
+    stripe(0.25, 0.7, 0.23, 0.19, 0, ink);
+  }
+  if (m.outfit === "Armour" || m.outfit === "Hero")
+    box(body, white, [0.21, 0.21, 0.12], [0, 0.57, 0.51], 0.785, geo);
+  if (m.gear === "Cape") {
+    for (let j = -2; j <= 2; j++) {
+      const fold = box(
+        body,
+        j % 2 ? m.head : trim,
+        [0.36, 1.73, 0.16],
+        [j * 0.285, 0.17, -0.65],
+        j * 0.09,
+        geo,
+      );
+      fold.rotation.x = 0.28;
+    }
+  }
+  if (m.gear === "Scarf") {
+    box(body, trim, [1.33, 0.33, 0.99], [0, 0.97, 0.04]);
+    box(body, trim, [0.29, 0.78, 0.14], [0.32, 0.66, 0.54], 0.21);
+  }
+  if (m.gear === "Crown") {
+    box(head, "#ffaf07", [1.14, 0.28, 0.95], [0, 1.21, 0]);
+    for (let j = -2; j <= 2; j++)
+      box(
+        head,
+        "#ffed17",
+        [0.19, j % 2 ? 0.32 : 0.55, 0.23],
+        [j * 0.23, 1.38, 0.34],
+        -j * 0.12,
+      );
+  }
+  if (m.cut === "Ponytail") {
+    box(head, trim, [0.46, 0.44, 0.42], [0, 1, -0.7]);
+    box(head, m.head, [0.61, 1.39, 0.67], [0, 0.66, -1], 0.18).rotation.x =
+      0.34;
+  }
+  if (m.cut === "Mohawk")
+    for (let j = -2; j <= 2; j++)
+      box(
+        head,
+        j % 2 ? m.head : trim,
+        [0.37, 0.59, 0.32],
+        [0, 1.26, j * 0.24],
+      ).rotation.x = -0.28;
+  if (m.cut === "Spikes" || m.cut === "Curls" || m.cut === "Side sweep")
+    for (let j = -2; j <= 2; j++) {
+      const curls = m.cut === "Curls",
+        sweep = m.cut === "Side sweep";
+      box(
+        head,
+        j === -1 && !curls ? trim : m.head,
+        [
+          curls ? 0.49 : 0.34,
+          curls ? 0.51 : sweep ? 0.68 : 0.65 - 0.07 * Math.abs(j),
+          0.62,
+        ],
+        [
+          j * 0.256,
+          sweep ? 1.09 - j * 0.045 : 1.17 - 0.044 * Math.abs(j),
+          0.27,
+        ],
+        sweep ? -0.93 : -j * 0.29,
+      );
+    }
   const eyes: T.Mesh[] = [];
   const limbs = [-1, 1].map((side) => {
     const arm = joint(body, side * 0.73, 0.91, 0),

@@ -14,6 +14,7 @@ import {
   type Person,
 } from "./projects";
 import { characterIdea, themeIdea, actionIdea } from "./prompt-options";
+import { styles, skies, lighting, type Style } from "./palettes";
 import { preset } from "./character-template";
 const actions = () => createStore("rob-actions-v1", "actions");
 type Action = { id: string; hint: string };
@@ -43,7 +44,10 @@ export function Workshop({
   start: number;
   move: (i: number) => void;
 }) {
-  const [base, update] = useState(() => seed ?? fresh());
+  const [base, update] = useState(
+    () => seed ?? { ...fresh(), style: "Sunset Pop" as const },
+  );
+  const style = base.style ?? "Sunset Pop";
   const [name, title] = useState(seed?.series ?? "");
   const [idea, describe] = useState("");
   const [actor, design] = useState<Person>(() => ({
@@ -84,7 +88,7 @@ export function Workshop({
     const label =
       name.trim() || base.themePrompt?.trim().slice(0, 50) || "My show";
     return makeTemplate(
-      { ...base, series: name.trim() || base.series || label },
+      { ...base, style, series: name.trim() || base.series || label },
       label,
     );
   }
@@ -93,6 +97,7 @@ export function Workshop({
     const p = nextEpisode(t, rows);
     return {
       ...p,
+      style,
       title: episode.trim() || p.title,
       hint: hint.trim(),
       direction: {
@@ -240,8 +245,9 @@ export function Workshop({
               Apply prompt
             </button>
             <p>
-              Try a pet, monster, girl or boy, then add a colour, expression or
-              accessory. Fine-tune the model in the editor.
+              Try “space pilot with pink hair and a yellow jacket”. Apply again
+              to remix unspecified details. Familiar names inspire original
+              characters.
             </p>
             <label>
               Use a saved character
@@ -342,6 +348,7 @@ export function Workshop({
                     update({
                       ...base,
                       themePrompt,
+                      style: lighting(themePrompt),
                       intensity,
                       direction: { ...base.direction, world },
                     });
@@ -354,17 +361,45 @@ export function Workshop({
               </p>
             </section>
             <section className="paper">
-              <img
-                className="sceneCover"
-                alt=""
-                src={
-                  "/worlds/" +
-                  (base.direction?.world != null && base.direction.world >= 0
-                    ? base.direction.world
-                    : (plan?.night?.world ?? 0)) +
-                  ".webp"
-                }
-              />
+              <div
+                className="skyPreview"
+                style={{
+                  background:
+                    style === "Midnight"
+                      ? "#140d44"
+                      : "linear-gradient(" + skies[style].join(",") + ")",
+                }}
+              >
+                <img
+                  style={{
+                    mixBlendMode:
+                      style === "Midnight" ? "normal" : "luminosity",
+                    opacity: style === "Midnight" ? 1 : 0.69,
+                  }}
+                  className="sceneCover"
+                  alt=""
+                  src={
+                    "/worlds/" +
+                    (base.direction?.world != null && base.direction.world >= 0
+                      ? base.direction.world
+                      : (plan?.night?.world ?? 0)) +
+                    ".webp"
+                  }
+                />
+              </div>
+              <label>
+                Colour world
+                <select
+                  value={style}
+                  onChange={(e) =>
+                    update({ ...base, style: e.target.value as Style })
+                  }
+                >
+                  {styles.map((v) => (
+                    <option key={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
               <label>
                 Setting
                 <select

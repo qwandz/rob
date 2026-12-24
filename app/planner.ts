@@ -1,3 +1,4 @@
+import { styles } from "./palettes";
 import { story } from "./story";
 import { z } from "zod";
 export function grid(rows: number, cols: number) {
@@ -53,6 +54,7 @@ export const board = z
       .object({
         world: z.number().int().min(0).max(2),
         plot: z.number().int().min(0).max(2),
+        style: z.enum(styles).optional(),
         intensity: z.enum(["Classic", "Cinematic", "Nightmare"]).optional(),
         cue: z.enum(["storm", "fire", "ice"]).optional(),
         route: z.number().int().min(0).max(2),

@@ -16,7 +16,7 @@ export function Mirror() {
   for (let y = -7; y < 7; y++)
     for (let x = -7; x < 7; x++) {
       const shine = Math.cos(x * 76 + y * 93 + x * y * 19);
-      const hue = x > 2 ? 318 + y * 3 : x < -2 ? 191 - y * 4 : 261 + y * 3;
+      const hue = x > 2 ? 17 + y : x < -2 ? 44 - y : 33 + y;
       const lum =
         36 -
         3 * y +
@@ -40,12 +40,12 @@ export function Mirror() {
       <defs>
         <radialGradient id="rim" cx=".42" cy=".32" r=".69">
           <stop stopColor="#fff" stopOpacity=".05" />
-          <stop offset=".78" stopColor="#150644" stopOpacity=".24" />
-          <stop offset="1" stopColor="#fa9fff" stopOpacity=".72" />
+          <stop offset=".78" stopColor="#391507" stopOpacity=".24" />
+          <stop offset="1" stopColor="#ffd995" stopOpacity=".72" />
         </radialGradient>
       </defs>
-      <circle cx="100" cy="100" r="88" fill="#32155a" />
-      <g stroke="#1a1048" strokeWidth="1.45" transform="rotate(-18 100 100)">
+      <circle cx="100" cy="100" r="88" fill="#472308" />
+      <g stroke="#351e0d" strokeWidth="1.45" transform="rotate(-18 100 100)">
         {tiles}
       </g>
       <circle
@@ -53,7 +53,7 @@ export function Mirror() {
         cy="100"
         r="88"
         fill="url(#rim)"
-        stroke="#ddc1ff"
+        stroke="#ffdc98"
         strokeWidth="1.2"
       />
       {[

@@ -28,7 +28,8 @@ export function Workshop({
   saveTheme,
   play,
   details,
-  start,
+  start: step,
+  move,
 }: {
   rows: Project[];
   library: ReturnType<typeof useCharacters>;
@@ -40,8 +41,8 @@ export function Workshop({
   play: (p: Project) => void;
   details: (p: Project) => void;
   start: number;
+  move: (i: number) => void;
 }) {
-  const [step, move] = useState(start);
   const [base, update] = useState(() => seed ?? fresh());
   const [name, title] = useState(seed?.series ?? "");
   const [idea, describe] = useState("");
@@ -195,36 +196,10 @@ export function Workshop({
     <fieldset className="workshop" disabled={busy}>
       <div className="heading">
         <div>
-          <small>SHOW STUDIO　 /　 0{step + 1}</small>
+          <small>Studio　 /　 Step {step + 1} of 3</small>
           <h1>{steps[step]}</h1>
         </div>
         <Mirror />
-      </div>
-      <div className="tabs">
-        {steps.map((v, i) => (
-          <button key={v} aria-pressed={step === i} onClick={() => go(i)}>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path
-                d={
-                  [
-                    "M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2",
-                    "M3 5h18v14H3zM3 17l6-7 6 7m-2-2 3-3 5 5M16 8h1",
-                    "M14 2 4 14h7l-1 8 10-13h-7z",
-                  ][i]
-                }
-              />
-            </svg>
-            {v}
-          </button>
-        ))}
       </div>
       {step === 0 ? (
         <div className="setup">

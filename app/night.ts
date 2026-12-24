@@ -1,3 +1,12 @@
+import {
+  track,
+  reach,
+  glance,
+  flinch,
+  actionClock,
+  compression,
+  direction,
+} from "./director";
 import { skies } from "./palettes";
 import { rig } from "./rig";
 import * as T from "three";
@@ -41,6 +50,7 @@ export function night(
   }: NonNullable<import("./bundle").Plan["night"]>,
   models?: (import("./character-template").Model | null)[],
   disposals: (() => void)[] = [],
+  plan?: import("./bundle").Plan,
 ) {
   const colors = style && style !== "Midnight" ? skies[style] : undefined;
   const bright = colors ? Number.parseInt(colors[1].slice(1), 16) : undefined;
@@ -265,8 +275,9 @@ export function night(
       ? block(pet, fire, 0.12, 0.23, 0.04, s * 0.16, 0.04, 0.49)
       : block(scene, fire, 0.22, 0.15, 0.11, s * 0.27, 2, -1),
   );
+  let lead: ReturnType<typeof rig> | undefined;
   if (models?.[0]) {
-    const lead = rig(models[0]);
+    lead = rig(models[0]);
     disposals.push(lead.dispose);
     pip.visible = false;
     scene.add(lead.root);
@@ -319,10 +330,24 @@ export function night(
           block(scene, i % 3 ? tint : 0xffe8bb, 0.048, 0.048, 0.22, 0, 0, 0),
         )
       : [];
-  return (time: number) => {
+  return (clock: number) => {
+    const d = plan && direction(plan, clock);
+    const time = d?.enabled
+      ? actionClock(clock, [10, 14.26, 18, 26, 30.45])
+      : clock;
     const shot = Math.min(9, Math.floor(time / 4)),
       t = time - shot * 4,
       u = t / 4;
+    if (d?.enabled) {
+      lead?.act(
+        clock,
+        d.role === "lead",
+        d.look,
+        shot === 3 || shot === 7 ? 1 : d.accent,
+      );
+      buddy?.act(clock, d.role === "friend", -1, shot === 1 ? 1 : 0, 0.8);
+      enemy?.act(clock, d.role === "rival", -1, 0, 1.2);
+    }
     buddy?.pose(time, plot === 2 && shot === 9 && t > 2.8);
     if (enemy) {
       enemy.pose(time);
@@ -672,6 +697,72 @@ export function night(
         camera.zoom = 1.1;
         camera.rotateZ(0.045 * power);
       } else camera.zoom = 1;
+      camera.updateProjectionMatrix();
+    }
+    if (d?.enabled) {
+      const squash = compression(time, [13.7, 14.8, 19.94, 29.98]);
+      pip.scale.set(1 + 0.085 * squash, 1 - 0.15 * squash, 1 + 0.06 * squash);
+      const attention = track(t, glance);
+      const recoil = track(t, flinch);
+      if (shot === 7) {
+        const weight = track(t, reach);
+        for (const { arm, side } of limbs) {
+          arm.rotation.x = -0.2 - weight * (side === 1 ? 1.38 : 0.78);
+          arm.rotation.z = side * (0.11 + 0.24 * weight);
+        }
+        pip.rotation.y = 0.54 + 0.23 * weight;
+        head.rotation.y = 0.23 * attention;
+        body.rotation.z -= 0.16 * weight;
+      } else if (shot === 3) {
+        head.rotation.y += 0.44 * attention;
+        head.rotation.x -= 0.22 * attention;
+      } else if (shot === 5 || shot === 9) {
+        head.rotation.y += 0.34 * attention;
+        head.rotation.x += 0.19 * attention;
+        limbs[1].arm.rotation.x -= track(t, reach) * 1.16;
+      }
+      if (shot === 3 || shot === 7) {
+        head.rotation.x -= 0.21 * recoil;
+        body.position.z = -0.18 * recoil;
+      } else body.position.z = 0;
+      head.rotation.z = 0.11 * d.look * d.accent;
+      head.rotation.x += 0.09 * d.accent;
+      if (shot === 0) {
+        // Start on the performer, then reveal what they see.
+        pip.rotation.y = 1.75 * ease(t, 0.58, 1.5) * (1 - ease(t, 1.5, 3.5));
+        if (t < 0.88) {
+          camera.zoom = 1;
+          frame(0.85 - 0.65 * t, 2.48, 5.9 - 1.05 * t, 2.33);
+        }
+      }
+      if (shot === 3 || shot === 4) {
+        body.rotation.x = shot === 3 ? 0.19 : -0.13 * leap;
+        head.rotation.x -= body.rotation.x * 0.84;
+        if (shot === 4)
+          for (const { side, leg } of limbs) leg.rotation.x = side * 0.9 * leap;
+      } else body.rotation.x = 0;
+      if (
+        d.reaction &&
+        pip.visible &&
+        [3, 4, 7, 8, 9].includes(shot) &&
+        !(shot === 9 && plot !== 0)
+      ) {
+        // Track the animated head rather than a fixed world-space point.
+        const target = head.localToWorld(new T.Vector3(0, 0.46, 0));
+        const side = shot === 3 || shot === 7 ? 1 : shot % 2 ? -1 : 1;
+        camera.zoom = 1;
+        camera.position
+          .copy(target)
+          .add(
+            new T.Vector3(
+              side * (shot === 7 ? 1.1 : 1.9 - 1.6 * d.progress),
+              shot === 3 ? -0.93 : shot === 7 ? 1.4 : 0.42,
+              (shot === 4 ? 8 : shot === 7 ? 5.2 : 6.1) - d.progress,
+            ),
+          );
+        camera.lookAt(target.x, target.y - 0.3, target.z);
+        camera.rotateZ(side * 0.065 * (1 - d.progress));
+      }
       camera.updateProjectionMatrix();
     }
   };

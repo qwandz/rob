@@ -1,3 +1,11 @@
+import { track, glance, flinch } from "./director";
+import {
+  shotAt,
+  crossingCuts,
+  direction,
+  compression,
+  actionClock,
+} from "./director";
 import { deckPose } from "./bridge";
 import * as T from "three";
 import { rig } from "./rig";
@@ -21,6 +29,7 @@ export function race(
   dispose: (() => void)[],
   style?: Style,
   bridge = false,
+  plan?: import("./bundle").Plan,
 ) {
   const dark = 0x12132b,
     white = 0xfff9dc,
@@ -226,13 +235,34 @@ export function race(
   }
   const ramp = block(scene, 0xffa700, 2.6, 0.12, 3, -1.6, 0, 0);
   ramp.rotation.x = -0.21;
+  const shadows = [a, b].map(() => {
+    const geo = new T.CircleGeometry(1, 32);
+    const mat = new T.MeshBasicMaterial({
+      color: 0x080422,
+      transparent: true,
+      depthWrite: false,
+    });
+    const mesh = new T.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    scene.add(mesh);
+    dispose.push(() => {
+      geo.dispose();
+      mat.dispose();
+    });
+    return mesh;
+  });
   const ease = (t: number) => {
     const u = Math.max(0, Math.min(1, t));
     return u * u * (3 - 2 * u);
   };
   return (clock: number) => {
+    const d = plan && direction(plan, clock);
     const opening = bridge && clock < 1.35;
-    const time = opening ? 29.6 + clock * 0.64 : clock;
+    const time = opening
+      ? 29.6 + clock * 0.64
+      : d?.enabled
+        ? actionClock(clock, [10, 18, 25.5, 30.8, 35.5])
+        : clock;
     const shot = Math.min(9, Math.floor(time / 4)),
       u = time / 4 - shot;
     const run = Math.max(0, time - 3);
@@ -269,6 +299,24 @@ export function race(
     b.o.rotation.y = 0.24 * Math.sin(time * 6) * arc(21, 1.3);
     b.o.rotation.z = -fly * Math.sin(time * 3) * 0.12;
     for (const c of [a, b]) {
+      if (d?.enabled) {
+        const speaking = d.role === (c === a ? "lead" : "rival");
+        c.driver.act(
+          clock,
+          speaking,
+          c === a ? 1 : -1,
+          opening || shot === 5 ? 1 : d.accent,
+          c === a ? 0 : 1,
+        );
+        const squeeze = compression(
+          time,
+          c === a ? [9.18, 10.82, 16.9, 19.1, 34.65] : [21, 34.65],
+        );
+        c.o.scale.y = 1 - 0.13 * squeeze;
+        c.driver.head.rotation.x = 0.25 * squeeze - 0.12 * d.accent;
+        c.driver.head.rotation.z =
+          -0.12 * c.o.rotation.y + (speaking ? 0.1 * d.accent : 0);
+      }
       c.wings.visible = fly > 0.01;
       c.wings.scale.x = fly;
       c.wheels.forEach((w) => (w.rotation.x = distance / 0.43));
@@ -276,6 +324,22 @@ export function race(
         (c === a ? 1 : -1) *
         (0.19 + 0.27 * Math.sin(time * 2)) *
         (shot === 0 || shot === 5 || shot === 6 || shot === 9 ? 1 : 0.2);
+      const shade = shadows[c === a ? 0 : 1];
+      const loc = c.o.position;
+      shade.visible =
+        !!d?.enabled &&
+        !(bridge && distance + loc.z > 279 && distance + loc.z < 351);
+      shade.position.set(loc.x, 0.039, loc.z);
+      shade.scale.set(1.64 + 0.16 * loc.y, 2.62 + 0.15 * loc.y, 1);
+      shade.material.opacity = 0.63 / (1 + loc.y);
+      if (d?.enabled) {
+        const turn = track(clock % 4, glance);
+        const recoil = track(clock % 4, flinch);
+        c.driver.head.rotation.y += (c === a ? 1 : -1) * turn * 0.44;
+        c.driver.body.rotation.x =
+          shot === 5 || shot === 2 ? -0.3 * recoil : 0.09 * turn;
+        c.driver.body.rotation.z = -0.22 * c.o.rotation.y;
+      }
       c.jets.forEach((j) => {
         j.visible = fly > 0.01 || shot === 8;
         j.scale.z = 0.88 + 0.2 * Math.sin(time * 24);
@@ -439,13 +503,67 @@ export function race(
         else front();
     }
     if (bridge) {
-      if (opening || (time >= 29 && time < 30.45))
-        view(0, 15 + lift, -6, 0, lift, 2);
-      else if (time >= 24 && time < 25.35) view(0, 7, -10, 0, 1, 7);
-      else if (time >= 25.35 && time < 26.6) view(0, 3, 12, 0, 2, -1);
-      else if (time >= 27 && time < 29) view(0, 6 + lift, -13, 0, lift, 4);
-      else if (time >= 36) view(0, 2.4, 13, 0, 1.4, 0);
+      const cut = shotAt(crossingCuts, clock).name;
+      if (cut === "abyss") view(0, 15 + lift, -6, 0, lift, 2);
+      else if (cut === "fracture") view(0, 7, -10, 0, 1, 7);
+      else if (cut === "share") view(0, 3, 12, 0, 2, -1);
+      else if (cut === "soar") view(0, 6 + lift, -13, 0, lift, 4);
+      else if (cut === "walk") view(0, 2.4, 13, 0, 1.4, 0);
     }
+    if (
+      d?.reaction &&
+      !opening &&
+      (!bridge || shotAt(crossingCuts, clock).name === "race")
+    ) {
+      if ([1, 3, 5, 7, 9].includes(shot)) {
+        const subject = plan?.scenes[shot].role === "rival" ? b : a;
+        const target = subject.driver.head.localToWorld(
+          new T.Vector3(0, 0.52, 0),
+        );
+        const angle = subject === a ? 1 : -1;
+        const { x, y, z } = target;
+        if (shot === 5)
+          view(
+            x + angle * 0.5,
+            y + 0.08,
+            z + 2.48 - 0.31 * d.progress,
+            x,
+            y,
+            z,
+          );
+        else if (shot === 7)
+          view(
+            x + angle * (3.4 - 1.1 * d.progress),
+            y + 2.3,
+            z + 5.2,
+            x,
+            y - 0.4,
+            z,
+          );
+        else if (shot === 9) view(0, 3, 13 - 1.6 * d.progress, 0, 1.4, 0);
+        else
+          view(
+            x + angle * (1.45 - d.progress),
+            y + 0.33,
+            z + 3.55 - 0.64 * d.progress,
+            x,
+            y - 0.1,
+            z,
+          );
+      } else if (shot === 2) {
+        const { x, y, z } = a.o.position;
+        view(
+          x - 2.55,
+          0.55 + y,
+          z + 5.6 - 1.65 * d.progress,
+          x,
+          1 + y,
+          z + 0.8,
+        );
+      }
+    }
+    if (d?.reaction && shot === 8)
+      view(-0.8 + d.progress * 1.6, 6 + lift, -13, 0, 1.5 + lift, 1);
     camera.rotateZ(0.038 * Math.sin(time * 3) + pulse * 0.06);
     camera.updateProjectionMatrix();
   };

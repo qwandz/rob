@@ -116,6 +116,13 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
     branch?.route ?? p.direction?.route,
   );
   const plot = plan.night!.plot;
+  plan.pacing = /slow|stealth|sneak|suspense|creep|quiet/i.test(
+    p.hint,
+  )
+    ? "suspense"
+    : /fast|sprint|turbo|speed|chase|drift|explos/i.test(p.hint)
+      ? "rush"
+      : "auto";
   const atmosphere = p.hint + " " + (p.themePrompt ?? "");
   const cue = /storm|lightning|thunder/i.test(atmosphere)
     ? "storm"
@@ -208,6 +215,12 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
         ...s,
         camera: lines[i][0],
         speaker: lines[i][1],
+        role:
+          lines[i][1] === hero
+            ? ("lead" as const)
+            : lines[i][1] === hunter
+              ? ("rival" as const)
+              : ("friend" as const),
         line: lines[i][2],
         action: lines[i][3],
         sound: "Race soundtrack",
@@ -351,7 +364,15 @@ export function compose(p: Project, branch?: Plan["night"]): Plan {
   });
   return {
     ...plan,
-    scenes,
+    scenes: scenes.map((s) => ({
+      ...s,
+      role:
+        s.speaker === hero
+          ? ("lead" as const)
+          : s.speaker === friend
+            ? ("friend" as const)
+            : undefined,
+    })),
     title: p.title.trim(),
     concept: p.hint.trim().slice(0, 100) || p.title.trim(),
   };

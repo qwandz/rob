@@ -226,6 +226,8 @@ export function rig(m: Model) {
       );
     }
   const eyes: T.Mesh[] = [];
+  const lids: T.Object3D[][] = [];
+  let mouthStart = 0;
   const limbs = [-1, 1].map((side) => {
     const arm = joint(body, side * 0.73, 0.91, 0),
       leg = joint(root, side * 0.263, 0.94, 0);
@@ -281,6 +283,7 @@ export function rig(m: Model) {
         );
     }
     if (m.kind) return { side, arm, leg };
+    const begin = head.children.length;
     const z = robot ? 0.75 : 0.67;
     box(
       head,
@@ -321,8 +324,14 @@ export function rig(m: Model) {
           [side * 0.48, 0.31 + 0.076 * n, 0.66],
           side * (n - 0.5) * 0.29,
         );
+    lids.push(
+      head.children
+        .slice(begin)
+        .filter((o) => o.position.y > 0.35 && o.position.y < 0.73),
+    );
     return { side, arm, leg };
   });
+  mouthStart = head.children.length;
   if (m.kind) {
     const pet = m.kind === "Pet",
       beast = m.kind === "Monster",
@@ -357,6 +366,7 @@ export function rig(m: Model) {
       const pupil = mark(iris, x, y, 0.165 * k, 0.226 * k, 0.75);
       eyes.push(pupil);
       mark(white, x - 0.034 * k, y + 0.05 * k, 0.055 * k, 0.061 * k, 0.807);
+      lids.push(head.children.slice(-4));
       if (shut) {
         for (const part of head.children.slice(-4)) part.scale.y *= 0.13;
         head.children.at(-1)!.visible = false;
@@ -556,6 +566,7 @@ export function rig(m: Model) {
         for (const side of [-1, 1])
           mark(ink, side * 0.084, 0.36, 0.05, 0.074, 0.86);
     }
+    mouthStart = head.children.length;
     const teeth = is("Shark", "Pumpkin", "Skull", "Demon") || mood === "Grin";
     if (teeth || mood === "Surprised" || mood === "Silly") {
       mark(ink, 0, 0.178, teeth ? 0.68 : 0.205, 0.203, 0.76);
@@ -605,6 +616,43 @@ export function rig(m: Model) {
         [side * 0.064, 0.244, 0.656],
         side * 0.3,
       );
+  const rest = (o: T.Object3D) => ({
+    o,
+    x: o.position.x,
+    y: o.position.y,
+    h: o.scale.y,
+  });
+  const eyelids = lids.map((parts) => parts.map(rest));
+  const mouth = head.children.slice(mouthStart).map(rest);
+  function act(
+    t: number,
+    speaking: boolean,
+    look: number,
+    surprise = 0,
+    offset = 0,
+  ) {
+    const blink = Math.max(
+      0,
+      1 - Math.abs(((t + offset) % 3.73) - 2.85) / 0.092,
+    );
+    const voice =
+      speaking && t % 4 < 2.6
+        ? Math.abs(Math.sin(14 * t) * Math.cos(4 * t))
+        : 0;
+    for (const parts of eyelids) {
+      const center = parts[0]?.y ?? 0;
+      const scale = (1 - 0.91 * blink) * (1 + 0.18 * surprise);
+      for (const { o, x, y, h } of parts) {
+        o.position.y = center + (y - center) * scale;
+        o.scale.y = h * scale;
+        o.position.x = x + (o.position.z >= 0.745 ? 0.044 * look : 0);
+      }
+    }
+    for (const { o, y, h } of mouth) {
+      o.position.y = y - 0.045 * voice;
+      o.scale.y = h * (1 + 0.55 * surprise + voice * (h < 0.09 ? 2.1 : 0.48));
+    }
+  }
   const evil = new T.MeshStandardMaterial({
     color: 0xff1428,
     emissive: 0xb50010,
@@ -626,6 +674,7 @@ export function rig(m: Model) {
     head,
     limbs,
     pose,
+    act,
     dispose() {
       if (curved) soft.dispose();
       geo.dispose();

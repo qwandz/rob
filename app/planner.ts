@@ -37,6 +37,7 @@ export function detect(p: Uint8ClampedArray, w: number, h: number) {
 const shot = z.object({
   start: z.number(),
   seconds: z.union([z.literal(6), z.literal(4)]),
+  role: z.enum(["lead", "friend", "rival"]).optional(),
   speaker: z.string().trim().min(1).optional(),
   camera: z.string().trim().min(1),
   action: z.string().trim().min(1),
@@ -46,6 +47,7 @@ const shot = z.object({
 export const board = z
   .object({
     card: z.number().int().positive(),
+    pacing: z.enum(["suspense", "rush", "auto"]).optional(),
     concept: z.string().trim().min(1).max(100),
     title: z.string().trim().min(1),
     setting: z.string().trim().min(1),

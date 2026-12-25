@@ -1,3 +1,10 @@
+import { request, prompt, readPlan } from "../../roblox/plan";
+export function GET() {
+  return Response.json(
+    { enabled: !!process.env.ROB_GEMINI_KEY?.trim() },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
 import { brief, decode, instruction } from "../../ai";
 export async function POST(req: Request) {
   const fail = (error: string, status: number) =>
@@ -22,7 +29,7 @@ export async function POST(req: Request) {
   } catch {
     return fail("Invalid JSON.", 400);
   }
-  const b = brief.safeParse(input);
+  const b = brief.or(request).safeParse(input);
   if (!b.success) return fail("Invalid brief.", 400);
   try {
     const res = await fetch(
@@ -33,10 +40,27 @@ export async function POST(req: Request) {
         redirect: "error",
         signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: instruction(b.data) }] }],
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text:
+                    b.data.task === "short"
+                      ? prompt(b.data.text)
+                      : instruction(b.data),
+                },
+              ],
+            },
+          ],
           generationConfig: {
             responseMimeType: "application/json",
-            maxOutputTokens: b.data.task === "action" ? 768 : 384,
+            maxOutputTokens:
+              b.data.task === "short"
+                ? 640
+                : b.data.task === "action"
+                  ? 768
+                  : 384,
           },
         }),
       },
@@ -53,7 +77,11 @@ export async function POST(req: Request) {
       .filter((p: { thought?: boolean }) => !p.thought)
       .map((p: { text: string }) => p.text)
       .join("");
-    return Response.json(decode(b.data.task, content));
+    return Response.json(
+      b.data.task === "short"
+        ? readPlan(content)
+        : decode(b.data.task, content),
+    );
   } catch {
     return fail(
       "No valid result. Your original prompt is unchanged. No automatic retry.",

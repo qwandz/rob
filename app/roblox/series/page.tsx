@@ -128,10 +128,12 @@ export default function Library() {
               </small>
             </button>
           ))}
-          <button onClick={() => select("")}>Standalone videos</button>
+          <button onClick={() => select("")}>
+            Standalone drafts &amp; videos
+          </button>
         </section>
         <section>
-          <h2>{selected?.name ?? "Ready to start?"}</h2>
+          <h2>{selected?.name ?? "Standalone Shorts"}</h2>
           {!current && <p>Create or select a series to unlock New Episode.</p>}
           <button
             className="go"
@@ -142,8 +144,8 @@ export default function Library() {
           </button>
           {episodes.map((e, i) => (
             <button key={e.id} className="tile" onClick={() => open(e)}>
-              EP {episodes.length - i} · {e.title}
-              <small>Edit episode</small>
+              {current ? "EP " + (episodes.length - i) : "Draft"} · {e.title}
+              <small>{current ? "Edit episode" : "Edit draft"}</small>
             </button>
           ))}
         </section>

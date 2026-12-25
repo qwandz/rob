@@ -19,6 +19,46 @@ export const cameras = [
   "Flowers",
   "Track",
 ] as const;
+export const sceneNames = ["rooftop", "rain", "jump"] as const;
+export type CinemaScene = (typeof sceneNames)[number];
+export const sceneActions = {
+  rooftop: [],
+  rain: [
+    "rain-build",
+    "rain-arrival",
+    "rain-talk",
+    "rain-joke",
+    "rain-laugh",
+    "rain-together",
+    "rain-roof",
+    "rain-goodbye",
+  ],
+  jump: [
+    "jump-opening",
+    "jump-mia",
+    "jump-fall",
+    "jump-reunion",
+    "jump-run",
+    "jump-success",
+    "jump-record",
+    "jump-turn",
+    "jump-end",
+  ],
+} as const;
+export const voiceIds = [
+  "mia-nice",
+  "eli-unfinished",
+  "mia-neither",
+  "mia-laugh",
+  "eli-laugh",
+  "mia-tomorrow",
+  "eli-yeah",
+  "jump-01",
+  "jump-02",
+  "jump-03",
+  "jump-04",
+  "jump-05",
+] as const;
 const line = z.string().trim().max(62);
 const beat = z.object({
   seconds: z.number().min(1).max(8),
@@ -26,6 +66,8 @@ const beat = z.object({
   camera: z.enum(cameras),
   speaker: z.enum(["Left", "Right", "Text"]),
   line,
+  action: z.enum([...sceneActions.rain, ...sceneActions.jump]).optional(),
+  voiceId: z.enum(voiceIds).optional(),
 });
 export const filmSchema = z
   .object({ title: line.min(1), shots: z.array(beat).min(2).max(20) })
@@ -36,6 +78,11 @@ export type Film = {
   names: string[];
   volume: number;
   sky: string;
+  scene?: CinemaScene;
+  musicPreset?: "rain";
+  musicTrimStart?: number;
+  musicTrimEnd?: number;
+  musicCrossfade?: number;
 };
 export const total = (shots: Shot[]) =>
   Math.round(shots.reduce((n, s) => n + s.seconds, 0) * 100) / 100;

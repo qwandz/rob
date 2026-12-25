@@ -1,6 +1,14 @@
-import { actors, blank, rooftop, type Film, type Shot } from "./script";
+import {
+  actors,
+  blank,
+  rooftop,
+  sceneActions,
+  type Film,
+  type Shot,
+} from "./script";
 import type { Model } from "../../character-template";
 import type { Song } from "../episode";
+import { templateFilm, type EpisodeSource } from "./templates";
 
 // Keep the existing film/track/video store formats compatible with old drafts.
 export type Draft = {
@@ -50,11 +58,12 @@ export function createDraft(
   name: string,
   series: string,
   date: number,
-  source: "blank" | "pilot" | "reuse",
+  source: EpisodeSource,
   previous?: Draft,
 ): Draft {
   const reuse = source === "reuse" ? previous : undefined;
-  const film = source === "pilot" ? rooftop() : blank();
+  const film =
+    templateFilm(source) ?? (source === "pilot" ? rooftop() : blank());
   return {
     id,
     title: name.trim(),
@@ -66,10 +75,19 @@ export function createDraft(
           names: [...reuse.film.names],
           sky: reuse.film.sky,
           volume: reuse.film.volume,
+          scene: reuse.film.scene,
+          shots: film.shots.map((s) => ({
+            ...s,
+            action: sceneActions[reuse.film.scene ?? "rooftop"][0],
+          })),
+          musicPreset: reuse.film.musicPreset,
+          musicTrimStart: reuse.film.musicTrimStart,
+          musicTrimEnd: reuse.film.musicTrimEnd,
+          musicCrossfade: reuse.film.musicCrossfade,
         }
       : film,
     cast: reuse ? reuse.cast.map((c) => ({ ...c })) : actors(),
-    level: reuse?.level ?? 18,
+    level: reuse?.level ?? (film.musicPreset ? 100 : 18),
     song: reuse?.song,
   };
 }
@@ -77,6 +95,7 @@ export function actionFromShot(shot: Shot): Shot {
   // Actions describe blocking/camera, not spoken dialogue or imported voice.
   return {
     mood: shot.mood,
+    ...(shot.action ? { action: shot.action } : {}),
     camera: shot.camera,
     seconds: shot.seconds,
     speaker: "Text",

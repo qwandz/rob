@@ -1,4 +1,5 @@
 import * as T from "three";
+import { drawSafeCaption } from "./safe-captions.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { locate } from "./script";
 export function rooftopScene(canvas, hd, models) {
@@ -659,33 +660,7 @@ export function rooftopScene(canvas, hd, models) {
       R.render(S, C);
       ctx.drawImage(R.domElement, 0, 0, 360, 640);
     }
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.lineJoin = "round";
-    ctx.font = "900 19px Arial";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#180f26";
-    ctx.fillStyle =
-      shot.speaker === "Left"
-        ? "#ffd4ea"
-        : shot.speaker === "Right"
-          ? "#ffe4af"
-          : "white";
-    const lines = [""];
-    for (const word of shot.line.split(" ")) {
-      const i = lines.length - 1,
-        next = (lines[i] + " " + word).trim();
-      if (lines[i] && ctx.measureText(next).width > 278) lines.push(word);
-      else lines[i] = next;
-    }
-    ctx.translate(169, mood === "Title" ? 320 : 407);
-    ctx.scale(1, 0.87 + 0.13 * E(u, 0, 0.08));
-    lines.forEach((line, i) => {
-      const y = 23 * (i - (lines.length - 1) / 2);
-      ctx.strokeText(line, 0, y, 278);
-      ctx.fillText(line, 0, y, 278);
-    });
-    ctx.restore();
+    drawSafeCaption(ctx, shot.line, shot.speaker);
   }
   return {
     draw,

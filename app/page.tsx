@@ -15,10 +15,18 @@ import {
   type Film,
   filmPrompt,
   filmSchema,
+  sceneActions,
+  sceneNames,
 } from "./roblox/cinema/script";
 import { cover } from "./roblox/cinema/art";
 import { mix } from "./roblox/cinema/audio";
-import { rooftopScene } from "./roblox/cinema/rooftop";
+import { cinemaScene } from "./roblox/cinema/scenes";
+import { drawSafeGuide } from "./roblox/cinema/safe-captions";
+import {
+  builtinDrafts,
+  episodeTemplates,
+  type EpisodeSource,
+} from "./roblox/cinema/templates";
 import { encode } from "./roblox/export";
 import {
   createDraft,
@@ -94,14 +102,15 @@ export default function Studio() {
     [selectedSeries, selectSeries] = useState(pilot.series),
     [seriesName, setSeriesName] = useState(""),
     [episodeName, setEpisodeName] = useState(""),
-    [source, setSource] = useState<"blank" | "pilot" | "reuse">("blank"),
+    [source, setSource] = useState<EpisodeSource>("blank"),
     [inspector, setInspector] = useState("Shot"),
     [assetName, setAssetName] = useState(""),
-    [saving, setSaving] = useState(false);
+    [saving, setSaving] = useState(false),
+    [safeGuide, setSafeGuide] = useState(false);
   const { characters, add, issue } = useCharacters();
   const canvas = useRef<HTMLCanvasElement>(null),
     player = useRef<HTMLAudioElement>(null),
-    scene = useRef<ReturnType<typeof rooftopScene> | null>(null),
+    scene = useRef<ReturnType<typeof cinemaScene> | null>(null),
     abort = useRef<AbortController | null>(null);
   const d: Draft = draft ?? pilot,
     f = d.film,
@@ -119,8 +128,22 @@ export default function Studio() {
   ];
   const names = seriesNames(series, films);
   const availableThemes = [...themePresets, ...themes];
-  const availableActions = [...actions, ...builtinActions];
-  const pool = [pilot, ...films].flatMap((x) =>
+  const templateActions: StudioAction[] = builtinDrafts().flatMap((d) =>
+    d.film.shots
+      .filter((s) => s.action)
+      .map((s) => ({
+        id: "builtin-" + s.action + "-" + s.camera + "-" + s.speaker,
+        name: s.action!.replace(/-/g, " "),
+        date: 0,
+        shot: actionFromShot(s),
+      })),
+  );
+  const availableActions = [
+    ...actions,
+    ...builtinActions,
+    ...Array.from(new Map(templateActions.map((a) => [a.id, a])).values()),
+  ];
+  const pool = [pilot, ...builtinDrafts(), ...films].flatMap((x) =>
     x.film.shots.map((s) => ({ s, title: x.title })),
   );
   async function refresh() {
@@ -160,7 +183,7 @@ export default function Studio() {
   useEffect(() => {
     if (!editing) return;
     try {
-      scene.current = rooftopScene(canvas.current!, false, d.cast);
+      scene.current = cinemaScene(canvas.current!, false, d.cast, f.scene);
       return () => {
         scene.current?.dispose();
         scene.current = null;
@@ -168,11 +191,12 @@ export default function Studio() {
     } catch {
       M("Preview requires WebGL 2. Enable hardware acceleration.");
     }
-  }, [editing, d.cast]);
+  }, [editing, d.cast, f.scene]);
   useEffect(() => {
     if (!editing) return;
     scene.current?.draw(time, f, audio?.lips);
-  }, [time, editing, f, audio, d.cast]);
+    if (safeGuide && canvas.current) drawSafeGuide(canvas.current);
+  }, [time, editing, f, audio, d.cast, safeGuide]);
   useEffect(() => {
     A(undefined);
     if (!editing) return;
@@ -266,6 +290,17 @@ export default function Studio() {
   }
   function insert(s: Shot) {
     if (
+      s.action &&
+      !(sceneActions[f.scene ?? "rooftop"] as readonly string[]).includes(
+        s.action,
+      )
+    ) {
+      M(
+        "This action belongs to a different scene. Choose its environment first.",
+      );
+      return;
+    }
+    if (
       arrange(
         [...shots.slice(0, index + 1), { ...s }, ...shots.slice(index + 1)],
         index + 1,
@@ -311,7 +346,7 @@ export default function Studio() {
         ctrl.signal,
         G,
         (c) => {
-          const r = rooftopScene(c, true, d.cast);
+          const r = cinemaScene(c, true, d.cast, f.scene);
           return { ...r, draw: (t) => r.draw(t, f, audio!.lips) };
         },
         24,
@@ -683,10 +718,17 @@ export default function Studio() {
                     {String(i + 1).padStart(2, "0")} · {s.mood} · {s.seconds}s
                   </small>
                   <br />
-                  {s.line || s.camera}
+                  {s.line || s.action?.replace(/-/g, " ") || s.camera}
                 </button>
               ))}
-              <button onClick={() => insert(blank().shots[0])}>
+              <button
+                onClick={() =>
+                  insert({
+                    ...blank().shots[0],
+                    action: sceneActions[f.scene ?? "rooftop"][0],
+                  })
+                }
+              >
                 ＋ New shot
               </button>
               <button onClick={() => go("Actions")}>Browse actions</button>
@@ -697,6 +739,13 @@ export default function Studio() {
                   <span>PREVIEW</span>
                   <span>
                     9:16 · 720 × 1280{" "}
+                    <button
+                      className="text-button"
+                      aria-pressed={safeGuide}
+                      onClick={() => setSafeGuide((v) => !v)}
+                    >
+                      Safe area {safeGuide ? "✓" : "◫"}
+                    </button>
                     <button
                       className="text-button"
                       onClick={(e) => {
@@ -774,6 +823,23 @@ export default function Studio() {
               {inspector === "Shot" && (
                 <>
                   <h2>Shot {index + 1}</h2>
+                  {f.scene && f.scene !== "rooftop" && (
+                    <label>
+                      Scene action
+                      <select
+                        value={shot.action ?? sceneActions[f.scene][0]}
+                        onChange={(e) =>
+                          patch({ action: e.target.value as Shot["action"] })
+                        }
+                      >
+                        {sceneActions[f.scene].map((a) => (
+                          <option key={a} value={a}>
+                            {a.replace(/-/g, " ")}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {(
                     [
                       ["mood", moods],
@@ -821,14 +887,17 @@ export default function Studio() {
                         line: e.target.value,
                         sample: undefined,
                         voice: undefined,
+                        voiceId: undefined,
                       })
                     }
                   />
                   <p>
                     {shot.voice?.name ??
-                      (shot.sample !== undefined
-                        ? "Pilot recording"
-                        : "Caption only")}{" "}
+                      (shot.voiceId
+                        ? "Built-in dialogue"
+                        : shot.sample !== undefined
+                          ? "Pilot recording"
+                          : "Caption only")}{" "}
                     · Editing text detaches audio.
                   </p>
                   <label>
@@ -841,6 +910,7 @@ export default function Studio() {
                         if (e.target.files?.[0])
                           patch({
                             sample: undefined,
+                            voiceId: undefined,
                             voice: e.target.files[0],
                           });
                       }}
@@ -914,6 +984,32 @@ export default function Studio() {
               {inspector === "Theme" && (
                 <>
                   <h2>Environment</h2>
+                  <label>
+                    Scene
+                    <select
+                      value={f.scene ?? "rooftop"}
+                      onChange={(e) => {
+                        const scene = e.target.value as Film["scene"];
+                        update({
+                          scene,
+                          shots: shots.map((s) => ({
+                            ...s,
+                            action: sceneActions[scene ?? "rooftop"][0],
+                          })),
+                        });
+                      }}
+                    >
+                      {sceneNames.map((n) => (
+                        <option key={n} value={n}>
+                          {n === "rain"
+                            ? "Rainy cottage"
+                            : n === "jump"
+                              ? "Obstacle course"
+                              : "Rooftop"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <label>
                     Lighting
                     <select
@@ -992,13 +1088,74 @@ export default function Studio() {
                 <>
                   <h2>Sound mix</h2>
                   <button onClick={() => go("Music")}>
-                    {d.song?.name || "Choose music"}
+                    {d.song?.name ||
+                      (f.musicPreset === "rain"
+                        ? "The Stranger in the Rain · Original score"
+                        : "Choose music")}
                   </button>
-                  {d.song && (
-                    <button onClick={() => change({ song: undefined })}>
-                      Remove
+                  {(d.song || f.musicPreset) && (
+                    <button
+                      onClick={() =>
+                        change({
+                          song: undefined,
+                          film: { ...f, musicPreset: undefined },
+                        })
+                      }
+                    >
+                      Remove music
                     </button>
                   )}
+                  <p>
+                    Short tracks repeat smoothly with a crossfade. Trim unwanted
+                    intros or outros before looping.
+                  </p>
+                  <label>
+                    Music start (seconds)
+                    <input
+                      type="number"
+                      step=".01"
+                      min="0"
+                      value={f.musicTrimStart ?? 0}
+                      onChange={(e) =>
+                        update({ musicTrimStart: Math.max(0, +e.target.value) })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Music end (seconds, blank = full track)
+                    <input
+                      type="number"
+                      step=".01"
+                      min="0"
+                      value={f.musicTrimEnd ?? ""}
+                      onChange={(e) =>
+                        update({
+                          musicTrimEnd:
+                            e.target.value === ""
+                              ? undefined
+                              : Math.max(0, +e.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Loop crossfade (seconds)
+                    <input
+                      type="number"
+                      step=".05"
+                      min="0"
+                      max="4"
+                      value={f.musicCrossfade ?? 0.74}
+                      onChange={(e) =>
+                        update({
+                          musicCrossfade: Math.max(
+                            0,
+                            Math.min(4, +e.target.value),
+                          ),
+                        })
+                      }
+                    />
+                  </label>
                   <label>
                     Music {d.level}%
                     <input
@@ -1238,6 +1395,21 @@ export default function Studio() {
                     <button onClick={() => open(pilot)}>Remix pilot →</button>
                   </div>
                 )}
+                {selectedSeries === pilot.series &&
+                  !query &&
+                  builtinDrafts().map((template, i) => (
+                    <div key={template.title} className="pilot-card">
+                      <small>STUDIO TEMPLATE</small>
+                      <h3>{template.title}</h3>
+                      <p>
+                        {total(template.film.shots)} seconds ·{" "}
+                        {episodeTemplates[i].desc}
+                      </p>
+                      <button onClick={() => open(template)}>
+                        Remix episode →
+                      </button>
+                    </div>
+                  ))}
                 <div className="section-title">
                   <h2>Finished videos</h2>
                 </div>
@@ -1307,6 +1479,9 @@ export default function Studio() {
                           "Remix the pilot",
                           "Start with the See You Tomorrow storyboard",
                         ],
+                        ...episodeTemplates.map(
+                          (t) => [t.id, t.title, t.desc] as const,
+                        ),
                       ] as const
                     ).map(([id, name, desc]) => (
                       <button
@@ -1317,7 +1492,13 @@ export default function Studio() {
                           !films.some((f) => f.series === selectedSeries)
                         }
                         aria-pressed={source === id}
-                        onClick={() => setSource(id)}
+                        onClick={() => {
+                          setSource(id);
+                          if (!episodeName.trim()) {
+                            const t = episodeTemplates.find((t) => t.id === id);
+                            if (t) setEpisodeName(t.title);
+                          }
+                        }}
                       >
                         <b>{name}</b>
                         <span>{desc}</span>
@@ -1467,7 +1648,7 @@ export default function Studio() {
                           <h3>{s.line}</h3>
                           <p>
                             {s.seconds}s ·{" "}
-                            {s.voice || s.sample !== undefined
+                            {s.voice || s.voiceId || s.sample !== undefined
                               ? "Voice recording"
                               : "Caption"}
                           </p>
@@ -1479,6 +1660,7 @@ export default function Studio() {
                                   ...shot,
                                   line: s.line,
                                   voice: s.voice,
+                                  voiceId: s.voiceId,
                                   sample: s.sample,
                                   speaker: s.speaker,
                                   seconds: s.seconds,
@@ -1495,6 +1677,34 @@ export default function Studio() {
                         </article>
                       ))}
                   {tab === "Music" &&
+                    match("The Stranger in the Rain Original score") && (
+                      <article className="asset-card">
+                        <div className="action-preview">♫</div>
+                        <h3>The Stranger in the Rain</h3>
+                        <p>Original instrumental · 32s</p>
+                        {draft && (
+                          <button
+                            onClick={() => {
+                              change({
+                                song: undefined,
+                                level: 100,
+                                film: {
+                                  ...f,
+                                  musicPreset: "rain",
+                                  musicTrimStart: undefined,
+                                  musicTrimEnd: undefined,
+                                },
+                              });
+                              go("Edit");
+                              setInspector("Audio");
+                            }}
+                          >
+                            Use score
+                          </button>
+                        )}
+                      </article>
+                    )}
+                  {tab === "Music" &&
                     songs
                       .filter((s) => match(s.name))
                       .map((s) => (
@@ -1505,7 +1715,14 @@ export default function Studio() {
                           {draft && (
                             <button
                               onClick={() => {
-                                change({ song: s });
+                                change({
+                                  song: s,
+                                  film: {
+                                    ...f,
+                                    musicTrimStart: undefined,
+                                    musicTrimEnd: undefined,
+                                  },
+                                });
                                 go("Edit");
                                 setInspector("Audio");
                               }}

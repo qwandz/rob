@@ -18,6 +18,8 @@ import {
   type Song,
   type Sound,
 } from "./episode";
+import { Assistant } from "./assistant";
+import { download } from "./episode";
 import { Worlds, Quests } from "./custom";
 const actions = [...original, ...missions];
 const db = () => createStore("rob-music-v1", "tracks");
@@ -78,36 +80,49 @@ export default function Editor({
   const engine = useRef<ReturnType<typeof scene> | null>(null);
   const busy = progress >= 0 || locked;
   const dir = { role, world: environment, quest, lines };
+  const id = useRef(initial?.id);
+  const inSeries = !!initial?.series;
+  const displayTitle = title.trim() || quest?.name || actions[action];
   async function persist(blob?: Blob) {
-    if (initial && !title.trim()) {
+    if (inSeries && !title.trim()) {
       say("Name your episode first.");
       return;
     }
     lock(true);
     try {
-      if (initial)
-        await put("episodes", {
-          ...initial,
-          ...dir,
-          title: title.trim(),
-          cast,
-          theme,
-          action,
-          song,
-          sound,
-        } as Episode);
+      id.current ??= crypto.randomUUID();
+      await put("episodes", {
+        ...initial,
+        id: id.current,
+        series: initial?.series ?? "",
+        date: initial?.date ?? Date.now(),
+        ...dir,
+        title: displayTitle,
+        cast,
+        theme,
+        action,
+        song,
+        sound,
+      } as Episode);
       if (blob) {
         const v = {
           id: crypto.randomUUID(),
           series: initial?.series ?? "",
-          title: title.trim() || actions[action],
+          title: displayTitle,
           date: Date.now(),
           blob,
         };
         await put("videos", v);
         mark(true);
       }
-      say(blob ? "Video saved to library!" : "Episode saved!");
+      say(
+        blob
+          ? "Video saved to library!"
+          : inSeries
+            ? "Episode saved!"
+            : "Draft saved to library!",
+      );
+      return true;
     } catch {
       say("Storage full or unavailable. Download a copy before leaving.");
     } finally {
@@ -236,12 +251,26 @@ export default function Editor({
     stop.current = ac;
     play(false);
     report(0);
-    say("");
+    say("Saving draft…");
     try {
       const { exportShort } = await import("./export");
-      save(
-        await exportShort(cast, theme, action, mixed, ac.signal, report, dir),
+      const ok = await persist();
+      say(
+        ok
+          ? "Draft saved. Rendering on this device…"
+          : "Storage unavailable. Download after rendering.",
       );
+      const blob = await exportShort(
+        cast,
+        theme,
+        action,
+        mixed,
+        ac.signal,
+        report,
+        dir,
+      );
+      save(blob);
+      await persist(blob);
     } catch (e) {
       say(
         ac.signal.aborted
@@ -256,7 +285,7 @@ export default function Editor({
   }
   const model = cast[slot];
   return (
-    <main className="blocks">
+    <main className="blocks workbench">
       <header>
         {close ? (
           <button disabled={busy} onClick={close}>
@@ -265,31 +294,21 @@ export default function Editor({
         ) : (
           <a href="/">← ROB Studio</a>
         )}
-        <b>12 SEC　/　9 × 16</b>
-      </header>
-      <h1>
-        {label ?? "ROBLOX"} <em>{initial ? "EPISODE" : "SHORTS"}</em>
-      </h1>
-      {!initial && !busy && (
-        <a className="seriesLink" href="/roblox/series">
-          Shorts Series · Create / Library →
+        <h1>
+          {label ?? "ROBLOX"} <em>{inSeries ? "EPISODE" : "SHORTS"}</em>
+        </h1>
+        {!close && !busy && (
+          <a className="seriesLink" href="/roblox/series">
+            Shorts Series / Library →
+          </a>
+        )}
+        <a href="#publish" className="saveJump">
+          Save &amp; AI ↓
         </a>
-      )}
-      <div className="blockgrid">
-        <section>
+      </header>
+      <div className="desk">
+        <section className="toolbox">
           <fieldset disabled={busy}>
-            {initial && (
-              <label>
-                Episode title
-                <input
-                  type="text"
-                  placeholder="Name this episode"
-                  maxLength={75}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                />
-              </label>
-            )}
             <nav>
               {steps.map((s, i) => (
                 <button
@@ -634,9 +653,9 @@ export default function Editor({
               </button>
             )}
           </fieldset>
-          <p role="status">{note}</p>
         </section>
-        <section className="monitor">
+        <section className="screen">
+          <strong>LIVE PREVIEW　·　9 × 16</strong>
           <canvas ref={preview} />
           <audio ref={audio} />
           <div>
@@ -663,21 +682,37 @@ export default function Editor({
             />
             {time.toFixed(1)}s
           </div>
+        </section>
+        <section id="publish" className="publish">
+          <label>
+            {inSeries ? "Episode title" : "Short title"}
+            <input
+              type="text"
+              disabled={busy}
+              placeholder={inSeries ? "Name this episode" : actions[action]}
+              maxLength={75}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </label>
           <p>
             {environment?.name ?? themes[theme][0]} ·{" "}
             {quest?.name ?? actions[action]} · {song?.name ?? "No music"}
           </p>
-          {initial && (
-            <button disabled={busy || !title.trim()} onClick={() => persist()}>
-              Save episode
+          <button
+            disabled={busy || (inSeries && !title.trim())}
+            onClick={() => persist()}
+          >
+            {inSeries ? "Save episode" : "Save draft"}
+          </button>
+          {result && !saved && (
+            <button disabled={busy} onClick={() => persist(result)}>
+              Retry video save
             </button>
           )}
-          {result && (
-            <button disabled={busy || saved} onClick={() => persist(result)}>
-              {saved ? "Saved ✓" : "Save video to library"}
-            </button>
-          )}
-          <p>{mixing ? "Mixing…" : mixError ? "Check audio settings" : ""}</p>
+          <p role="status">
+            {mixing ? "Mixing…" : mixError ? "Check audio settings" : note}
+          </p>
           {progress >= 0 ? (
             <button onClick={() => stop.current?.abort()}>
               Cancel · {progress}%
@@ -685,13 +720,7 @@ export default function Editor({
           ) : result ? (
             <button
               className="go"
-              onClick={() => {
-                const a = document.createElement("a");
-                a.href = URL.createObjectURL(result);
-                a.download = "ROB-Short." + result.type.split("/")[1];
-                a.click();
-                setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-              }}
+              onClick={() => download(result, displayTitle)}
             >
               Download short
             </button>
@@ -699,13 +728,53 @@ export default function Editor({
             <button
               className="go"
               disabled={
-                busy || mixing || mixError || (!!initial && !title.trim())
+                busy || mixing || mixError || (inSeries && !title.trim())
               }
               onClick={render}
             >
-              {initial ? "Create video" : "Export HD ↓"}
+              {inSeries ? "Create video & save" : "Export HD & save"}
             </button>
           )}
+          <small>12s · 720 × 1280 · 30 fps</small>
+          <p>Saved in this browser. Download to keep a separate copy.</p>
+          <fieldset disabled={busy}>
+            <Assistant
+              apply={(v) => {
+                const index = actions.indexOf(v.action);
+                choose(0);
+                setTitle(v.title);
+                setRole(v.role);
+                if (v.role === "Monster" || v.role === "Companion")
+                  update([
+                    cast[0],
+                    changeKind(
+                      cast[1],
+                      v.role === "Monster" ? "Monster" : "Pet",
+                    ),
+                  ]);
+                setWorld({
+                  name: v.world,
+                  terrain: v.terrain,
+                  colors: v.colors,
+                });
+                move(index);
+                setQuest(
+                  index < 3
+                    ? undefined
+                    : {
+                        name: v.action,
+                        kind: index,
+                        item: v.item,
+                        count: v.count,
+                      },
+                );
+                write(v.lines);
+                jump(0);
+                go(3);
+                say("Plan applied. Review the subtitles and save.");
+              }}
+            />
+          </fieldset>
         </section>
       </div>
     </main>

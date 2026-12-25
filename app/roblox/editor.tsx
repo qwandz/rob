@@ -47,7 +47,7 @@ export default function Editor({
     [quest, setQuest] = useState<Quest | undefined>(initial?.quest),
     [lines, write] = useState(initial?.lines ?? ["", "", "", ""]);
   const [sound, tune] = useState<Sound>(
-    initial?.sound ?? { volume: 60, effects: 0, at: 2 },
+    initial?.sound ?? { volume: 60, effects: 40, at: 2 },
   );
   const [mixed, setMixed] = useState<Blob>(),
     [mixing, wait] = useState(false),
@@ -133,7 +133,7 @@ export default function Editor({
     let live = true;
     wait(true);
     failed(false);
-    mix(song, sound)
+    mix(song, sound, action, quest?.count)
       .then((v) => {
         if (live) setMixed(v);
       })
@@ -150,7 +150,7 @@ export default function Editor({
     return () => {
       live = false;
     };
-  }, [song, sound]);
+  }, [song, sound, action, quest?.count]);
 
   function jump(t: number) {
     clock.current = t;

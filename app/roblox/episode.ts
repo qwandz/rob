@@ -1,3 +1,4 @@
+import { pickup } from "./motion";
 import { createStore, set, values } from "idb-keyval";
 import type { Model } from "../character-template";
 import { wave } from "../mixer";
@@ -72,7 +73,12 @@ export function nextEpisode(series: string, last?: Episode): Episode {
     lines: ["", "", "", ""],
   };
 }
-export async function mix(song: Song | undefined, s: Sound) {
+export async function mix(
+  song: Song | undefined,
+  s: Sound,
+  action = 0,
+  count = 4,
+) {
   if (!s.effects && (!song || !s.volume)) return;
   const ctx = new OfflineAudioContext(2, 12 * 48000, 48000);
   async function layer(file: Blob, level: number, at: number) {
@@ -87,7 +93,27 @@ export async function mix(song: Song | undefined, s: Sound) {
     src.start(at);
   }
   if (song && s.volume) await layer(song.file, s.volume, 0);
-  if (s.effects)
+  if (action === 3 && s.effects && !s.clip) {
+    const cue = (at: number, start: number, end: number, length: number) => {
+      const src = ctx.createOscillator(),
+        gain = ctx.createGain();
+      src.frequency.setValueAtTime(start, at);
+      src.frequency.exponentialRampToValueAtTime(end, at + length);
+      src.connect(gain).connect(ctx.destination);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(0.004 * s.effects, at + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+      src.start(at);
+      src.stop(at + length);
+    };
+    for (let i = 0; i < count; i++) {
+      const t = pickup(i, count);
+      cue(t, 760 + i * 95, 1820, 0.29);
+      cue(t + (0.39 * 8.7) / count, 135, 42, 0.17);
+    }
+    cue(9.5, 260, 1250, 0.78);
+    cue(10.33, 72, 520, 1.2);
+  } else if (s.effects)
     await layer(
       s.clip ?? (await (await fetch("/mixer/effects.mp3")).blob()),
       s.effects,

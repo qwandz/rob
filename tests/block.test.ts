@@ -39,3 +39,19 @@ test("missions vary in path, jump and search poses and end at the finish", () =>
     journey(4, 4, 4, 1, "Monster").z < journey(4, 4, 4, -1, "Monster").z,
   );
 });
+import { pickup, flight } from "../app/roblox/motion";
+test("collectibles meet the hero at jump apex before the wing escape", () => {
+  for (let n = 2; n <= 8; n++) {
+    for (let i = 0; i < n; i++) {
+      const at = pickup(i, n);
+      const position = (t: number) => journey(t, 3, n, 0, "Solo");
+      assert.ok(position(at).air > position(at - 0.1).air);
+      assert.ok(position(at).air > position(at + 0.1).air);
+      assert.ok(Math.abs(position(at).z - (20 * (i + 0.5)) / n) < 1e-6);
+    }
+    assert.ok(pickup(n - 1, n) < 9.35);
+  }
+  assert.equal(flight(9.35).height, 0);
+  assert.equal(flight(10.33).unfold, 1);
+  assert.ok(flight(12).height > 10);
+});

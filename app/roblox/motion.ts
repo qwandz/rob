@@ -67,7 +67,11 @@ export function journey(
   const p = hunt ? (Math.floor(leg) + ease(phase, 0, 0.69)) / count : u;
   const reach = hunt && u < 1 ? Math.sin(Math.PI * ease(phase, 0.64, 1)) : 0;
   const run = u > 0 && u < 1 ? (hunt ? 1 - ease(phase, 0.49, 0.72) : 1) : 0;
-  const air = kind === 3 ? Math.max(0, Math.sin(Math.PI * phase)) * 1.05 : 0;
+  const leap = Math.max(0, 1 - ((phase - 0.5) / 0.39) ** 2);
+  const air =
+    kind === 3
+      ? leap * (leg >= count - 1 ? 2.65 : 1.35 + 0.48 * (Math.floor(leg) % 2))
+      : 0;
   const lane = side * (role === "Companion" ? 0.97 : 1.32);
   return {
     x:
@@ -77,5 +81,19 @@ export function journey(
     reach,
     run,
     air,
+  };
+}
+
+// Pickup, pose, camera, and sound all sample the same clock.
+export function pickup(index: number, count: number) {
+  return 0.65 + (8.7 * (index + 0.5)) / count;
+}
+export function flight(t: number) {
+  const unfold = ease(t, 9.35, 10.22);
+  const rise = Math.max(0, t - 10.33);
+  return {
+    unfold,
+    height: rise * rise * 4.6,
+    flap: unfold * Math.sin(8 * rise),
   };
 }

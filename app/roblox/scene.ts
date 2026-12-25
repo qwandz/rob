@@ -3,7 +3,8 @@ import { rig } from "../rig";
 import type { Model } from "../character-template";
 import type { Direction } from "./episode";
 import { subtitle } from "./captions";
-import { pose, journey } from "./motion";
+import { directRun, skyline, wings } from "./skyrun";
+import { pose, journey, flight, pickup } from "./motion";
 import { ease } from "../director";
 export const themes = [
   ["Cloud city", "#70d8ff", "#ff3579", "#fff44c", "#6183ef"],
@@ -34,9 +35,25 @@ export function scene(
     renderer.render(world, camera);
     ctx.drawImage(surface, 0, 0, 360, 640);
     if (quest) {
+      ctx.save();
+      const hit = marks.reduce(
+        (v, m) => Math.max(v, t >= m.at ? Math.exp(-8 * (t - m.at)) : 0),
+        0,
+      );
+      const glow = ctx.createRadialGradient(180, 285, 95, 180, 285, 380);
+      glow.addColorStop(0, "transparent");
+      glow.addColorStop(
+        1,
+        hit > 0.2 ? "rgba(255,219,96," + hit * 0.7 + ")" : "rgba(21,6,47,.48)",
+      );
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 360, 640);
+      ctx.translate(0, -15);
       ctx.font = "900 17px Arial";
       ctx.fillStyle = "#101133";
-      ctx.fillRect(16, 54, 185, 34);
+      ctx.beginPath();
+      ctx.roundRect(16, 54, 169, 30, 14);
+      ctx.fill();
       ctx.fillStyle = "#fff258";
       ctx.fillText(
         (action === 4 ? "GATES" : item.toUpperCase()) +
@@ -45,8 +62,9 @@ export function scene(
           " / " +
           count,
         28,
-        77,
+        75,
       );
+      ctx.restore();
     }
     subtitle(ctx, t, dir?.lines ?? []);
     return canvas;
@@ -61,9 +79,11 @@ export function scene(
     camera = new T.PerspectiveCamera(48, 9 / 16, 0.05, 90);
   world.background = new T.Color(sky);
   world.fog = new T.Fog(sky, 10, 39);
+  const collect = action === 3;
+  const skyMap = quest ? skyline(world, sky, base, gold) : undefined;
   const sun = new T.DirectionalLight(0xfff4de, 2.55);
   sun.position.set(5, 9, 4);
-  world.add(sun, new T.HemisphereLight(0xffffff, 0xb7adff, 2));
+  world.add(sun, new T.HemisphereLight(0xffffff, 0xb7adff, quest ? 1.42 : 2));
   const cube = new T.BoxGeometry(),
     materials = new Map<string, T.MeshStandardMaterial>();
   function box(
@@ -187,17 +207,45 @@ export function scene(
   const confetti = Array.from({ length: 50 }, (_, i) =>
     box(world, [pink, gold, "#fff"][i % 3], 0, 0, 0, 0.11, 0.24, 0.05),
   );
-  if (quest) {
+  const feathers = collect ? players.map((p) => wings(p.root, gold)) : [];
+  const islands: T.Group[] = [];
+  if (collect) {
+    const step = 20 / count;
+    for (let i = 0; i <= count; i++) {
+      const g = new T.Group();
+      world.add(g);
+      g.position.z = i * step;
+      islands.push(g);
+      const width = solo ? 5 : 7.7,
+        depth = i === count || !i ? step * 0.94 : step * 0.68;
+      box(g, base, 0, -0.43, 0, width, 0.86, depth);
+      box(g, pink, 0, -0.94, 0, width - 0.2, 0.16, depth - 0.1);
+      box(g, base, 0, -1.48, 0, width - 0.86, 0.92, depth - 0.36);
+      for (const side of [-1, 1]) {
+        box(g, gold, side * (width / 2 - 0.1), 0.01, 0, 0.18, 0.07, depth);
+        box(g, "#ffeebc", side * 0.26, 0.012, 0, 0.13, 0.024, 0.72).rotation.y =
+          -side * 0.87;
+      }
+    }
+  } else if (quest) {
     box(world, base, 0, -0.42, 10, 11, 0.8, 32);
-    for (let j = 0; j < 32; j++) {
+    for (let j = 0; j < 32; j++)
       for (const sign of [-1, 1])
         box(world, j % 2 ? pink : gold, sign * 5, 0.14, j - 5, 0.5, 0.35, 0.9);
-      box(world, pink, 0, -0.01, j - 5, 0.1, 0.02, 0.55);
-    }
   }
+  const gem = new T.OctahedronGeometry(0.42);
+  const shine = new T.MeshStandardMaterial({
+    color: gold,
+    emissive: gold,
+    emissiveIntensity: 0.45,
+    flatShading: true,
+  });
   const marks = Array.from({ length: quest ? count : 0 }, (_, j) => {
-    const at =
-      0.65 + (8.7 * (j + 1)) / count - (action === 5 ? (0.2 * 8.7) / count : 0);
+    const at = collect
+      ? pickup(j, count)
+      : 0.65 +
+        (8.7 * (j + 1)) / count -
+        (action === 5 ? (0.2 * 8.7) / count : 0);
     const pos = journey(at, action, count, solo ? 0 : -1, role);
     const g = new T.Group();
     world.add(g);
@@ -214,7 +262,9 @@ export function scene(
       box(g, gold, 0, 0, 0, 0.81, 0.81, 0.15);
       box(g, "#ffffff", 0, 0, 0, 0.16, 0.5, 0.18);
     } else {
-      box(g, gold, 0, 0, 0, 0.7, 0.7, 0.7).rotation.z = 0.785;
+      const crystal = new T.Mesh(gem, shine);
+      crystal.scale.y = 1.45;
+      g.add(crystal);
       box(g, "#ffffff", 0, 0.13, 0.37, 0.14, 0.24, 0.06);
     }
     const lid = new T.Group();
@@ -228,26 +278,47 @@ export function scene(
       box(lid, base, 0, 0.08, 0.4, 1.08, 0.16, 0.86);
       box(lid, gold, 0, 0.17, 0.4, 0.2, 0.04, 0.86);
     }
-    return { g, at, lid };
+    const sparks = Array.from({ length: collect ? 14 : 0 }, (_, i) =>
+      box(world, i % 2 ? gold : "#fff", 0, 0, 0, 0.1, 0.23, 0.1),
+    );
+    return { g, at, lid, sparks, alt: pos.y + 1.23 };
   });
   function draw(t: number) {
     if (quest) {
       const lead = journey(t, action, count, solo ? 0 : -1, role);
       const end = ease(t, 9.35, 10.25);
+      const { height, flap } = collect ? flight(t) : { height: 0, flap: 0 };
+      islands.forEach((g, i) => {
+        const drop =
+          i === count
+            ? ease(t, 10.45, 11.4)
+            : ease(t, pickup(i, count) + 0.24, pickup(i, count) + 1.17);
+        g.position.y = -12 * drop;
+        g.rotation.x = drop * 1.55;
+      });
       players.forEach((p, i) => {
         const a = journey(t, action, count, solo ? 0 : i ? 1 : -1, role);
         const stride = Math.sin(a.z * 2.55) * a.run;
-        p.root.position.set(a.x, a.y, a.z);
+        feathers[i]?.draw(t);
+        const stretch = collect ? Math.min(1, a.air) : 0;
+        const crouch = collect
+          ? Math.max(
+              0,
+              1 - Math.abs((((a.z * count) / 20 + 0.5) % 1) - 0.5) * 9,
+            ) * (t < 9.35 ? 1 : 1 - end)
+          : 0;
+        p.root.scale.y = p.root.scale.x * (1 - 0.15 * crouch + 0.05 * stretch);
+        p.root.position.set(a.x, a.y + height, a.z);
         p.root.rotation.set(
-          0.45 * a.reach,
+          0.45 * a.reach + 0.18 * crouch - 0.13 * stretch,
           -0.94 * a.reach +
             0.21 * Math.cos(a.z * 0.52) +
             (i ? -1 : 1) * 0.28 * end,
-          0.08 * stride,
+          0.08 * stride + 0.15 * stretch * Math.cos(t * 3),
         );
         p.act(t, t < 1 || t > 10, i ? -1 : 1, a.reach + end, i);
         p.head.rotation.set(
-          0.32 * a.reach - 0.16 * end,
+          0.32 * a.reach - 0.16 * end - 0.2 * stretch,
           0.35 * Math.sin(t * 3),
           0.1 * stride,
         );
@@ -258,15 +329,40 @@ export function scene(
             l.side *
               (0.18 +
                 0.42 * a.reach +
-                a.air +
+                1.48 * stretch +
+                0.28 * flap +
                 end * (i && role === "Monster" ? 1 : 2.2)),
           );
-          l.leg.rotation.x = -l.side * stride * 0.91;
+          l.leg.rotation.x = -l.side * stride * 0.91 - 0.52 * stretch * l.side;
+          shadows[i].visible = !collect || (height < 0.1 && a.air < 0.54);
         }
         shadows[i].position.set(a.x, 0.02, a.z);
         shadows[i].scale.set(1.32, 0.01, 0.74);
       });
-      marks.forEach(({ g, at, lid }) => {
+      marks.forEach(({ g, at, lid, sparks, alt }) => {
+        if (collect) {
+          const u = (t - at) / 0.57;
+          sparks.forEach((o, i) => {
+            o.visible = u >= 0 && u < 1;
+            const r = 2.35 * u,
+              angle = i * 2.4;
+            o.position.set(
+              g.position.x + r * Math.sin(angle),
+              alt + r * Math.cos(angle) - u * u,
+              g.position.z + u * Math.sin(i),
+            );
+            o.scale.set(0.13 * (1 - u), 0.38 * (1 - u), 0.13 * (1 - u));
+            o.rotation.z = -angle;
+          });
+          g.position.y = alt + 0.14 * Math.sin((t - at) * 6);
+          g.rotation.y = t * 3;
+          const reveal =
+            t > 0.68 && t < 9.35 && (((t - 0.65) * count) / 8.7) % 1 < 0.21
+              ? 1
+              : ease(t, at - 4.35 / count, at - 2.9 / count);
+          g.scale.setScalar(reveal * (1 - ease(t, at - 0.09, at + 0.1)));
+          return;
+        }
         if (action === 4) {
           g.scale.y = 1 + 0.17 * ease(t, at - 0.5, at);
           return;
@@ -295,6 +391,10 @@ export function scene(
         );
         o.rotation.x = u * 5;
       });
+      if (collect) {
+        directRun(camera, t, lead, solo, count);
+        return paint(t);
+      }
       const x = lead.x,
         z = lead.z;
       if (t < 1.4) camera.position.set(x * 0.55, 2.45, z + 8.2);
@@ -405,6 +505,10 @@ export function scene(
     dispose() {
       players.forEach((p) => p.dispose());
       cube.dispose();
+      skyMap?.dispose();
+      gem.dispose();
+      shine.dispose();
+      feathers.forEach((f) => f.dispose());
       materials.forEach((m) => m.dispose());
       shadowMat.dispose();
       renderer.dispose();

@@ -18,6 +18,7 @@ export async function exportShort(
   file: Blob | undefined,
   signal: AbortSignal,
   progress: (n: number) => void,
+  dir?: import("./episode").Direction,
 ) {
   const config = { width: 720, height: 1280, frameRate: 30, bitrate: 5000000 };
   const audioOptions = { numberOfChannels: 2, sampleRate: 48000 };
@@ -45,7 +46,7 @@ export async function exportShort(
     output.addAudioTrack(audio.source);
   }
   const canvas = document.createElement("canvas");
-  const studio = scene(models, theme, action, canvas, true);
+  const studio = scene(models, theme, action, canvas, true, dir);
   try {
     const track = new CanvasSource(canvas, {
       codec: mp4 ? "avc" : "vp9",
@@ -56,8 +57,7 @@ export async function exportShort(
     for (let i = 0; i < duration * 30; i++) {
       signal.throwIfAborted();
       studio.draw(i / 30);
-      if (canvas.getContext("webgl2")?.isContextLost())
-        throw Error("Graphics context lost.");
+      if (studio.lost()) throw Error("Graphics context lost.");
       await audio?.advance((i + 1) / 30);
       await track.add(i / 30, 1 / 30);
       if (i % 6 === 0) {

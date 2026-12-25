@@ -41,3 +41,41 @@ export function pose(t: number, action: number, rival: boolean) {
     loser,
   };
 }
+
+export const missions = ["Collect", "Explore", "Scavenge"];
+export const props = ["Crystals", "Coins", "Keys"];
+export function journey(
+  t: number,
+  kind: number,
+  count: number,
+  side: number,
+  role: string,
+) {
+  const follower = side === 1;
+  const delay = follower
+    ? role === "Monster"
+      ? 0.85
+      : role === "Rival"
+        ? -0.22
+        : 0.33
+    : 0;
+  const u = Math.max(0, Math.min(1, (t - 0.65 - delay) / 8.7));
+  const leg = u * count,
+    phase = leg % 1;
+  const hunt = kind === 5,
+    explore = kind === 4;
+  const p = hunt ? (Math.floor(leg) + ease(phase, 0, 0.69)) / count : u;
+  const reach = hunt && u < 1 ? Math.sin(Math.PI * ease(phase, 0.64, 1)) : 0;
+  const run = u > 0 && u < 1 ? (hunt ? 1 - ease(phase, 0.49, 0.72) : 1) : 0;
+  const air = kind === 3 ? Math.max(0, Math.sin(Math.PI * phase)) * 1.05 : 0;
+  const lane = side * (role === "Companion" ? 0.97 : 1.32);
+  return {
+    x:
+      lane + Math.sin(p * Math.PI * (explore ? 3 : 2)) * (explore ? 1.8 : 0.82),
+    z: p * 20,
+    y: air + 0.045 * Math.abs(Math.sin(p * 51)) * run,
+    reach,
+    run,
+    air,
+  };
+}

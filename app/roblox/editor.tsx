@@ -1,0 +1,713 @@
+"use client";
+import { useState, useEffect, useRef } from "react";
+import { createStore, set, values, del } from "idb-keyval";
+import { preset, randomModel, type Model } from "../character-template";
+import { useCharacters } from "../model-card";
+import { scene, themes } from "./scene";
+import { duration, actions as original, missions } from "./motion";
+import "./studio.css";
+import { changeKind, fromImage } from "../character-template";
+import {
+  roles,
+  mix,
+  put,
+  type Episode,
+  type Role,
+  type World,
+  type Quest,
+  type Song,
+  type Sound,
+} from "./episode";
+import { Worlds, Quests } from "./custom";
+const actions = [...original, ...missions];
+const db = () => createStore("rob-music-v1", "tracks");
+const steps = ["Characters", "Themes", "Actions", "Subtitles", "Music"];
+const tips = [
+  "Jump across five platforms to the crown.",
+  "The last platform drops under the leader.",
+  "Hit the spring pad and somersault to victory.",
+  "Jump through crystals along the trail.",
+  "Follow a winding route through the gates.",
+  "Search the supply boxes for keys.",
+];
+export default function Editor({
+  initial,
+  close,
+  label,
+}: {
+  initial?: Episode;
+  close?: () => void;
+  label?: string;
+}) {
+  const [title, setTitle] = useState(initial?.title ?? ""),
+    [role, setRole] = useState<Role>(initial?.role ?? "Rival"),
+    [environment, setWorld] = useState<World | undefined>(initial?.world),
+    [quest, setQuest] = useState<Quest | undefined>(initial?.quest),
+    [lines, write] = useState(initial?.lines ?? ["", "", "", ""]);
+  const [sound, tune] = useState<Sound>(
+    initial?.sound ?? { volume: 60, effects: 0, at: 2 },
+  );
+  const [mixed, setMixed] = useState<Blob>(),
+    [mixing, wait] = useState(false),
+    [mixError, failed] = useState(false);
+  const [locked, lock] = useState(false);
+  const [saved, mark] = useState(false);
+
+  const [step, go] = useState(0),
+    [slot, choose] = useState(0),
+    [theme, world] = useState(initial?.theme ?? 0),
+    [action, move] = useState(initial?.action ?? 0);
+  const [cast, update] = useState<Model[]>(
+    initial?.cast.length ? initial.cast : [preset(0), preset(1)],
+  );
+  const { characters, add, issue } = useCharacters();
+  const [name, rename] = useState(""),
+    [note, say] = useState(""),
+    [songs, list] = useState<Song[]>([]),
+    [song, select] = useState<Song | undefined>(initial?.song),
+    [query, search] = useState(""),
+    [sort, order] = useState("Newest");
+  const [playing, play] = useState(false),
+    [time, seek] = useState(0),
+    [progress, report] = useState(-1),
+    [result, save] = useState<Blob>();
+  const preview = useRef<HTMLCanvasElement>(null),
+    audio = useRef<HTMLAudioElement>(null),
+    stop = useRef<AbortController | null>(null),
+    clock = useRef(0);
+  const engine = useRef<ReturnType<typeof scene> | null>(null);
+  const busy = progress >= 0 || locked;
+  const dir = { role, world: environment, quest, lines };
+  async function persist(blob?: Blob) {
+    if (initial && !title.trim()) {
+      say("Name your episode first.");
+      return;
+    }
+    lock(true);
+    try {
+      if (initial)
+        await put("episodes", {
+          ...initial,
+          ...dir,
+          title: title.trim(),
+          cast,
+          theme,
+          action,
+          song,
+          sound,
+        } as Episode);
+      if (blob) {
+        const v = {
+          id: crypto.randomUUID(),
+          series: initial?.series ?? "",
+          title: title.trim() || actions[action],
+          date: Date.now(),
+          blob,
+        };
+        await put("videos", v);
+        mark(true);
+      }
+      say(blob ? "Video saved to library!" : "Episode saved!");
+    } catch {
+      say("Storage full or unavailable. Download a copy before leaving.");
+    } finally {
+      lock(false);
+    }
+  }
+  useEffect(() => {
+    let live = true;
+    wait(true);
+    failed(false);
+    mix(song, sound)
+      .then((v) => {
+        if (live) setMixed(v);
+      })
+      .catch(() => {
+        if (live) {
+          setMixed(undefined);
+          failed(true);
+          say("Cannot decode audio. Change track or effects.");
+        }
+      })
+      .finally(() => {
+        if (live) wait(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [song, sound]);
+
+  function jump(t: number) {
+    clock.current = t;
+    seek(t);
+    engine.current?.draw(t);
+    if (audio.current && mixed) audio.current.currentTime = t;
+  }
+  useEffect(() => {
+    values<Song>(db())
+      .then(list)
+      .catch(() => say("Music storage unavailable."));
+  }, []);
+  useEffect(() => {
+    const el = audio.current!;
+    if (!mixed) {
+      el.removeAttribute("src");
+      return;
+    }
+    const url = URL.createObjectURL(mixed);
+    el.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [mixed]);
+  useEffect(() => {
+    mark(false);
+    save(undefined);
+    play(false);
+  }, [song, sound, cast, action, theme, role, environment, quest, lines]);
+  useEffect(() => {
+    try {
+      const s = scene(cast, theme, action, preview.current!, false, dir);
+      engine.current = s;
+      s.draw(clock.current);
+      return () => {
+        s.dispose();
+        engine.current = null;
+      };
+    } catch {
+      say("Enable WebGL 2 to see your preview.");
+    }
+  }, [cast, theme, action, role, environment, quest]);
+  useEffect(() => {
+    engine.current?.setLines(lines);
+    engine.current?.draw(clock.current);
+  }, [lines]);
+  useEffect(() => {
+    if (!playing) return;
+    const start = performance.now() - clock.current * 1000;
+    const el = audio.current!;
+    if (mixed) {
+      el.currentTime = clock.current;
+      el.play().catch(() =>
+        say("Audio preview unavailable. Try another track."),
+      );
+    }
+    let id = 0;
+    function tick(now: number) {
+      const t = Math.min(duration, Math.max(0, (now - start) / 1000));
+      clock.current = t;
+      engine.current?.draw(t);
+      seek(t);
+      if (t >= duration) play(false);
+      else id = requestAnimationFrame(tick);
+    }
+    id = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(id);
+      el.pause();
+    };
+  }, [playing, mixed]);
+  function change(m: Model) {
+    update(cast.map((old, i) => (i === slot ? m : old)));
+    say("");
+  }
+  async function upload(files: File[]) {
+    try {
+      for (const file of files) {
+        if (file.size > 40000000 || !file.type.startsWith("audio/")) {
+          say("Choose audio under 40 MB per file.");
+          continue;
+        }
+        const item = {
+          id: crypto.randomUUID(),
+          name: file.name,
+          file,
+          date: Date.now(),
+        };
+        await set(item.id, item, db());
+        list((a) => [item, ...a]);
+        select(item);
+        say("Track saved on this device.");
+      }
+    } catch {
+      say("Could not save audio. Check browser storage.");
+    }
+  }
+  async function render() {
+    const ac = new AbortController();
+    stop.current = ac;
+    play(false);
+    report(0);
+    say("");
+    try {
+      const { exportShort } = await import("./export");
+      save(
+        await exportShort(cast, theme, action, mixed, ac.signal, report, dir),
+      );
+    } catch (e) {
+      say(
+        ac.signal.aborted
+          ? "Export cancelled."
+          : e instanceof Error
+            ? e.message
+            : "Export failed.",
+      );
+    } finally {
+      report(-1);
+    }
+  }
+  const model = cast[slot];
+  return (
+    <main className="blocks">
+      <header>
+        {close ? (
+          <button disabled={busy} onClick={close}>
+            ← Series library
+          </button>
+        ) : (
+          <a href="/">← ROB Studio</a>
+        )}
+        <b>12 SEC　/　9 × 16</b>
+      </header>
+      <h1>
+        {label ?? "ROBLOX"} <em>{initial ? "EPISODE" : "SHORTS"}</em>
+      </h1>
+      {!initial && !busy && (
+        <a className="seriesLink" href="/roblox/series">
+          Shorts Series · Create / Library →
+        </a>
+      )}
+      <div className="blockgrid">
+        <section>
+          <fieldset disabled={busy}>
+            {initial && (
+              <label>
+                Episode title
+                <input
+                  type="text"
+                  placeholder="Name this episode"
+                  maxLength={75}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+            )}
+            <nav>
+              {steps.map((s, i) => (
+                <button
+                  key={s}
+                  aria-pressed={step === i}
+                  onClick={() => {
+                    go(i);
+                    say("");
+                  }}
+                >
+                  {i + 1}　{s}
+                </button>
+              ))}
+            </nav>
+            {step === 0 && (
+              <>
+                <h2>Pick your cast</h2>
+                {roles.map((r) => (
+                  <button
+                    key={r}
+                    aria-pressed={role === r}
+                    onClick={() => {
+                      choose(0);
+                      setRole(r);
+                      jump(0);
+                      if (r === "Solo" && action === 1) move(0);
+                      if (r === "Monster" || r === "Companion")
+                        update([
+                          cast[0],
+                          changeKind(
+                            cast[1],
+                            r === "Monster" ? "Monster" : "Pet",
+                          ),
+                        ]);
+                    }}
+                  >
+                    {r}
+                  </button>
+                ))}
+                <div>
+                  {(role === "Solo" ? ["Lead"] : ["Lead", role]).map((n, i) => (
+                    <button
+                      key={n}
+                      aria-pressed={slot === i}
+                      onClick={() => choose(i)}
+                    >
+                      <i style={{ background: cast[i].suit }} />
+                      Edit {n}
+                    </button>
+                  ))}
+                  <button onClick={() => change(randomModel(model))}>
+                    Shuffle look
+                  </button>
+                </div>
+                <div>
+                  {(["suit", "face", "head", "accent"] as const).map((k) => (
+                    <label key={k}>
+                      <input
+                        type="color"
+                        value={model[k]}
+                        onChange={(e) =>
+                          change({ ...model, [k]: e.target.value })
+                        }
+                      />
+                      {k}
+                    </label>
+                  ))}
+                </div>
+                <input
+                  placeholder="Character name"
+                  aria-label="Character name"
+                  value={name}
+                  maxLength={40}
+                  onChange={(e) => rename(e.target.value)}
+                />
+                <button
+                  disabled={!name.trim()}
+                  onClick={async () => {
+                    if (await add(name, { ...model, build: "Block" })) {
+                      say(name + " saved!");
+                      rename("");
+                    }
+                  }}
+                >
+                  Save character
+                </button>
+                <label>
+                  Upload artwork
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={async (e) => {
+                      const f = e.target.files?.[0];
+                      if (!f) return;
+                      const url = URL.createObjectURL(f);
+                      lock(true);
+                      try {
+                        change(await fromImage(url, slot));
+                        rename(f.name.replace(/\.[^.]+$/, "").slice(0, 40));
+                        say("Block look ready. Save to reuse.");
+                      } catch {
+                        say("Try another PNG, JPEG or WebP.");
+                      } finally {
+                        URL.revokeObjectURL(url);
+                        lock(false);
+                      }
+                    }}
+                  />
+                </label>
+                <p>Artwork colours and features guide a new 3D block look.</p>
+                <h3>Character library</h3>
+                {characters.map((c) => (
+                  <button key={c.id} onClick={() => change(c.model)}>
+                    <i style={{ background: c.model.suit }} />
+                    {c.name}
+                  </button>
+                ))}
+                {!characters.length && <p>Save a look to reuse it here.</p>}
+                {issue}
+              </>
+            )}
+            {step === 1 && (
+              <>
+                <h2>Choose a world</h2>
+                <Worlds pick={setWorld} current={environment} />
+                {themes.map(([n, ...colors], i) => (
+                  <button
+                    className="tile"
+                    key={n}
+                    aria-pressed={!environment && i === theme}
+                    onClick={() => {
+                      world(i);
+                      setWorld(undefined);
+                    }}
+                  >
+                    <span
+                      style={{
+                        background:
+                          "linear-gradient(115deg," + colors.join(",") + ")",
+                      }}
+                    />
+                    {n}
+                  </button>
+                ))}
+              </>
+            )}
+            {step === 2 && (
+              <>
+                <h2>Choose an action</h2>
+                <Quests
+                  pick={(q) => {
+                    setQuest(q);
+                    move(q.kind);
+                    jump(0);
+                  }}
+                  current={quest}
+                />
+                {actions.map((a, i) =>
+                  role === "Solo" && i === 1 ? null : (
+                    <button
+                      className="tile"
+                      key={a}
+                      aria-pressed={!quest && i === action}
+                      onClick={() => {
+                        setQuest(undefined);
+                        move(i);
+                        jump(i < 3 ? 6.6 : 0);
+                      }}
+                    >
+                      {a}
+                      <small>{tips[i]}</small>
+                    </button>
+                  ),
+                )}
+              </>
+            )}
+            {step === 3 && (
+              <>
+                <h2>Pop subtitles</h2>
+                <p>
+                  One line every three seconds. Leave blank for a clean shot.
+                </p>
+                {lines.map((line, i) => (
+                  <label key={i}>
+                    {3 * i}–{3 * i + 3}s
+                    <input
+                      type="text"
+                      placeholder={["Hook", "Discovery", "Twist", "Payoff"][i]}
+                      maxLength={45}
+                      value={line}
+                      onFocus={() => {
+                        play(false);
+                        jump(3 * i + 0.2);
+                      }}
+                      onChange={(e) =>
+                        write(
+                          lines.map((v, j) => (j === i ? e.target.value : v)),
+                        )
+                      }
+                    />
+                  </label>
+                ))}
+              </>
+            )}
+            {step === 4 && (
+              <>
+                <h2>Sound mix</h2>
+                {(["volume", "effects"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "volume" ? "Music" : "Effects"} {sound[k]}%
+                    <input
+                      type="range"
+                      min="0"
+                      max="100"
+                      value={sound[k]}
+                      onChange={(e) => tune({ ...sound, [k]: +e.target.value })}
+                    />
+                  </label>
+                ))}
+                <p>
+                  {sound.clip?.name ?? "Studio action effects"} · Set effects to
+                  zero to mute.
+                </p>
+                <label>
+                  Upload sound effect
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => {
+                      const clip = e.target.files?.[0];
+                      if (clip)
+                        tune({ ...sound, clip, effects: sound.effects || 55 });
+                    }}
+                  />
+                </label>
+                {sound.clip && (
+                  <>
+                    <label>
+                      Start at {sound.at}s
+                      <input
+                        type="range"
+                        min="0"
+                        max="11.9"
+                        step=".1"
+                        value={sound.at}
+                        onChange={(e) =>
+                          tune({ ...sound, at: +e.target.value })
+                        }
+                      />
+                    </label>
+                    <button onClick={() => tune({ ...sound, clip: undefined })}>
+                      Use studio effects
+                    </button>
+                  </>
+                )}
+                <h2>Music library</h2>
+                <p>
+                  Use tracks you have rights to. The first 12 seconds play with
+                  the edit. Stored in this browser.
+                </p>
+                <label>
+                  Upload music
+                  <input
+                    type="file"
+                    accept="audio/*"
+                    multiple
+                    onChange={(e) => {
+                      upload(Array.from(e.target.files ?? []));
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+                <div>
+                  <input
+                    type="search"
+                    placeholder="Search music"
+                    aria-label="Search music"
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                  <select
+                    aria-label="Sort music"
+                    value={sort}
+                    onChange={(e) => order(e.target.value)}
+                  >
+                    {["Newest", "Oldest", "A–Z", "Z–A"].map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <button aria-pressed={!song} onClick={() => select(undefined)}>
+                  No music
+                </button>
+                {songs
+                  .filter((s) =>
+                    s.name.toLowerCase().includes(query.trim().toLowerCase()),
+                  )
+                  .sort((a, b) =>
+                    sort === "Newest"
+                      ? b.date - a.date
+                      : sort === "Oldest"
+                        ? a.date - b.date
+                        : (sort === "A–Z" ? 1 : -1) *
+                          a.name.localeCompare(b.name),
+                  )
+                  .map((s) => (
+                    <div key={s.id}>
+                      <button
+                        aria-pressed={song?.id === s.id}
+                        onClick={() => {
+                          select(s);
+                          jump(0);
+                        }}
+                      >
+                        {s.name}
+                      </button>
+                      <button
+                        aria-label={"Remove " + s.name}
+                        onClick={async () => {
+                          if (
+                            confirm("Remove " + s.name + " from this library?")
+                          ) {
+                            try {
+                              await del(s.id, db());
+                              list((a) => a.filter((x) => x.id !== s.id));
+                              if (song?.id === s.id) select(undefined);
+                            } catch {
+                              say("Could not remove track.");
+                            }
+                          }
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+              </>
+            )}
+            {step < 4 && (
+              <button className="go" onClick={() => go(step + 1)}>
+                Next · {steps[step + 1]} →
+              </button>
+            )}
+          </fieldset>
+          <p role="status">{note}</p>
+        </section>
+        <section className="monitor">
+          <canvas ref={preview} />
+          <audio ref={audio} />
+          <div>
+            <button
+              disabled={busy || mixing || mixError}
+              onClick={() => {
+                if (time >= duration) jump(0);
+                play(!playing);
+              }}
+            >
+              {playing ? "Pause" : "▶ Play"}
+            </button>
+            <input
+              type="range"
+              aria-label="Time"
+              min={0}
+              max={duration}
+              step={0.01}
+              value={time}
+              onChange={(e) => {
+                play(false);
+                jump(+e.target.value);
+              }}
+            />
+            {time.toFixed(1)}s
+          </div>
+          <p>
+            {environment?.name ?? themes[theme][0]} ·{" "}
+            {quest?.name ?? actions[action]} · {song?.name ?? "No music"}
+          </p>
+          {initial && (
+            <button disabled={busy || !title.trim()} onClick={() => persist()}>
+              Save episode
+            </button>
+          )}
+          {result && (
+            <button disabled={busy || saved} onClick={() => persist(result)}>
+              {saved ? "Saved ✓" : "Save video to library"}
+            </button>
+          )}
+          <p>{mixing ? "Mixing…" : mixError ? "Check audio settings" : ""}</p>
+          {progress >= 0 ? (
+            <button onClick={() => stop.current?.abort()}>
+              Cancel · {progress}%
+            </button>
+          ) : result ? (
+            <button
+              className="go"
+              onClick={() => {
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(result);
+                a.download = "ROB-Short." + result.type.split("/")[1];
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+              }}
+            >
+              Download short
+            </button>
+          ) : (
+            <button
+              className="go"
+              disabled={
+                busy || mixing || mixError || (!!initial && !title.trim())
+              }
+              onClick={render}
+            >
+              {initial ? "Create video" : "Export HD ↓"}
+            </button>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}

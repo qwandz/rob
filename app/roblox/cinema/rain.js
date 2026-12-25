@@ -679,7 +679,7 @@ export function rainScene(canvas, hd, models) {
       -0.11 * shy,
       0.04 * sin(t * 1.8) + shy * 0.07,
     );
-    a.mouth.scale.set(1 + 0.22 * mouth, 0.3 + 2.0 * mouth + 1.0 * laugh, 1);
+    a.mouth.scale.set(1 + 0.22 * mouth, 0.3 + 1.65 * mouth + 0.34 * laugh, 1);
     for (let j = 0; j < 2; j++) {
       let q = j ? 1 : -1;
       a.brows[j].rotation.z = q * (0.065 + 0.18 * shy);
@@ -799,8 +799,8 @@ export function rainScene(canvas, hd, models) {
       eo.smile = stage >= 3 ? 0.55 : 0.2;
       go.smile = stage === 3 ? 1 : 0.67;
       if (stage === 4) {
-        eo.laugh = shot.speaker === "Right" ? 0.9 : 0.43;
-        go.laugh = shot.speaker === "Left" ? 0.9 : 0.42;
+        eo.laugh = shot.speaker === "Right" ? .14 + .76 * voice : .08 + .22 * voice;
+        go.laugh = shot.speaker === "Left" ? .14 + .76 * voice : .08 + .22 * voice;
         eo.smile = go.smile = 1;
       }
       if (stage === 3) {

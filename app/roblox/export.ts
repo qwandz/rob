@@ -1,3 +1,4 @@
+import { lastOnline } from "../branding";
 import {
   BufferTarget,
   CanvasSource,
@@ -46,8 +47,10 @@ export async function exportShort(
     output.addAudioTrack(audio.source);
   }
   const canvas = document.createElement("canvas");
+  const brand = await lastOnline();
   const studio = scene(models, theme, action, canvas, true, dir);
   try {
+    const ctx = canvas.getContext("2d")!;
     const track = new CanvasSource(canvas, {
       codec: mp4 ? "avc" : "vp9",
       bitrate: config.bitrate,
@@ -58,6 +61,7 @@ export async function exportShort(
       signal.throwIfAborted();
       studio.draw(i / 30);
       if (studio.lost()) throw Error("Graphics context lost.");
+      brand(ctx);
       await audio?.advance((i + 1) / 30);
       await track.add(i / 30, 1 / 30);
       if (i % 6 === 0) {

@@ -1,3 +1,4 @@
+import { lastOnline } from "./branding";
 import { punch } from "./impact";
 import type { Media } from "./projects";
 import { soundtrack, editedTrack } from "./soundtrack";
@@ -106,6 +107,7 @@ export async function render(
             signal,
           );
   if (audio) output.addAudioTrack(audio.source);
+  const brand = await lastOnline();
   const studio = stage(plan, flyingCap, scale, action, media?.models);
   try {
     await output.start();
@@ -131,6 +133,7 @@ export async function render(
         );
       }
       if (captions) caption(ctx, plan.scenes[shot].line);
+      brand(ctx);
       await audio?.advance((n + 1) / fps);
       await track.add(time, 1 / fps);
       if (n % 5 === 0) {

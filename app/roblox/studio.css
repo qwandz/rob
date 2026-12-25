@@ -1,0 +1,169 @@
+main.blocks {
+  max-width: 1140px;
+  margin: auto;
+  padding: 24px 4%;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.blocks header,
+.blocks nav,
+.blocks section div,
+.blocks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.blocks header {
+  justify-content: space-between;
+  color: #69ffef;
+  font-size: 14px;
+}
+.blocks a {
+  color: white;
+}
+.blocks h1 {
+  font: 1000 clamp(32px, 6vw, 76px)/1 system-ui;
+  letter-spacing: -0.05em;
+  margin: 26px 0;
+  text-shadow: 0 5px #ff2783;
+  transform: skew(-6deg);
+}
+.blocks em {
+  color: #ffe636;
+}
+.blockgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(310px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.blocks section {
+  padding: 20px;
+  border: 2px solid #6379cb;
+  background: #0a1031ed;
+  border-radius: 24px;
+  box-shadow: 0 7px #040623;
+  min-width: 0;
+}
+.blocks fieldset {
+  padding: 0;
+  border: none;
+  min-width: 0;
+  margin: 0;
+}
+.blocks button,
+.blocks input,
+.blocks select {
+  border: 2px solid #5165ae;
+  border-radius: 12px;
+  color: white;
+  background: #1b2656;
+  padding: 11px;
+  max-width: 100%;
+  font-weight: 800;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+.blocks button {
+  cursor: pointer;
+}
+.blocks button:hover {
+  border-color: white;
+}
+.blocks button[aria-pressed="true"] {
+  color: #08132d;
+  background: #61ffe3;
+  border-color: #61ffe3;
+}
+.blocks button.go {
+  display: block;
+  background: #ffe634;
+  color: #10122c;
+  box-shadow: 0 4px #ff8d23;
+  width: 100%;
+  margin-top: 22px;
+  font-size: 18px;
+}
+.blocks h2 {
+  font-size: 32px;
+  margin: 22px 0 12px;
+}
+.blocks label {
+  display: inline-flex;
+  margin-right: 10px;
+  text-transform: capitalize;
+}
+.blocks input[type="color"] {
+  padding: 2px;
+  height: 40px;
+  width: 40px;
+}
+.blocks i {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.blocks .tile {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 20px;
+  padding: 15px;
+  margin: 10px 0;
+}
+.blocks .tile span {
+  display: inline-block;
+  width: 28%;
+  height: 38px;
+  vertical-align: middle;
+  margin-right: 16px;
+  border-radius: 8px;
+}
+.blocks small {
+  display: block;
+  font-size: 14px;
+  margin-top: 5px;
+}
+.blocks .monitor {
+  text-align: center;
+}
+.blocks canvas {
+  display: block;
+  width: min(100%, 32vh);
+  aspect-ratio: 9/16;
+  margin: 0 auto 12px;
+  border-radius: 15px;
+}
+.blocks .monitor div {
+  justify-content: center;
+}
+.blocks input[type="range"] {
+  min-width: 60px;
+  flex: 1;
+  accent-color: #ff3478;
+  padding: 0;
+}
+.blocks p {
+  font-size: 14px;
+  line-height: 1.45;
+}
+@media (max-width: 780px) {
+  .blockgrid {
+    grid-template-columns: 100%;
+  }
+  .blocks .monitor {
+    grid-row: 1;
+  }
+  .blocks section {
+    padding: 12px;
+  }
+  .blocks canvas {
+    width: 19vh;
+  }
+  .blocks nav button {
+    flex: 1 1 40%;
+  }
+}

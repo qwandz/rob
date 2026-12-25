@@ -58,6 +58,14 @@ export function Sidebar({
   );
   const menu = (
     <>
+      {!busy && (
+        <section>
+          <a href="/roblox" style={{ color: "#ffeb36" }}>
+            <Icon d="M5 2l17 3-3 17L2 19zM11 9l4 1-1 4-4-1z" />
+            ROBLOX
+          </a>
+        </section>
+      )}
       {["Create", "Library", "Tools"].map((group, j) => (
         <section key={group}>
           <h2>{group}</h2>

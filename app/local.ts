@@ -92,7 +92,7 @@ export async function clipKey(
   settings = "",
 ) {
   const value = JSON.stringify([
-    "local-v2",
+    "local-v3-last-online",
     settings,
     ...(plan.night ? [plan.night] : []),
     plan.card,

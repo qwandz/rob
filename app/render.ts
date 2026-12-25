@@ -35,7 +35,7 @@ function caption(ctx: CanvasRenderingContext2D, text: string) {
   ctx.strokeStyle = "#121632";
   ctx.fillStyle = "#ffffff";
   lines.forEach((line, i) => {
-    const y = 520 - (lines.length - 1 - i) * (font + 5);
+    const y = 420 - (lines.length - 1 - i) * (font + 5);
     ctx.strokeText(line, 180, y, 306);
     ctx.fillText(line, 180, y, 306);
   });

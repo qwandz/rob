@@ -13,7 +13,7 @@ export function subtitle(
     Math.floor((part / 3) * words.length),
   );
   ctx.save();
-  ctx.translate(180, 476 + 14 * Math.exp(-part * 9));
+  ctx.translate(170, 415 + 14 * Math.exp(-part * 9));
   const pop = 1 + 0.09 * Math.sin(part * 18) * Math.exp(-part * 5);
   ctx.scale(pop, pop);
   ctx.textAlign = "center";

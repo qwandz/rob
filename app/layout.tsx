@@ -1,6 +1,6 @@
 import "./style.css";
 import "./disco.css";
-export const metadata = { title: "ROB · Adventure studio" };
+export const metadata = { title: "Last Online · ROB Studio" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">

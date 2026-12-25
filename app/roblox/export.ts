@@ -21,7 +21,23 @@ export async function exportShort(
   progress: (n: number) => void,
   dir?: import("./episode").Direction,
 ) {
-  const config = { width: 720, height: 1280, frameRate: 30, bitrate: 5000000 };
+  return encode(duration, file, signal, progress, (canvas) =>
+    scene(models, theme, action, canvas, true, dir),
+  );
+}
+export async function encode(
+  duration: number,
+  file: Blob | undefined,
+  signal: AbortSignal,
+  progress: (n: number) => void,
+  create: (canvas: HTMLCanvasElement) => {
+    draw(t: number): void;
+    lost(): boolean;
+    dispose(): void;
+  },
+  fps = 30,
+) {
+  const config = { width: 720, height: 1280, frameRate: fps, bitrate: 5000000 };
   const audioOptions = { numberOfChannels: 2, sampleRate: 48000 };
   const mp4 =
     (await canEncodeVideo("avc", config)) &&
@@ -48,24 +64,24 @@ export async function exportShort(
   }
   const canvas = document.createElement("canvas");
   const brand = await lastOnline();
-  const studio = scene(models, theme, action, canvas, true, dir);
+  const studio = create(canvas);
   try {
     const ctx = canvas.getContext("2d")!;
     const track = new CanvasSource(canvas, {
       codec: mp4 ? "avc" : "vp9",
       bitrate: config.bitrate,
     });
-    output.addVideoTrack(track, { frameRate: 30 });
+    output.addVideoTrack(track, { frameRate: fps });
     await output.start();
-    for (let i = 0; i < duration * 30; i++) {
+    for (let i = 0; i < duration * fps; i++) {
       signal.throwIfAborted();
-      studio.draw(i / 30);
+      studio.draw(i / fps);
       if (studio.lost()) throw Error("Graphics context lost.");
       brand(ctx);
-      await audio?.advance((i + 1) / 30);
-      await track.add(i / 30, 1 / 30);
+      await audio?.advance((i + 1) / fps);
+      await track.add(i / fps, 1 / fps);
       if (i % 6 === 0) {
-        progress(Math.round((i / (duration * 30)) * 100));
+        progress(Math.round((i / (duration * fps)) * 100));
         await new Promise((r) => setTimeout(r, 0));
       }
     }

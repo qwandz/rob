@@ -653,6 +653,79 @@ export function rig(m: Model) {
       o.scale.y = h * (1 + 0.55 * surprise + voice * (h < 0.09 ? 2.1 : 0.48));
     }
   }
+  // Keep the original character face when the performance track is off.
+  const brows = [-1, 1].map((side) =>
+    box(head, ink, [0.255, 0.052, 0.08], [side * 0.255, 0.795, 0.83]),
+  );
+  const tears = [-1, 1].map((side) =>
+    box(head, "#92edff", [0.066, 0.148, 0.078], [side * 0.31, 0.36, 0.867]),
+  );
+  const lips = box(head, ink, [0.28, 0.06, 0.09], [0, 0.19, 0.85]);
+  const corners = [-1, 1].map((side) =>
+    box(head, ink, [0.14, 0.052, 0.07], [side * 0.145, 0.2, 0.85]),
+  );
+  const blush = [-1, 1].map((side) =>
+    box(head, "#ff8694", [0.185, 0.066, 0.055], [side * 0.43, 0.318, 0.796]),
+  );
+  const extras = [...brows, ...tears, lips, ...corners, ...blush];
+  extras.forEach((o) => (o.visible = false));
+  function perform(
+    t: number,
+    index: number,
+    cue?: ReturnType<typeof import("./roblox/performance").acting>,
+  ) {
+    const human = !horn && !robot && m.kind !== "Pet" && m.kind !== "Monster";
+    extras.forEach((o) => (o.visible = false));
+    mouth.forEach(({ o }) => (o.visible = !cue || !human));
+    if (!cue) return;
+    const speaking = index === cue.speaker;
+    const { mood, age } = cue;
+    const fear = mood === "Worried" || mood === "Alarm",
+      sad = mood === "Heartbroken",
+      shy = mood === "Shy",
+      happy = mood === "Joy";
+    const open = speaking ? cue.open : 0;
+    const glance = speaking ? Math.sin(t * 4) * 0.38 : index ? -1 : 1;
+    act(t, false, glance, fear ? 0.95 : sad || shy ? -0.75 : 0.1, index);
+    const pulse = Math.sin(Math.PI * Math.min(1, age / 0.56));
+    head.rotation.x +=
+      (shy || sad ? 0.21 : fear ? -0.12 : 0) + 0.065 * open + 0.08 * pulse;
+    head.rotation.z +=
+      (index ? -1 : 1) *
+      (shy ? 0.22 : happy ? 0.12 : 0.045) *
+      Math.sin(age * 2);
+    head.rotation.y = speaking
+      ? head.rotation.y * 0.34
+      : (index ? -1 : 1) * 0.43;
+    if (!human) {
+      mouth.forEach(({ o, h }) => (o.scale.y = h * (1 + open * 0.85)));
+      return;
+    }
+    lips.visible = true;
+    lips.scale.set(
+      fear ? 0.15 : 0.24 + 0.07 * open,
+      0.047 + 0.158 * open + (fear ? 0.052 : 0),
+      0.086,
+    );
+    lips.position.y = 0.195 - 0.044 * open;
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1,
+        b = brows[i],
+        drop = tears[i],
+        corner = corners[i];
+      b.visible = true;
+      b.rotation.z = side * (fear || sad || shy ? -0.32 : happy ? 0.08 : 0.34);
+      b.position.y = 0.785 + (fear ? 0.062 : 0) + pulse * 0.043 + 0.02 * open;
+      blush[i].visible = shy || happy;
+      drop.visible = sad && age > 0.22 + i * 0.26;
+      drop.position.y =
+        0.36 - 0.48 * Math.max(0, (age - 0.22 - i * 0.26) / 2.5);
+      const smile = happy || shy ? 1 : sad ? -1 : 0;
+      corner.visible = !fear;
+      corner.rotation.z = side * smile * 0.43;
+      corner.position.y = 0.195 + smile * 0.027 - 0.022 * open;
+    }
+  }
   const evil = new T.MeshStandardMaterial({
     color: 0xff1428,
     emissive: 0xb50010,
@@ -675,6 +748,7 @@ export function rig(m: Model) {
     limbs,
     pose,
     act,
+    perform,
     dispose() {
       if (curved) soft.dispose();
       geo.dispose();

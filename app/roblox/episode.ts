@@ -1,3 +1,4 @@
+import type { Beat } from "./performance";
 import { pickup } from "./motion";
 import { createStore, set, values } from "idb-keyval";
 import type { Model } from "../character-template";
@@ -14,6 +15,8 @@ export type Song = { id: string; name: string; file: Blob; date: number };
 export type World = { name: string; colors: string[]; terrain: string };
 export type Quest = { name: string; kind: number; item: string; count: number };
 export type Direction = {
+  performance?: Beat[];
+  lips?: Float32Array;
   role: Role;
   world?: World;
   quest?: Quest;
@@ -66,6 +69,8 @@ export function nextEpisode(series: string, last?: Episode): Episode {
     action: 3,
     sound: { volume: 55, effects: 40, at: 2 },
     ...last,
+    performance: undefined,
+    lips: undefined,
     series,
     id: crypto.randomUUID(),
     date: Date.now(),
@@ -78,8 +83,9 @@ export async function mix(
   s: Sound,
   action = 0,
   count = 4,
+  dialogue?: Blob,
 ) {
-  if (!s.effects && (!song || !s.volume)) return;
+  if (!dialogue && !s.effects && (!song || !s.volume)) return;
   const ctx = new OfflineAudioContext(2, 12 * 48000, 48000);
   async function layer(file: Blob, level: number, at: number) {
     const src = ctx.createBufferSource(),
@@ -92,6 +98,7 @@ export async function mix(
     gain.gain.linearRampToValueAtTime(0, 12);
     src.start(at);
   }
+  if (dialogue) await layer(dialogue, 100, 0);
   if (song && s.volume) await layer(song.file, s.volume, 0);
   if (action === 3 && s.effects && !s.clip) {
     const cue = (at: number, start: number, end: number, length: number) => {

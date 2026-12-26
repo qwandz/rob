@@ -1,3 +1,4 @@
+import { acting, type Beat } from "./performance";
 import * as T from "three";
 import { rig } from "../rig";
 import type { Model } from "../character-template";
@@ -32,9 +33,31 @@ export function scene(
   canvas.height = hd ? 1280 : 640;
   ctx.setTransform(hd ? 2 : 1, 0, 0, hd ? 2 : 1, 0, 0);
   function paint(t: number) {
+    const cue = dir?.performance
+      ? acting(t, dir.performance, dir.lips, solo)
+      : undefined;
+    players.forEach((actor, i) => actor.perform(t, i, cue));
+    const subject = cue && players[cue.speaker];
+    if (cue?.close && subject && subject.root.position.y > -1) {
+      const target = subject.head.localToWorld(new T.Vector3(0, 0.39, 0));
+      const side = cue.speaker ? 1 : -1;
+      const distance = subject.root.scale.x * (5.4 - 0.62 * cue.age);
+      camera.position.set(
+        target.x - side * 0.65,
+        target.y + 0.21,
+        target.z + distance,
+      );
+      camera.lookAt(target.x, target.y - 0.53, target.z);
+      camera.rotateZ(side * (cue.mood === "Alarm" ? 0.09 : 0.018));
+      camera.fov = 42;
+      camera.updateProjectionMatrix();
+      marks.forEach(({ g }) => {
+        if (g.position.z > target.z + 0.5) g.visible = false;
+      });
+    }
     renderer.render(world, camera);
     ctx.drawImage(surface, 0, 0, 360, 640);
-    if (quest) {
+    if (quest && !cue) {
       ctx.save();
       const hit = marks.reduce(
         (v, m) => Math.max(v, t >= m.at ? Math.exp(-8 * (t - m.at)) : 0),
@@ -284,6 +307,7 @@ export function scene(
     return { g, at, lid, sparks, alt: pos.y + 1.23 };
   });
   function draw(t: number) {
+    marks.forEach(({ g }) => (g.visible = true));
     if (quest) {
       const lead = journey(t, action, count, solo ? 0 : -1, role);
       const end = ease(t, 9.35, 10.25);
@@ -498,8 +522,8 @@ export function scene(
   }
   return {
     draw,
-    setLines(lines: string[]) {
-      if (dir) dir.lines = lines;
+    setLines(lines: string[], performance?: Beat[], lips?: Float32Array) {
+      if (dir) Object.assign(dir, { lines, performance, lips });
     },
     lost: () => renderer.getContext().isContextLost(),
     dispose() {

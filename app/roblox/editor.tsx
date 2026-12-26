@@ -18,12 +18,16 @@ import {
   type Song,
   type Sound,
 } from "./episode";
+import { beats, story, moods, type Beat } from "./performance";
+import { RecordLine } from "./record";
+import { mix as dialogue } from "./cinema/audio";
+import { rooftop } from "./cinema/script";
 import { Assistant } from "./assistant";
 import { download } from "./episode";
 import { Worlds, Quests } from "./custom";
 const actions = [...original, ...missions];
 const db = () => createStore("rob-music-v1", "tracks");
-const steps = ["Characters", "Themes", "Actions", "Subtitles", "Music"];
+const steps = ["Characters", "Themes", "Actions", "Story & voice", "Music"];
 const tips = [
   "Jump across five platforms to the crown.",
   "The last platform drops under the leader.",
@@ -79,7 +83,20 @@ export default function Editor({
     clock = useRef(0);
   const engine = useRef<ReturnType<typeof scene> | null>(null);
   const busy = progress >= 0 || locked;
-  const dir = { role, world: environment, quest, lines };
+  const [parts, direct] = useState<Beat[] | undefined>(initial?.performance);
+  const [lips, sync] = useState<Float32Array>();
+  const dir = { role, world: environment, quest, lines, performance: parts };
+  function edit(i: number, patch: Partial<Beat>) {
+    direct((old) =>
+      (old ?? beats(role !== "Solo")).map((v, j) =>
+        i === j ? { ...v, ...patch } : v,
+      ),
+    );
+  }
+  function lineAt(i: number, text: string) {
+    write((old) => old.map((s, j) => (i === j ? text : s)));
+  }
+
   const id = useRef(initial?.id);
   const inSeries = !!initial?.series;
   const displayTitle = title.trim() || quest?.name || actions[action];
@@ -133,7 +150,28 @@ export default function Editor({
     let live = true;
     wait(true);
     failed(false);
-    mix(song, sound, action, quest?.count)
+    async function soundtrack() {
+      const voices = parts?.some((b) => b.voice || b.sample !== undefined)
+        ? await dialogue({
+            names: [],
+            volume: 88,
+            sky: "",
+            shots: parts.map((b) => ({
+              seconds: 3,
+              camera: "Wide",
+              speaker: "Text",
+              mood: "Talk",
+              line: "",
+              voice: b.voice,
+              sample: b.sample,
+            })),
+          })
+        : undefined;
+      const blob = await mix(song, sound, action, quest?.count, voices?.file);
+      if (live) sync(voices?.lips);
+      return blob;
+    }
+    soundtrack()
       .then((v) => {
         if (live) setMixed(v);
       })
@@ -150,7 +188,7 @@ export default function Editor({
     return () => {
       live = false;
     };
-  }, [song, sound, action, quest?.count]);
+  }, [song, sound, action, quest?.count, parts]);
 
   function jump(t: number) {
     clock.current = t;
@@ -177,7 +215,18 @@ export default function Editor({
     mark(false);
     save(undefined);
     play(false);
-  }, [song, sound, cast, action, theme, role, environment, quest, lines]);
+  }, [
+    song,
+    sound,
+    cast,
+    action,
+    theme,
+    role,
+    environment,
+    quest,
+    lines,
+    parts,
+  ]);
   useEffect(() => {
     try {
       const s = scene(cast, theme, action, preview.current!, false, dir);
@@ -192,9 +241,9 @@ export default function Editor({
     }
   }, [cast, theme, action, role, environment, quest]);
   useEffect(() => {
-    engine.current?.setLines(lines);
+    engine.current?.setLines(lines, parts, lips);
     engine.current?.draw(clock.current);
-  }, [lines]);
+  }, [lines, parts, lips, cast, theme, action, role, environment, quest]);
   useEffect(() => {
     if (!playing) return;
     const start = performance.now() - clock.current * 1000;
@@ -207,7 +256,12 @@ export default function Editor({
     }
     let id = 0;
     function tick(now: number) {
-      const t = Math.min(duration, Math.max(0, (now - start) / 1000));
+      const t =
+        mixed && !el.paused
+          ? el.currentTime
+          : mixed && el.ended
+            ? duration
+            : Math.min(duration, Math.max(0, (now - start) / 1000));
       clock.current = t;
       engine.current?.draw(t);
       seek(t);
@@ -267,7 +321,7 @@ export default function Editor({
         mixed,
         ac.signal,
         report,
-        dir,
+        { ...dir, lips },
       );
       save(blob);
       await persist(blob);
@@ -487,13 +541,82 @@ export default function Editor({
             )}
             {step === 3 && (
               <>
-                <h2>Pop subtitles</h2>
+                <h2>Story & voice</h2>
+                {role !== "Solo" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        (lines.some(Boolean) ||
+                          parts?.some(
+                            (b) => b.voice || b.sample !== undefined,
+                          )) &&
+                        !confirm("Replace the four lines and voice takes?")
+                      )
+                        return;
+                      const clips = rooftop().shots.slice(4, 8);
+                      write(clips.map((s) => s.line));
+                      direct(
+                        clips.map((s, i) => ({
+                          speaker: s.speaker === "Left" ? 0 : 1,
+                          mood: (
+                            ["Worried", "Shy", "Joy", "Heartbroken"] as const
+                          )[i],
+                          sample: s.sample,
+                        })),
+                      );
+                      play(false);
+                      jump(0);
+                    }}
+                  >
+                    Use Mia & Eli’s voiced goodbye
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (
+                      (lines.some(Boolean) ||
+                        parts?.some(
+                          (b) => b.voice || b.sample !== undefined,
+                        )) &&
+                      !confirm("Replace the four lines and voice takes?")
+                    )
+                      return;
+                    write(
+                      story(action, role !== "Solo", quest?.item ?? "Keys"),
+                    );
+                    direct(beats(role !== "Solo"));
+                    jump(0);
+                  }}
+                >
+                  Draft story for {actions[action]}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!!parts}
+                  onClick={() => {
+                    if (!parts) direct(beats(role !== "Solo"));
+                    else if (
+                      confirm(
+                        "Switch to captions only and remove the voice takes?",
+                      )
+                    )
+                      direct(undefined);
+                  }}
+                >
+                  {parts ? "Acting on" : "Enable acting"}
+                </button>
                 <p>
-                  One line every three seconds. Leave blank for a clean shot.
+                  Three seconds per line. Record, upload or choose a pilot clip.
+                  Editing words clears that take. Story drafts are text only.
                 </p>
                 {lines.map((line, i) => (
-                  <label key={i}>
-                    {3 * i}–{3 * i + 3}s
+                  <div key={i}>
+                    <h3>
+                      {["Hook", "Discovery", "Twist", "Payoff"][i]} · {3 * i}–
+                      {3 * i + 3}s
+                    </h3>
                     <input
                       type="text"
                       placeholder={["Hook", "Discovery", "Twist", "Payoff"][i]}
@@ -503,13 +626,90 @@ export default function Editor({
                         play(false);
                         jump(3 * i + 0.2);
                       }}
-                      onChange={(e) =>
-                        write(
-                          lines.map((v, j) => (j === i ? e.target.value : v)),
-                        )
-                      }
+                      onChange={(e) => {
+                        lineAt(i, e.target.value);
+                        if (parts)
+                          edit(i, { sample: undefined, voice: undefined });
+                      }}
                     />
-                  </label>
+                    {parts && (
+                      <>
+                        <select
+                          aria-label="Speaker"
+                          value={role === "Solo" ? 0 : parts[i].speaker}
+                          onChange={(e) =>
+                            edit(i, { speaker: +e.target.value })
+                          }
+                        >
+                          <option value={0}>Lead</option>
+                          {role !== "Solo" && <option value={1}>{role}</option>}
+                        </select>
+                        <select
+                          aria-label="Expression"
+                          value={parts[i].mood}
+                          onChange={(e) =>
+                            edit(i, { mood: e.target.value as Beat["mood"] })
+                          }
+                        >
+                          {moods.map((m) => (
+                            <option key={m}>{m}</option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="Voice clip"
+                          value={parts[i].sample ?? ""}
+                          onChange={(e) => {
+                            const clip = rooftop().shots.find(
+                              (s) => String(s.sample) === e.target.value,
+                            );
+                            if (clip) lineAt(i, clip.line);
+                            edit(i, { sample: clip?.sample, voice: undefined });
+                          }}
+                        >
+                          <option value="">
+                            {parts[i].voice?.name ?? "No voice"}
+                          </option>
+                          {rooftop()
+                            .shots.filter(
+                              (s) => s.sample !== undefined && s.seconds <= 3,
+                            )
+                            .map((s) => (
+                              <option key={s.sample} value={s.sample}>
+                                {s.speaker === "Left" ? "Mia" : "Eli"} ·{" "}
+                                {s.line}
+                              </option>
+                            ))}
+                        </select>
+                        <RecordLine
+                          start={() => play(false)}
+                          save={(voice) =>
+                            edit(i, { voice, sample: undefined })
+                          }
+                        />
+                        <label>
+                          Upload voice
+                          <input
+                            type="file"
+                            accept="audio/*"
+                            onChange={(e) => {
+                              const voice = e.target.files?.[0];
+                              if (voice) edit(i, { voice, sample: undefined });
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                        {(parts[i].voice || parts[i].sample !== undefined) && (
+                          <button
+                            onClick={() =>
+                              edit(i, { voice: undefined, sample: undefined })
+                            }
+                          >
+                            Remove voice
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
                 ))}
               </>
             )}
@@ -768,6 +968,7 @@ export default function Editor({
                         count: v.count,
                       },
                 );
+                direct(beats(v.role !== "Solo"));
                 write(v.lines);
                 jump(0);
                 go(3);

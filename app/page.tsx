@@ -1,4 +1,5 @@
 "use client";
+import { RecordLine } from "./roblox/record";
 import { useEffect, useRef, useState } from "react";
 import { createStore, values, set } from "idb-keyval";
 import { useCharacters } from "./model-card";
@@ -831,6 +832,12 @@ export default function Studio() {
                         : "Caption only")}{" "}
                     · Editing text detaches audio.
                   </p>
+                  <RecordLine
+                    key={index}
+                    seconds={shot.seconds}
+                    start={stop}
+                    save={(voice) => patch({ voice, sample: undefined })}
+                  />
                   <label>
                     Replace voice
                     <input

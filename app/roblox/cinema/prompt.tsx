@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { story, quiet } from "./story";
 import { direct, writeEpisode, browserWriter } from "./director";
-import { type Outline } from "./outline";
+import { PromptLimit, type Outline } from "./outline";
 import { filmSchema } from "./script";
 export function Prompt({
   names,
@@ -125,11 +125,13 @@ export function Prompt({
         return;
       }
       await accept(filmSchema.parse(data), text.trim());
-    } catch {
+    } catch (error) {
       fail(
-        ai
-          ? "Could not generate a valid storyboard. Try local planning."
-          : "Keep each line under 63 characters and the storyboard within 20 shots and 60 seconds.",
+        error instanceof PromptLimit
+          ? error.message
+          : ai
+            ? "Could not generate a valid storyboard. Try local planning."
+            : "Could not create the episode. Check the cast and try one action per sentence.",
       );
     } finally {
       setWriting(false);

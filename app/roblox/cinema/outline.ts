@@ -17,7 +17,7 @@ const objects = [
 const moves = [
   ["find", /\b(find|finds|found|discovers?|picks? (?:it )?up)\b/i],
   ["give", /\b(gives?|gave|hands?|passes?|offers?)\b/i],
-  ["read", /\b(reads?|checks?)\b/i],
+  ["read", /\b(reads?|checks?|opens?)\b/i],
   ["drop", /\bdrops?\b/i],
   ["hold", /\bholds?\b/i],
   ["nod", /\bnods?\b/i],
@@ -33,6 +33,53 @@ const moves = [
   ["arrive", /\b(?:return\w*|arriv\w*|comes? back|reunit\w*|walk\w* in)\b/i],
   ["leave", /\b(?:leav\w*|walk\w* away|disappear\w*)\b/i],
 ] as const;
+export class PromptLimit extends Error {}
+function dialogueLines(line: string) {
+  const chunks: string[] = [];
+  while (line.length > 62) {
+    const prefix = line.slice(0, 63);
+    const end = [...prefix.matchAll(/[.!?…]\s/g)].at(-1)?.index;
+    const split = end === undefined ? prefix.lastIndexOf(" ") : end + 1;
+    if (split <= 0)
+      throw new PromptLimit(
+        "One word exceeds 62 characters. Add a space to split it.",
+      );
+    chunks.push(line.slice(0, split));
+    line = line.slice(split).trimStart();
+  }
+  return [...chunks, line];
+}
+function timeShots(shots: Shot[], seconds: number) {
+  const target =
+    seconds ||
+    Math.min(
+      60,
+      shots.reduce((sum, s) => sum + s.seconds, 0),
+    );
+  if (target < shots.length || target > 60)
+    throw new PromptLimit(
+      "Choose at least one second per shot, up to 60 seconds.",
+    );
+  // Reserve speaking time before distributing the remaining pauses.
+  const duration = shots.map(() => 1);
+  for (let left = target - shots.length; left > 0; left--) {
+    let best = -1,
+      score = -Infinity;
+    shots.forEach((s, i) => {
+      const weight =
+        s.speaker === "Text"
+          ? 2
+          : Math.max(3, s.line.split(/\s+/).length / 2.3 + 0.6);
+      if (duration[i] < 8 && weight / duration[i] > score) {
+        best = i;
+        score = weight / duration[i];
+      }
+    });
+    if (best < 0) throw new PromptLimit("Add another shot for this duration.");
+    duration[best]++;
+  }
+  shots.forEach((s, i) => (s.seconds = duration[i]));
+}
 export function outline(text: string, names: string[]): Outline {
   const shots: Shot[] = [];
   let seconds = Number(text.match(/\b(\d{1,2})\s*(?:s\b|seconds?\b)/i)?.[1]);
@@ -49,6 +96,7 @@ export function outline(text: string, names: string[]): Outline {
       ),
   );
   if (scripted) seconds = 0;
+  const close = /close[- ]?ups?/i.test(text);
   const story = text
     .trim()
     .replace(
@@ -81,6 +129,14 @@ export function outline(text: string, names: string[]): Outline {
   let actor = 0,
     solo: number | undefined;
   for (const part of parts) {
+    if (
+      !scripted &&
+      !part.includes("\u0001") &&
+      /^(?:(?:emotional|cinematic|dramatic|gentle|expressive|natural|heartbreaking|teenage|soft)\s+)*(?:close[- ]?ups?|facial acting|music|dialogue|pauses?)\b/i.test(
+        part,
+      )
+    )
+      continue;
     const label = part.match(/^([^:]+):\s*(.+)$/);
     const quote = part.match(/\u0001(\d+)\u0002/);
     const direction = part.split("\u0001")[0].toLowerCase();
@@ -116,6 +172,7 @@ export function outline(text: string, names: string[]): Outline {
     let action = script
       ? undefined
       : moves.find(([, re]) => re.test(direction))?.[0];
+    if (!script && /\bphone lights up\b/i.test(direction)) action = "hold";
     const propAction =
       action && ["find", "give", "read", "drop", "hold"].includes(action);
     const prop = propAction
@@ -134,16 +191,31 @@ export function outline(text: string, names: string[]): Outline {
       (solo !== actor && who !== undefined)
     )
       solo = undefined;
-    const spoken = script ? named >= 0 : !!quote;
-    const line = (
-      script && scripted
+    if (/\b(alone|solo|by (?:him|her)self)\b/.test(direction)) solo = actor;
+    const request =
+      !script &&
+      !quote &&
+      part.match(/\basks? (?:him|her|them) not to ([^.!?]+)[.!?]?$/i);
+    const indirect = request
+      ? "Don't " + request[1] + "."
+      : !script &&
+          !quote &&
+          /\basks? if (?:he|she)(?:['’]s| is) breaking up with (him|her)\b/i.test(
+            part,
+          )
+        ? "Are you breaking up with me?"
+        : "";
+    const spoken = script ? named >= 0 : !!quote || !!indirect;
+    const line =
+      indirect ||
+      (script && scripted
         ? label![2]
         : quote
           ? quotes[Number(quote[1])]
           : script
             ? label![2]
             : part
-    ).trim();
+      ).trim();
     const mood: Shot["mood"] =
       action === "hug"
         ? "Lean in"
@@ -168,27 +240,49 @@ export function outline(text: string, names: string[]): Outline {
               ? side
               : "Two shot";
     const lines = spoken
-      ? [line]
+      ? dialogueLines(line)
       : (line.match(/.{1,62}(?:\s+|$)|.{1,62}/g) ?? []);
-    for (const chunk of lines) {
+    for (const [index, chunk] of lines.entries()) {
       const value = chunk.trim();
       shots.push({
         line: value,
         speaker: spoken ? side : "Text",
         mood,
-        camera,
+        camera: close && spoken ? side : camera,
         seconds: Math.min(
           6,
           Math.max(spoken ? 3 : 2, Math.ceil(value.length / 11)),
         ),
         ...(action || solo !== undefined
-          ? { blocking: { action, prop, actor: both ? 2 : actor, solo } }
+          ? {
+              blocking: {
+                action: index ? undefined : action,
+                prop: index ? undefined : prop,
+                actor: both ? 2 : actor,
+                solo,
+              },
+            }
           : {}),
+      });
+    }
+    if (
+      !script &&
+      !quote &&
+      action === "drop" &&
+      /\band (?:breaks down )?(?:cries|crying|sobs)\b/i.test(part)
+    ) {
+      shots.push({
+        line: "",
+        speaker: "Text",
+        seconds: 2,
+        mood: "Talk",
+        camera: side,
+        blocking: { actor, solo, action: "cry" },
       });
     }
     if (action === "leave") solo = 1 - actor;
   }
-  if (!shots.length) throw Error("Empty prompt");
+  if (!shots.length) throw new PromptLimit("Empty prompt");
   while (shots.length < 2 || shots.length * 8 < Math.min(seconds || 0, 60)) {
     const last = shots.at(-1)!;
     shots.push({
@@ -207,13 +301,16 @@ export function outline(text: string, names: string[]): Outline {
       blocking: { actor, solo },
     });
   }
-  if (seconds >= shots.length && seconds <= 60)
-    shots.forEach(
-      (s, i) =>
-        (s.seconds =
-          Math.floor(seconds / shots.length) +
-          Number(i < seconds % shots.length)),
+  if (shots.length > 20)
+    throw new PromptLimit(
+      "This brief needs " +
+        shots.length +
+        " shots. Split it into two episodes or remove " +
+        (shots.length - 20) +
+        " shots.",
     );
+  if (seconds || shots.reduce((n, s) => n + s.seconds, 0) > 60)
+    timeShots(shots, seconds);
   const title = shots[0].line.slice(0, 62);
   filmSchema.parse({ title, shots });
   return { title, shots };

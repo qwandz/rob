@@ -49,3 +49,39 @@ test("Eli returns the phone to Mia", () => {
     1,
   );
 });
+test("45 second letter brief preserves dialogue, solo blocking and voice timing", async () => {
+  const { synth } = await import("../app/roblox/cinema/speech");
+  const { readFile } = await import("node:fs/promises");
+  const module = await WebAssembly.compile(
+    new Uint8Array(
+      await readFile("node_modules/@echogarden/flite-wasi/flite.wasm"),
+    ),
+  );
+  const { shots } = story(
+    `Mia and Eli meet on their favourite rooftop at midnight. Mia is unusually quiet. She gives Eli a letter and asks him not to open it until tomorrow. Eli laughs nervously and asks if she's breaking up with him. She shakes her head, holding back tears. They hug. Mia whispers, “Promise you'll remember my voice.” Eli replies, “You're acting like I'll never see you again.” Mia smiles sadly and walks away. The next morning, Eli returns alone. He opens the letter. It says, “I was never scared of dying. I was scared of you waiting for me.” Eli drops the letter and breaks down crying. His phone lights up with their last conversation. Her status reads LAST ONLINE YESTERDAY. Emotional cinematic close-ups, expressive facial acting, gentle heartbreaking music, natural teenage dialogue, dramatic pauses. 45 seconds.`,
+    cast,
+  );
+  assert.equal(total(shots), 45);
+  assert.ok(shots.length <= 20);
+  assert.ok(!shots.some((s) => s.line.includes("cinematic")));
+  assert.ok(shots.some((s) => s.blocking?.action === "cry"));
+  const spoken = shots.filter((s) => s.speaker !== "Text");
+  assert.deepEqual(
+    spoken.map((s) => s.speaker),
+    ["Left", "Right", "Left", "Right", "Right", "Right"],
+  );
+  assert.equal(
+    spoken
+      .slice(-2)
+      .map((s) => s.line)
+      .join(" "),
+    "I was never scared of dying. I was scared of you waiting for me.",
+  );
+  assert.ok(spoken.slice(-2).every((s) => s.blocking?.solo === 1));
+  for (const s of spoken) {
+    const wav = await synth(module, s.line, s.speaker === "Left");
+    const duration =
+      (wav.byteLength - 44) / 2 / new DataView(wav).getUint32(24, true);
+    assert.ok(duration <= (s.seconds - 0.12) * 1.27 * 1.35, s.line);
+  }
+});

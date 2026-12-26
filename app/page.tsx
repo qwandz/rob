@@ -1724,7 +1724,7 @@ export default function Studio() {
                       }}
                     >
                       <b>From a link</b>
-                      <span>Use a YouTube Short or TikTok as inspiration.</span>
+                      <span>Inspect YouTube footage or a local video.</span>
                     </button>
                     <button
                       type="button"

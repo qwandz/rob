@@ -2,13 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GET } from "../app/api/reference/route";
 import { POST } from "../app/api/direct/route";
-import {
-  inferStyle,
-  parseLink,
-  referenceCut,
-} from "../app/roblox/cinema/reference";
-import { filmSchema, rooftop } from "../app/roblox/cinema/script";
-import { voiceMatch } from "../app/roblox/cinema/autocut";
+import { parseLink, fromTimeline } from "../app/roblox/cinema/reference";
+import { segment, sample } from "../app/roblox/cinema/inspect";
 const example = "https://www.youtube.com/shorts/TXag4Wr_0W4";
 test("reference links are canonical, strip tracking and reject lookalikes", () => {
   assert.equal(
@@ -29,20 +24,52 @@ test("reference links are canonical, strip tracking and reject lookalikes", () =
   ])
     assert.equal(parseLink(url), null);
 });
-test("all style profiles use valid studio shots and recorded lines", () => {
-  for (const cue of [
-    "love",
-    "sad story",
-    "ghost",
-    "prank",
-    "goodbye",
-    "reunion",
-  ]) {
-    const plan = referenceCut(inferStyle(cue), ["Mia", "Eli"]);
-    assert.ok(filmSchema.safeParse(plan).success);
-    for (const s of plan.shots.filter((s) => s.speaker !== "Text"))
-      assert.ok(voiceMatch(s, rooftop().shots).sample !== undefined);
-  }
+const timeline = {
+  title: "An original cut",
+  night: true,
+  shots: [
+    {
+      end: 1.41,
+      mood: "Shy",
+      camera: "Left",
+      speaker: "Left",
+      line: "Look up.",
+    },
+    {
+      end: 3.52,
+      mood: "Talk",
+      camera: "Two shot",
+      speaker: "Right",
+      line: "Where?",
+    },
+  ],
+};
+test("timestamps drive shots, never style presets", () => {
+  assert.deepEqual(
+    fromTimeline(timeline).shots.map((s) => s.seconds),
+    [1.41, 2.11],
+  );
+  assert.throws(() => fromTimeline({ mood: "love", pace: "slow" }));
+  assert.throws(() =>
+    fromTimeline({ ...timeline, shots: [...timeline.shots].reverse() }),
+  );
+});
+test("local frame inspection detects real transitions and rejects static footage", () => {
+  const dark = new Uint8ClampedArray(24 * 40 * 4),
+    light = dark.map(() => 230);
+  const frames = Array.from({ length: 16 }, (_, i) =>
+    sample(i / 4, i < 5 ? dark : light, i <= 5 ? dark : light),
+  );
+  assert.deepEqual(
+    segment(frames, 4).shots.map((s) => s.seconds),
+    [1.25, 2.75],
+  );
+  assert.throws(() =>
+    segment(
+      frames.map((s) => ({ ...s, change: 0 })),
+      4,
+    ),
+  );
 });
 test("only oEmbed metadata is returned and private links fail cleanly", async (t) => {
   const req = new Request(
@@ -61,10 +88,10 @@ test("only oEmbed metadata is returned and private links fail cleanly", async (t
   );
   assert.equal((await GET(req)).status, 502);
 });
-test("opt-in video classification passes canonical URL and strips unexpected content", async (t) => {
+test("video timeline inspection passes canonical URL and strips unexpected content", async (t) => {
   const key = process.env.ROB_GEMINI_KEY;
   process.env.ROB_GEMINI_KEY = "test";
-  const style = inferStyle("slow sad night");
+  const style = timeline;
   try {
     t.mock.method(
       globalThis,

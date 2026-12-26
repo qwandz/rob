@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { parseLink, referenceCut, inferStyle, styleSchema } from "./reference";
+import { useEffect, useRef, useState } from "react";
+import { parseLink, fromTimeline } from "./reference";
+import { inspect } from "./inspect";
 import type { Outline } from "./outline";
 export function FromLink({
   names,
@@ -7,127 +8,155 @@ export function FromLink({
   disabled,
 }: {
   names: string[];
-  accept: (plan: Outline, text: string, url: string) => Promise<void>;
+  accept: (plan: Outline, text: string, url?: string) => Promise<void>;
   disabled: boolean;
 }) {
   const [url, input] = useState(""),
-    [hint, describe] = useState(""),
-    [busy, set] = useState(false),
+    [file, choose] = useState<File>(),
+    [phase, status] = useState(""),
     [error, fail] = useState(""),
-    [enabled, enable] = useState(false),
-    [analyse, toggle] = useState(false);
+    [enabled, enable] = useState<boolean>(),
+    [cuts, preview] = useState<Outline>();
+  const task = useRef<AbortController | null>(null);
   const ref = parseLink(url);
   useEffect(() => {
     fetch("/api/direct")
       .then((r) => r.json())
       .then((x) => enable(x.enabled === true))
-      .catch(() => {});
+      .catch(() => enable(false));
+    return () => task.current?.abort();
   }, []);
-  const ai = enabled && analyse && ref?.platform === "YouTube";
+  const busy = !!phase;
   async function build() {
-    if (!ref) return fail("Paste a YouTube or TikTok video link.");
-    set(true);
+    const controller = (task.current = new AbortController());
+    const signal = controller.signal;
     fail("");
+    preview(undefined);
     try {
-      const res = await fetch(
-        ai
-          ? "/api/direct"
-          : "/api/reference?url=" + encodeURIComponent(ref.url),
-        ai
-          ? {
-              method: "POST",
-              headers: {
-                "content-type": "application/json",
-                "x-rob-direct": "1",
-              },
-              body: JSON.stringify({ task: "reference", id: ref.id }),
-            }
-          : undefined,
-      );
-      const data = await res.json();
-      if (!res.ok && (ai || !hint.trim()))
-        return fail(data.error || "Reference unavailable.");
-      const style = ai
-        ? styleSchema.parse(data)
-        : inferStyle(hint.trim() || data.title);
-      const method = ai
-        ? "visual analysis"
-        : hint.trim()
-          ? "your description"
-          : "public title or caption";
-      const plan = referenceCut(style, names);
+      let result: Outline & { night: boolean };
+      if (file) {
+        status("Reading frames…");
+        const frames = await inspect(file, signal, (n) =>
+          status("Inspecting frames · " + n + "%"),
+        );
+        result = {
+          title: file.name.replace(/\.[^.]*$/, "").slice(0, 62) || "New cut",
+          ...frames,
+        };
+      } else {
+        if (!enabled || ref?.platform !== "YouTube")
+          return fail("Choose a video file to inspect.");
+        status("Inspecting the video…");
+        const res = await fetch("/api/direct", {
+          signal,
+          method: "POST",
+          headers: { "content-type": "application/json", "x-rob-direct": "1" },
+          body: JSON.stringify({ task: "reference", id: ref.id }),
+        });
+        if (!res.ok)
+          throw Error(
+            "Could not analyse this YouTube video. Check access and quota, or choose a file.",
+          );
+        result = fromTimeline(await res.json());
+      }
+      signal.throwIfAborted();
+      preview(result);
+      status("Preparing your cast…");
       await accept(
-        plan,
+        result,
         [
-          ref.platform,
-          method,
-          style.mood,
-          style.pace,
-          style.framing,
-          style.night ? "midnight" : "sunset",
+          file ? "Local cut detection" : "YouTube visual analysis",
+          result.shots.length + " shots",
+          result.night ? "midnight" : "sunset",
         ].join(" · "),
-        ref.url,
+        file ? undefined : ref?.url,
       );
-    } catch {
-      fail(
-        "Could not read the reference. Try a public post or a different link.",
-      );
+    } catch (e) {
+      if (!signal.aborted)
+        fail(
+          e instanceof Error && e.name === "Error"
+            ? e.message
+            : "No usable shot list returned. No preset story was substituted.",
+        );
     } finally {
-      set(false);
+      status("");
     }
   }
   return (
     <div className="briefbox">
       <label>
-        YouTube or TikTok link
+        Reference link
         <input
           type="url"
           value={url}
           onChange={(e) => {
             input(e.target.value);
             fail("");
+            preview(undefined);
           }}
-          placeholder="Paste a public video URL"
-          disabled={busy}
+          placeholder="Paste a YouTube or TikTok video link"
+          disabled={busy || !!file}
         />
       </label>
-      {enabled && ref?.platform === "YouTube" && (
-        <label>
-          <input
-            type="checkbox"
-            checked={analyse}
-            onChange={(e) => toggle(e.target.checked)}
-          />{" "}
-          Analyse the first 60 seconds with Gemini · API usage
-        </label>
+      {!file && (
+        <p>
+          {ref?.platform === "TikTok"
+            ? "TikTok links do not provide readable frames here. Choose the video file below."
+            : enabled === undefined
+              ? "Checking video analysis…"
+              : enabled
+                ? "YouTube · Gemini inspects up to 60 seconds for cuts, camera angles and reactions. This uses your Gemini API quota."
+                : "YouTube analysis is off. The server needs ROB_GEMINI_KEY. You can inspect a video file locally for free."}
+        </p>
+      )}
+      <label>
+        Local video · MP4 or WebM
+        <input
+          type="file"
+          accept="video/mp4,video/webm"
+          disabled={busy}
+          onChange={(e) => {
+            choose(e.target.files?.[0]);
+            fail("");
+            preview(undefined);
+            e.target.value = "";
+          }}
+        />
+      </label>
+      {file && (
+        <button type="button" disabled={busy} onClick={() => choose(undefined)}>
+          Remove {file.name}
+        </button>
       )}
       <p>
-        {ai
-          ? "Uses visual pacing, framing and mood."
-          : "Free mode infers a style from the public title or caption only. Vague titles default to romance."}{" "}
-        Creates a new rooftop edit with your cast, studio voices and music. No
-        original footage or audio is imported.
+        {file
+          ? "Local mode estimates cuts, lighting and framing from the first 60 seconds. It creates a silent-acting timing template with studio music, without dialogue. Your file stays on this device."
+          : "The studio adapts the timing to its rooftop set with new dialogue. Lines without matching voice recordings stay captioned."}
       </p>
-      {!ai && (
-        <details>
-          <summary>Override the mood or pace</summary>
-          <input
-            value={hint}
-            maxLength={200}
-            placeholder="Slow sad reunion, close-ups at night"
-            onChange={(e) => describe(e.target.value)}
-          />
-        </details>
-      )}
+      <p>Cast · {names.join(" & ")}. Source images and sound are excluded.</p>
       <button
         type="button"
-        disabled={disabled || busy || !url.trim()}
+        disabled={
+          disabled ||
+          busy ||
+          (!file && (!enabled || ref?.platform !== "YouTube"))
+        }
         className="primary"
         onClick={build}
       >
-        {busy ? "Creating video…" : "Create from link →"}
+        {phase ||
+          (file
+            ? "Inspect file & create video"
+            : "Analyse YouTube & create · API usage")}
       </button>
+      {busy && !disabled && (
+        <button type="button" onClick={() => task.current?.abort()}>
+          Cancel analysis
+        </button>
+      )}
+      {url && !file && !ref && <p>Enter a valid video link.</p>}
       {error && <p role="alert">{error}</p>}
+      {cuts && <p>{cuts.shots.length} shots detected</p>}
     </div>
   );
 }

@@ -12,6 +12,13 @@ export function rooftopScene(canvas, hd, models) {
   R.setSize(canvas.width, canvas.height, false);
   const ctx = canvas.getContext("2d");
   ctx.scale(k, k);
+  const bloomCanvas = document.createElement("canvas");
+  bloomCanvas.width = 90;
+  bloomCanvas.height = 160;
+  const light = bloomCanvas.getContext("2d");
+  const edge = ctx.createRadialGradient(180, 277, 116, 180, 277, 395);
+  edge.addColorStop(0, "rgba(19,6,38,0)");
+  edge.addColorStop(1, "rgba(19,6,38,.42)");
 
   const S = new T.Scene(),
     C = new T.PerspectiveCamera(40, 9 / 16, 0.035, 150);
@@ -576,7 +583,18 @@ export function rooftopScene(canvas, hd, models) {
       a.body.rotation.z += s * 0.054 * shy;
       let mouth = speaking ? (envelope?.[Math.floor(t * 30)] ?? 0) : 0;
       let smile = cold ? -0.62 : 0.85 - 0.68 * shy;
-      a.mouth.scale.set(1 + 0.23 * mouth, 0.34 + mouth * 2.17, 1);
+      const sound = speaking && envelope?.shapes?.[Math.floor(t * 30)];
+      const rounded = sound === "U" || sound === "O";
+      const closed = sound === "PP" || sound === "sil";
+      const wide = sound === "E" || sound === "I" || sound === "SS";
+      a.mouth.scale.set(
+        rounded ? 0.62 : wide ? 1.23 : 1 + 0.23 * mouth,
+        closed
+          ? 0.25
+          : 0.34 +
+              mouth * (wide ? 1.1 : rounded || sound === "aa" ? 2.65 : 2.17),
+        1,
+      );
       for (let j = 0; j < 2; j++) {
         let q = j ? 1 : -1;
         a.corners[j].rotation.z = q * 0.52 * smile;
@@ -658,6 +676,17 @@ export function rooftopScene(canvas, hd, models) {
     } else {
       R.render(S, C);
       ctx.drawImage(R.domElement, 0, 0, 360, 640);
+      if (film.glow !== false) {
+        light.filter = "contrast(180%) brightness(85%) blur(2px)";
+        light.drawImage(canvas, 0, 0, 90, 160);
+        ctx.save();
+        ctx.globalCompositeOperation = "screen";
+        ctx.globalAlpha = 0.15;
+        ctx.drawImage(bloomCanvas, 0, 0, 360, 640);
+        ctx.restore();
+        ctx.fillStyle = edge;
+        ctx.fillRect(0, 0, 360, 640);
+      }
     }
     ctx.save();
     ctx.textAlign = "center";

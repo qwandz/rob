@@ -10,3 +10,11 @@ for (const [from, to] of [
   ["tesseract.js/LICENSE.md", "LICENSE.txt"],
 ])
   copyFileSync("node_modules/" + from, "public/ocr/" + to);
+copyFileSync(
+  "node_modules/@met4citizen/headaudio/dist/model-en-mixed.bin",
+  "public/ocr/mouth.bin",
+);
+copyFileSync(
+  "node_modules/@met4citizen/headaudio/LICENSE",
+  "public/ocr/HeadAudio-LICENSE.txt",
+);

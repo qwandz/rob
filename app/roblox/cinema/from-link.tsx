@@ -12,6 +12,7 @@ export function FromLink({
   disabled: boolean;
 }) {
   const [url, input] = useState(""),
+    [faces, setFaces] = useState(false),
     [file, choose] = useState<File>(),
     [phase, status] = useState(""),
     [error, fail] = useState(""),
@@ -36,8 +37,11 @@ export function FromLink({
       let result: Outline & { night: boolean };
       if (file) {
         status("Reading frames…");
-        const frames = await inspect(file, signal, (n) =>
-          status("Inspecting frames · " + n + "%"),
+        const frames = await inspect(
+          file,
+          signal,
+          (n) => status("Inspecting frames · " + n + "%"),
+          faces,
         );
         result = {
           title: file.name.replace(/\.[^.]*$/, "").slice(0, 62) || "New cut",
@@ -124,6 +128,19 @@ export function FromLink({
         />
       </label>
       {file && (
+        <label>
+          <input
+            style={{ width: "auto" }}
+            type="checkbox"
+            disabled={busy}
+            checked={faces}
+            onChange={(e) => setFaces(e.target.checked)}
+          />{" "}
+          Face framing · downloads MediaPipe locally. Best with human faces.
+          Uses motion if no faces are found.
+        </label>
+      )}
+      {file && (
         <button type="button" disabled={busy} onClick={() => choose(undefined)}>
           Remove {file.name}
         </button>
@@ -131,7 +148,7 @@ export function FromLink({
       <p>
         {file
           ? "Local mode estimates cuts, lighting and framing from the first 60 seconds. It creates a silent-acting timing template with studio music, without dialogue. Your file stays on this device."
-          : "The studio adapts the timing to its rooftop set with new dialogue. Lines without matching voice recordings stay captioned."}
+          : "The studio adapts the timing to its rooftop set with new dialogue. Enable local voices to read new lines."}
       </p>
       <p>Cast · {names.join(" & ")}. Source images and sound are excluded.</p>
       <button

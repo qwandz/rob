@@ -6,6 +6,7 @@ export type Sample = {
   light: number;
   center: number;
   side: number;
+  framing?: Shot["camera"];
 };
 export function sample(
   time: number,
@@ -74,16 +75,19 @@ export function segment(
       Math.max(1, frames.length - 1);
     const side = frames.reduce((v, s) => v + s.side, 0) / frames.length;
     const center = frames.reduce((v, s) => v + s.center, 0) / frames.length;
+    const faces = frames.flatMap((f) => (f.framing ? [f.framing] : []));
     const camera =
-      motion > 17
-        ? "Track"
-        : side < -0.085
-          ? "Left"
-          : side > 0.085
-            ? "Right"
-            : center > 0.58
-              ? "Two shot"
-              : "Wide";
+      faces.length >= Math.ceil(frames.length / 2)
+        ? faces[Math.floor(faces.length / 2)]
+        : motion > 17
+          ? "Track"
+          : side < -0.085
+            ? "Left"
+            : side > 0.085
+              ? "Right"
+              : center > 0.58
+                ? "Two shot"
+                : "Wide";
     return {
       seconds: Math.round((end - start) * 100) / 100,
       camera,
@@ -97,10 +101,47 @@ export function segment(
     night: samples.reduce((n, s) => n + s.light, 0) / samples.length < 93,
   };
 }
+type Box = { originX: number; width: number };
+export function framing(
+  boxes: Box[],
+  width: number,
+): Shot["camera"] | undefined {
+  if (!boxes.length || !width) return;
+  if (boxes.length >= 2) return "Two shot";
+  const b = boxes[0];
+  if (b.width / width < 0.14) return "Wide";
+  const center = (b.originX + b.width / 2) / width;
+  if (Math.abs(center - 0.5) < 0.04) return;
+  return center < 0.5 ? "Left" : "Right";
+}
+type Detector = {
+  detect(v: HTMLVideoElement): { detections: { boundingBox?: Box }[] };
+  close(): void;
+};
+async function loadDetector(): Promise<Detector> {
+  const root =
+    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304";
+  const path = root + "/vision_bundle.mjs";
+  const { FilesetResolver, FaceDetector } = await import(
+    /* webpackIgnore: true */ path
+  );
+  return FaceDetector.createFromOptions(
+    await FilesetResolver.forVisionTasks(root + "/wasm"),
+    {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+      },
+      runningMode: "IMAGE",
+      minDetectionConfidence: 0.65,
+    },
+  );
+}
 export async function inspect(
   file: File,
   signal: AbortSignal,
   progress: (n: number) => void,
+  useFaces = false,
 ) {
   const video = document.createElement("video"),
     url = URL.createObjectURL(file);
@@ -135,6 +176,7 @@ export async function inspect(
       }
     });
   }
+  let detector: Detector | undefined;
   try {
     await wait("loadeddata", () => {
       video.src = url;
@@ -142,6 +184,15 @@ export async function inspect(
     const duration = Math.min(60, Math.round(video.duration * 100) / 100);
     if (!Number.isFinite(video.duration) || duration < 0.5)
       throw Error("Use a video with a known duration.");
+    if (useFaces) {
+      try {
+        detector = await loadDetector();
+      } catch {
+        throw Error(
+          "Face model unavailable. Untick face framing to use motion analysis.",
+        );
+      }
+    }
     const c = document.createElement("canvas");
     c.width = 24;
     c.height = 40;
@@ -156,12 +207,21 @@ export async function inspect(
         });
       ctx.drawImage(video, 0, 0, 24, 40);
       const pixels = ctx.getImageData(0, 0, 24, 40).data;
-      samples.push(sample(time, pixels, last));
+      const frame = sample(time, pixels, last);
+      if (detector)
+        frame.framing = framing(
+          detector
+            .detect(video)
+            .detections.flatMap((d) => (d.boundingBox ? [d.boundingBox] : [])),
+          video.videoWidth,
+        );
+      samples.push(frame);
       last = pixels;
       progress(Math.round((100 * time) / duration));
     }
     return segment(samples, duration);
   } finally {
+    detector?.close();
     video.removeAttribute("src");
     video.load();
     URL.revokeObjectURL(url);

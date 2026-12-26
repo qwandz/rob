@@ -1,5 +1,6 @@
 "use client";
 import { FromLink } from "./roblox/cinema/from-link";
+import { needsVoice, voiceShots } from "./roblox/cinema/voices";
 import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
 import { Finished, Prompt } from "./roblox/cinema/prompt";
 import { lighting, type Outline } from "./roblox/cinema/outline";
@@ -143,6 +144,8 @@ export default function Studio() {
     [dirty, B] = useState(false),
     [time, H] = useState(0),
     [playing, P] = useState(false),
+    [voiceStage, stage] = useState(""),
+    [speak, setSpeak] = useState(false),
     [busy, G] = useState<number>(),
     [audio, A] = useState<Awaited<ReturnType<typeof mix>>>(),
     [brief, J] = useState(""),
@@ -336,7 +339,14 @@ export default function Studio() {
   }
   function patch(x: Partial<Shot>) {
     const list = shots.slice();
-    list[index] = { ...shot, ...x };
+    list[index] = {
+      ...shot,
+      ...x,
+      ...("voice" in x ? { cues: undefined } : {}),
+      ...(shot.cues && x.speaker && shot.speaker !== x.speaker
+        ? { voice: undefined, cues: undefined }
+        : {}),
+    };
     arrange(list, index);
   }
   function insert(s: Shot) {
@@ -391,6 +401,35 @@ export default function Studio() {
       24,
     );
   }
+  useEffect(() => {
+    try {
+      setSpeak(localStorage.getItem("rob-voice") === "1");
+    } catch {}
+  }, []);
+  async function dub() {
+    const ctrl = (abort.current = new AbortController());
+    stop();
+    G(0);
+    setSaving(true);
+    try {
+      const copy = shots.map((s) => ({ ...s }));
+      const left = await voiceShots(copy, ctrl.signal, stage);
+      ctrl.signal.throwIfAborted();
+      if (copy.filter(needsVoice).length < shots.filter(needsVoice).length)
+        arrange(copy, index);
+      M(
+        left
+          ? left +
+              " lines still captioned. Check model access or allow more shot time."
+          : "Voices ready. Play to check timing.",
+      );
+    } catch {
+      M("Voice generation cancelled.");
+    } finally {
+      G(undefined);
+      setSaving(false);
+    }
+  }
   async function autoRender(item: Draft) {
     const ctrl = (abort.current = new AbortController());
     setSaving(true);
@@ -398,6 +437,9 @@ export default function Studio() {
     M("");
     let saved = false;
     try {
+      const missing = speak
+        ? await voiceShots(item.film.shots, ctrl.signal, stage)
+        : 0;
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
       try {
@@ -428,7 +470,10 @@ export default function Studio() {
       go("Preview");
       M(
         saved && stored
-          ? "Draft and video saved in this browser."
+          ? missing
+            ? missing +
+              " lines remain captioned. Check model access or shot length in Scenes."
+            : "Draft and video saved in this browser."
           : "Storage incomplete. Download the video before leaving.",
       );
     } catch (e) {
@@ -723,6 +768,7 @@ export default function Studio() {
                   list[index] = {
                     ...shot,
                     line: s.line,
+                    cues: s.cues,
                     voice: s.voice,
                     sample: s.sample,
                     speaker: s.speaker,
@@ -825,7 +871,7 @@ export default function Studio() {
     <div className="lo">
       {busy !== undefined && (
         <div className="curtain">
-          <h2>Rendering · {busy}%</h2>
+          <h2>{voiceStage || "Rendering · " + busy + "%"}</h2>
           <button onClick={() => abort.current?.abort()}>Cancel</button>
         </div>
       )}
@@ -996,6 +1042,28 @@ export default function Studio() {
                 {shots.map((s, i) => (
                   <button
                     key={i}
+                    draggable={!saving}
+                    title="Drag to reorder"
+                    onDragStart={(e) =>
+                      e.dataTransfer.setData("application/rob-shot", String(i))
+                    }
+                    onDragOver={(e) => {
+                      if (e.dataTransfer.types.includes("application/rob-shot"))
+                        e.preventDefault();
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const data = e.dataTransfer.getData(
+                        "application/rob-shot",
+                      );
+                      if (!data || saving) return;
+                      const from = Number(data);
+                      if (!Number.isInteger(from) || !shots[from] || from === i)
+                        return;
+                      const list = shots.slice();
+                      list.splice(i, 0, list.splice(from, 1)[0]);
+                      arrange(list, i);
+                    }}
                     aria-pressed={index === i}
                     onClick={() => {
                       jump(total(shots.slice(0, i)));
@@ -1213,6 +1281,12 @@ export default function Studio() {
                           : "Caption only")}{" "}
                       · Editing text detaches audio.
                     </p>
+                    {shots.some(needsVoice) && (
+                      <button onClick={dub} disabled={saving}>
+                        Voice missing lines · local English model (large
+                        download)
+                      </button>
+                    )}
                     <RecordLine
                       key={index}
                       seconds={shot.seconds}
@@ -1302,6 +1376,15 @@ export default function Studio() {
                 {inspector === "Theme" && (
                   <>
                     <h2>Environment</h2>
+                    <label>
+                      <input
+                        style={{ width: "auto" }}
+                        type="checkbox"
+                        checked={f.glow !== false}
+                        onChange={(e) => update({ glow: e.target.checked })}
+                      />{" "}
+                      Soft glow & vignette
+                    </label>
                     <label>
                       Lighting
                       <select
@@ -1767,6 +1850,27 @@ export default function Studio() {
                     <p>
                       Cast · {(previous ?? pilot).film.names.join(" & ")}{" "}
                       {previous ? "from your latest episode" : ""}
+                    </p>
+                    <label>
+                      <input
+                        style={{ width: "auto" }}
+                        type="checkbox"
+                        checked={speak}
+                        onChange={(e) => {
+                          setSpeak(e.target.checked);
+                          try {
+                            localStorage.setItem(
+                              "rob-voice",
+                              e.target.checked ? "1" : "0",
+                            );
+                          } catch {}
+                        }}
+                      />{" "}
+                      Voice new lines locally · English
+                    </label>
+                    <p>
+                      Large model download on first use. Keeps existing takes.
+                      Unavailable or overlong lines stay captioned.
                     </p>
                     {linkMode ? (
                       <FromLink

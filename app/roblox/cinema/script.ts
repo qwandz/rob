@@ -30,12 +30,17 @@ const beat = z.object({
 export const filmSchema = z
   .object({ title: line.min(1), shots: z.array(beat).min(2).max(20) })
   .refine((v) => total(v.shots) <= 60);
-export type Shot = z.infer<typeof beat> & { voice?: File; sample?: number };
+export type Shot = z.infer<typeof beat> & {
+  cues?: { at: number; shape: string }[];
+  voice?: File;
+  sample?: number;
+};
 export type Film = {
   shots: Shot[];
   names: string[];
   volume: number;
   sky: string;
+  glow?: boolean;
 };
 export const total = (shots: Shot[]) =>
   Math.round(shots.reduce((n, s) => n + s.seconds, 0) * 100) / 100;

@@ -1,3 +1,4 @@
+import { classify } from "./mouth";
 import { wave } from "../../mixer";
 import { rooftop, total, type Film } from "./script";
 let clips: Promise<AudioBuffer> | undefined;
@@ -7,7 +8,9 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     Math.round(total(f.shots) * 48000),
     48000,
   );
-  const lips = new Float32Array(Math.ceil(total(f.shots) * 30));
+  const lips = Object.assign(new Float32Array(Math.ceil(total(f.shots) * 30)), {
+    shapes: [] as string[],
+  });
   const decode = async (file: Blob) =>
     ctx.decodeAudioData(await file.arrayBuffer());
   function play(
@@ -49,7 +52,19 @@ export async function mix(f: Film, music?: Blob, level = 18) {
       );
       play(buffer, start, offset, length, f.volume);
       const data = buffer.getChannelData(0);
+      const cues = shot.cues?.length
+        ? shot.cues
+        : await classify(
+            data.subarray(
+              Math.round(offset * 48000),
+              Math.round((offset + length) * 48000),
+            ),
+          ).catch(() => []);
+      let point = -1;
       for (let i = 0; i < length * 30; i++) {
+        while (point + 1 < cues.length && cues[point + 1].at <= i / 30) point++;
+        if (point >= 0 && i / 30 - cues[point].at < 0.22)
+          lips.shapes[Math.floor(start * 30) + i] = cues[point].shape;
         let peak = 0;
         for (let j = 0; j < 1600; j += 8)
           peak = Math.max(

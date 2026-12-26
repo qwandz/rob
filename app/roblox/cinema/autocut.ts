@@ -13,7 +13,14 @@ export function voiceMatch(shot: Shot, library: Shot[]) {
       words(s.line) === words(shot.line) &&
       s.seconds <= shot.seconds,
   );
-  return take ? { ...shot, voice: take.voice, sample: take.sample } : shot;
+  return take
+    ? {
+        ...shot,
+        ...(take.cues ? { cues: take.cues } : {}),
+        voice: take.voice,
+        sample: take.sample,
+      }
+    : shot;
 }
 export function scoreFor(text: string) {
   if (/no music|without music|silent/i.test(text)) return null;

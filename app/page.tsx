@@ -1,4 +1,5 @@
 "use client";
+import { FromLink } from "./roblox/cinema/from-link";
 import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
 import { Finished, Prompt } from "./roblox/cinema/prompt";
 import { lighting, type Outline } from "./roblox/cinema/outline";
@@ -130,6 +131,7 @@ export default function Studio() {
   }
 
   const [finished, showFilm] = useState<{ blob: Blob; item: Draft }>();
+  const [linkMode, link] = useState(false);
   const [guided, guide] = useState(false);
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
@@ -495,6 +497,7 @@ export default function Studio() {
     s.toLowerCase().includes(query.trim().toLowerCase());
   function fresh(seriesName = selectedSeries) {
     selectSeries(seriesName);
+    link(false);
     guide(true);
     setEpisodeName("");
     setSource(films.some((x) => x.series === seriesName) ? "reuse" : "blank");
@@ -525,7 +528,7 @@ export default function Studio() {
     }
   }
   const previous = films.find((x) => x.series === selectedSeries);
-  async function begin(plan?: Outline, text = "") {
+  async function begin(plan?: Outline, text = "", reference?: string) {
     if (
       !plan &&
       (!episodeName.trim() || (dirty && !confirm("Discard unsaved changes?")))
@@ -541,6 +544,7 @@ export default function Studio() {
     );
     if (plan) {
       item.prompt = text;
+      item.reference = reference;
       const takes = [...dialogue.map((x) => x.shot), ...pool.map((x) => x.s)];
       item.film.shots = plan.shots.map((s) => voiceMatch(s, takes));
       item.film.sky = lighting(text, item.film.sky);
@@ -1457,6 +1461,15 @@ export default function Studio() {
                   </small>
                   <h2>{finished.item.title}</h2>
                   <p>{finished.item.prompt}</p>
+                  {finished.item.reference && (
+                    <a
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      href={finished.item.reference}
+                    >
+                      View reference ↗
+                    </a>
+                  )}
                   <button
                     className="primary"
                     onClick={() => download(finished.blob, finished.item.title)}
@@ -1693,16 +1706,33 @@ export default function Studio() {
                   <div className="source-options modes">
                     <button
                       type="button"
-                      aria-pressed={guided}
-                      onClick={() => guide(true)}
+                      aria-pressed={guided && !linkMode}
+                      onClick={() => {
+                        link(false);
+                        guide(true);
+                      }}
                     >
                       <b>Prompt an episode</b>
                       <span>Describe your idea. Get a finished video.</span>
                     </button>
                     <button
                       type="button"
+                      aria-pressed={linkMode}
+                      onClick={() => {
+                        link(true);
+                        guide(true);
+                      }}
+                    >
+                      <b>From a link</b>
+                      <span>Use a YouTube Short or TikTok as inspiration.</span>
+                    </button>
+                    <button
+                      type="button"
                       aria-pressed={!guided}
-                      onClick={() => guide(false)}
+                      onClick={() => {
+                        link(false);
+                        guide(false);
+                      }}
                     >
                       <b>Build manually</b>
                       <span>Pick your cast, setting and scenes yourself.</span>
@@ -1738,12 +1768,21 @@ export default function Studio() {
                       Cast · {(previous ?? pilot).film.names.join(" & ")}{" "}
                       {previous ? "from your latest episode" : ""}
                     </p>
-                    <Prompt
-                      key={selectedSeries}
-                      names={(previous ?? pilot).film.names}
-                      disabled={!ready || saving}
-                      accept={begin}
-                    />
+                    {linkMode ? (
+                      <FromLink
+                        names={(previous ?? pilot).film.names}
+                        accept={begin}
+                        disabled={!ready || saving}
+                        key={selectedSeries}
+                      />
+                    ) : (
+                      <Prompt
+                        key={selectedSeries}
+                        names={(previous ?? pilot).film.names}
+                        disabled={!ready || saving}
+                        accept={begin}
+                      />
+                    )}
                   </div>
                   {!guided && (
                     <>

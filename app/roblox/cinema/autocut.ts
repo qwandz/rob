@@ -17,8 +17,9 @@ export function voiceMatch(shot: Shot, library: Shot[]) {
 }
 export function scoreFor(text: string) {
   if (/no music|without music|silent/i.test(text)) return null;
-  if (/scary|ghost|horror|creepy|haunt/i.test(text)) return "dread";
-  if (/night|misses|sad|alone|goodbye|lost/i.test(text)) return "night";
+  if (/scary|ghost|horror|creepy|haunt|suspense/i.test(text)) return "dread";
+  if (/night|misses|sad|alone|goodbye|lost|loss|farewell/i.test(text))
+    return "night";
   return "music";
 }
 export async function soundtrack(

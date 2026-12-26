@@ -1375,3 +1375,8 @@ body:has(.lo) .club {
   gap: 14px;
   overflow-wrap: anywhere;
 }
+@media (min-width: 650px) {
+  .lo .modes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

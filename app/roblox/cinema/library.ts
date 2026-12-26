@@ -5,6 +5,7 @@ import type { Song } from "../episode";
 // Keep the existing film/track/video store formats compatible with old drafts.
 export type Draft = {
   prompt?: string;
+  reference?: string;
   id: string;
   title: string;
   series: string;

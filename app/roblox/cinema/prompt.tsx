@@ -172,24 +172,41 @@ export function Prompt({
 }
 export function Finished({ blob }: { blob: Blob }) {
   const [url, set] = useState("");
+  const [muted, markMuted] = useState(false);
   useEffect(() => {
     const src = URL.createObjectURL(blob);
     set(src);
     return () => URL.revokeObjectURL(src);
   }, [blob]);
   return url ? (
-    <video
-      src={url}
-      playsInline
-      controls
-      autoPlay
-      onLoadedData={(e) => {
-        const v = e.currentTarget;
-        v.play().catch(() => {
-          v.muted = true;
-          v.play().catch(() => {});
-        });
-      }}
-    />
+    <div className="watch-player">
+      <video
+        onVolumeChange={(e) => markMuted(e.currentTarget.muted)}
+        src={url}
+        playsInline
+        controls
+        autoPlay
+        onLoadedData={(e) => {
+          const v = e.currentTarget;
+          v.play().catch(() => {
+            v.muted = true;
+            v.play().catch(() => {});
+          });
+        }}
+      />
+      {muted && (
+        <button
+          type="button"
+          onClick={(e) => {
+            const video =
+              e.currentTarget.parentElement!.querySelector("video")!;
+            video.muted = false;
+            void video.play().catch(() => {});
+          }}
+        >
+          Tap for sound
+        </button>
+      )}
+    </div>
   ) : null;
 }

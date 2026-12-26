@@ -6,7 +6,7 @@ export function rooftopScene(canvas, hd, models) {
       antialias: true,
       preserveDrawingBuffer: true,
     }),
-    k = hd ? 2 : 1;
+    k = hd === 1080 ? 3 : hd ? 2 : 1;
   canvas.width = 360 * k;
   canvas.height = 640 * k;
   R.setSize(canvas.width, canvas.height, false);
@@ -601,6 +601,7 @@ export function rooftopScene(canvas, hd, models) {
     bulbs.visible = memory;
     memorial.visible = cold && !assets.set;
     assets.set?.draw(t, shot, 0);
+    const embrace = shot.blocking?.action === "hug" ? E(u, 0, 0.54) : 0;
     const cuddle =
         mood === "Lean in" || shot.blocking?.action === "hug"
           ? E(u, 0, 0.44)
@@ -641,6 +642,13 @@ export function rooftopScene(canvas, hd, models) {
         x += s * 2.8 * (1 - E(u, 0, 0.85));
       if (move === "leave") x += s * 6 * E(u, 0, 1);
       x += dance * 0.18;
+      const bend = move === "find" ? E(u, 0, 0.24) * (1 - E(u, 0.31, 0.78)) : 0;
+      const flinch = move === "startle" ? sin(pi * u) * Math.exp(-u * 2) : 0;
+      x +=
+        s *
+        (0.46 * flinch -
+          0.23 * bend +
+          0.54 * (1 - embrace) * (shot.blocking?.action === "hug" ? 1 : 0));
       a.root.position.set(
         x,
         jump * 1.18 + Math.abs(stride) * 0.14 + Math.abs(dance) * 0.11,
@@ -654,7 +662,9 @@ export function rooftopScene(canvas, hd, models) {
         0.027 * sin(mt * 3.1 + i) +
         y +
         (m ? 0.055 * walk * Math.abs(sin(mt * 6)) : 0);
-      a.body.rotation.z = s * lean * 0.062 + dance * 0.16;
+      a.body.position.y -= bend * 0.61;
+      a.root.rotation.y -= s * (embrace * 0.4 + bend * 0.28);
+      a.body.rotation.z = -s * bend * 0.2 + s * lean * 0.062 + dance * 0.16;
       a.neck.rotation.set(
         (m ? -0.066 : 0.07) +
           0.03 * cos(4 * mt) +
@@ -674,6 +684,11 @@ export function rooftopScene(canvas, hd, models) {
         a.neck.rotation.x -= 0.26 * accent;
         a.body.rotation.x = -0.13 * accent;
       } else a.body.rotation.x = 0;
+      a.body.rotation.x += bend * 0.42;
+      if (move === "cry") {
+        a.body.rotation.x += 0.16 * accent;
+        a.neck.rotation.x += 0.13 * accent + 0.045 * sin(16 * u);
+      }
       a.neck.rotation.x += 0.319 * shy;
       a.neck.rotation.z += s * 0.135 * shy;
       a.neck.rotation.y += s * 0.39 * shy;
@@ -752,6 +767,18 @@ export function rooftopScene(canvas, hd, models) {
           a.arms[j].rotation.x = -0.38 - 0.9 * lift;
           a.arms[j].rotation.z = -q * 0.51;
         }
+        if (embrace) {
+          const arm = a.arms[j].rotation;
+          arm.x += (-1.36 - arm.x) * embrace;
+          arm.z += (q * (inner ? -0.72 : 0.3) - arm.z) * embrace;
+        }
+        if (move === "cry" && !inner) {
+          a.arms[j].rotation.x -= 2.27 * accent;
+          a.arms[j].rotation.z -= q * 0.32 * accent;
+        }
+        if (move === "startle") a.arms[j].rotation.z += q * 1.32 * flinch;
+        if (speaking && !inner && !embrace && !reach && move !== "cry")
+          a.arms[j].rotation.x -= 0.68 * accent;
         a.arms[j].rotation.x += q * stride * 0.96;
         a.arms[j].rotation.z +=
           q *
@@ -799,7 +826,14 @@ export function rooftopScene(canvas, hd, models) {
       C.fov = fov;
       C.updateProjectionMatrix();
     }
-    if (item && camera === "Two shot") {
+    if (cue?.action === "hug") {
+      cam(
+        [1.8 - 3.1 * u, 3.82 - 0.54 * u, 8.75 - 2.6 * embrace],
+        [0, 2.48 + 0.37 * embrace, 0],
+        53,
+        -0.026 * sin(pi * u),
+      );
+    } else if (item && camera === "Two shot") {
       const h = item.position.y;
       const close = cue.action === "give" ? sin(pi * u) : 1 - E(u, 0.3, 0.94);
       cam(
@@ -816,16 +850,16 @@ export function rooftopScene(canvas, hd, models) {
       );
     else if (camera === "Left" && !cold)
       cam(
-        [1.76 - 0.85 * u, 3.41, 4.18 - 0.89 * u],
-        [-1.06, 3.1, 0.24],
-        38,
+        [0.04 - 0.65 * u, 3.36, 6.25 - 0.65 * u],
+        [-1.04, 2.93, 0.18],
+        46,
         -0.02,
       );
     else if (camera === "Right")
       cam(
-        [-1.27 + 0.82 * u, 3.45, 4.45 - 0.82 * u],
-        [1.08, 3.15, 0.25],
-        37,
+        [-0.12 + 0.63 * u, 3.35, 6.25 - 0.65 * u],
+        [1.04, 2.93, 0.18],
+        46,
         -0.015,
       );
     else if (camera === "Flowers" && cold)
@@ -872,7 +906,7 @@ export function rooftopScene(canvas, hd, models) {
       if (lines[i] && ctx.measureText(next).width > 278) lines.push(word);
       else lines[i] = next;
     }
-    ctx.translate(169, mood === "Title" ? 320 : 407);
+    ctx.translate(169, mood === "Title" ? 320 : 468);
     ctx.scale(1, 0.87 + 0.13 * E(u, 0, 0.08));
     lines.forEach((line, i) => {
       const y = 23 * (i - (lines.length - 1) / 2);

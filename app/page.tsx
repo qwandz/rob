@@ -153,7 +153,9 @@ export default function Studio() {
     [time, H] = useState(0),
     [playing, P] = useState(false),
     [voiceStage, stage] = useState(""),
-    [speak, setSpeak] = useState(false),
+    [speak, setSpeak] = useState(true),
+    [neural, setNeural] = useState(false),
+    [fullHD, chooseHD] = useState(false),
     [busy, G] = useState<number>(),
     [audio, A] = useState<Awaited<ReturnType<typeof mix>>>(),
     [brief, J] = useState(""),
@@ -427,12 +429,13 @@ export default function Studio() {
         ctrl.signal,
         G,
         (c) => {
-          const r = rooftopScene(c, true, item.cast);
+          const r = rooftopScene(c, item.fullHD ? 1080 : true, item.cast);
           r.attach(assets);
           attached = true;
           return { ...r, draw: (t) => r.draw(t, item.film, track.lips) };
         },
         24,
+        !!item.fullHD,
       );
     } finally {
       if (!attached) Object.values(assets).forEach((a) => a.dispose());
@@ -440,7 +443,7 @@ export default function Studio() {
   }
   useEffect(() => {
     try {
-      setSpeak(localStorage.getItem("rob-voice") === "1");
+      setSpeak(localStorage.getItem("rob-voice") !== "0");
     } catch {}
   }, []);
   async function dub() {
@@ -475,7 +478,7 @@ export default function Studio() {
     let saved = false;
     try {
       const missing = speak
-        ? await voiceShots(item.film.shots, ctrl.signal, stage)
+        ? await voiceShots(item.film.shots, ctrl.signal, stage, neural)
         : 0;
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
@@ -485,6 +488,18 @@ export default function Studio() {
         F((old) => [item, ...old]);
       } catch {
         /* A full library should not prevent a download. */
+      }
+      if (missing) {
+        D(item);
+        B(!saved);
+        H(0);
+        setInspector("Shot");
+        go("Edit");
+        M(
+          missing +
+            " lines could not be voiced. Check the connection or lengthen those shots. Export paused to avoid missing dialogue.",
+        );
+        return;
       }
       const track = await mix(item.film, item.song?.file, item.level);
       ctrl.signal.throwIfAborted();
@@ -507,10 +522,7 @@ export default function Studio() {
       go("Preview");
       M(
         saved && stored
-          ? missing
-            ? missing +
-              " lines remain captioned. Check model access or shot length in Scenes."
-            : "Draft and video saved in this browser."
+          ? "Draft and video saved in this browser."
           : "Storage incomplete. Download the video before leaving.",
       );
     } catch (e) {
@@ -626,6 +638,12 @@ export default function Studio() {
       previous,
     );
     if (plan) {
+      if (
+        item.level === 18 &&
+        (!item.song || item.song.id.startsWith("studio-score-"))
+      )
+        item.level = 64;
+      item.fullHD = fullHD;
       item.prompt = text;
       item.reference = reference;
       const takes = [...dialogue.map((x) => x.shot), ...pool.map((x) => x.s)];
@@ -1034,7 +1052,9 @@ export default function Studio() {
                   {library
                     ? "Search by name, character, mood, camera or spoken words."
                     : tab === "Preview"
-                      ? "Finished video · 720 × 1280"
+                      ? finished?.item.fullHD
+                        ? "Finished video · 1080 × 1920"
+                        : "Finished video · 720 × 1280"
                       : tab === "Home"
                         ? "Pick up where you left off or start a new story."
                         : tab === "Series"
@@ -1130,7 +1150,7 @@ export default function Studio() {
                   <div className="preview-label">
                     <span>PREVIEW</span>
                     <span>
-                      9:16 · 720 × 1280{" "}
+                      9:16 · {d.fullHD ? "1080 × 1920" : "720 × 1280"}{" "}
                       <button
                         className="text-button"
                         onClick={(e) => {
@@ -1219,6 +1239,15 @@ export default function Studio() {
                 {inspector === "Review" && (
                   <div className="checklist">
                     <h2>{d.title}</h2>
+                    <label>
+                      <input
+                        style={{ width: "auto" }}
+                        type="checkbox"
+                        checked={!!d.fullHD}
+                        onChange={(e) => change({ fullHD: e.target.checked })}
+                      />{" "}
+                      Full HD · 1080 × 1920 (slower)
+                    </label>
                     <p>
                       {d.series} · {duration}s · 9:16
                     </p>
@@ -1427,8 +1456,7 @@ export default function Studio() {
                     </p>
                     {shots.some(needsVoice) && (
                       <button onClick={dub} disabled={saving}>
-                        Voice missing lines · local English model (large
-                        download)
+                        Voice missing lines · compact English voices
                       </button>
                     )}
                     <RecordLine
@@ -1723,6 +1751,17 @@ export default function Studio() {
                   </small>
                   <h2>{finished.item.title}</h2>
                   <p>{finished.item.prompt}</p>
+                  <small>
+                    {
+                      finished.item.film.shots.filter(
+                        (s) => s.voice || s.sample !== undefined,
+                      ).length
+                    }{" "}
+                    voice clips ·{" "}
+                    {finished.item.song
+                      ? "Music " + finished.item.level + "%"
+                      : "No music"}
+                  </small>
                   {finished.item.reference && (
                     <a
                       target="_blank"
@@ -2048,9 +2087,33 @@ export default function Studio() {
                       Voice new lines locally · English
                     </label>
                     <p>
-                      Large model download on first use. Keeps existing takes.
-                      Unavailable or overlong lines stay captioned.
+                      Compact English voices · 21 MB on first use. Keeps
+                      existing recordings.
                     </p>
+                    {speak && (
+                      <details>
+                        <summary>Voice quality</summary>
+                        <label>
+                          <input
+                            type="checkbox"
+                            style={{ width: "auto" }}
+                            checked={neural}
+                            onChange={(e) => setNeural(e.target.checked)}
+                          />{" "}
+                          Try neural voices first · large download, compact
+                          fallback
+                        </label>
+                      </details>
+                    )}
+                    <label>
+                      <input
+                        style={{ width: "auto" }}
+                        type="checkbox"
+                        checked={fullHD}
+                        onChange={(e) => chooseHD(e.target.checked)}
+                      />{" "}
+                      Full HD · 1080 × 1920 (slower)
+                    </label>
                     {linkMode ? (
                       <FromLink
                         names={(previous ?? pilot).film.names}

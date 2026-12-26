@@ -19,11 +19,31 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     offset: number,
     length: number,
     volume: number,
+    musicBed = false,
   ) {
     const src = ctx.createBufferSource(),
       gain = ctx.createGain();
     src.buffer = buffer;
-    gain.gain.value = volume / 100;
+    // One constant gain per take or score. Dialogue never changes the music level.
+    const plane = buffer.getChannelData(0);
+    const end = Math.min(
+      plane.length,
+      Math.floor((offset + length) * buffer.sampleRate),
+    );
+    let sum = 0,
+      n = 0;
+    for (let i = Math.floor(offset * buffer.sampleRate); i < end; i += 4) {
+      sum += plane[i] ** 2;
+      n++;
+    }
+    const rms = Math.sqrt(sum / Math.max(1, n));
+    gain.gain.value =
+      (volume / 100) *
+      Math.min(
+        musicBed ? 4 : 6,
+        (musicBed ? 0.078 : 0.145) / Math.max(0.001, rms),
+      );
+    src.loop = musicBed;
     src.connect(gain).connect(ctx.destination);
     src.start(start, offset, length);
   }
@@ -76,11 +96,11 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     }
     start += shot.seconds;
   }
-  if (music) play(await decode(music), 0, 0, start, level);
+  if (music) play(await decode(music), 0, 0, start, level, true);
   const out = await ctx.startRendering();
   for (let i = 0; i < 2; i++) {
     const a = out.getChannelData(i);
-    for (let j = 0; j < a.length; j++) a[j] = Math.min(1, Math.max(-1, a[j]));
+    for (let j = 0; j < a.length; j++) a[j] = Math.tanh(a[j]);
   }
   return { lips, file: wave(out) };
 }

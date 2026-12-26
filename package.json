@@ -12,6 +12,8 @@
     "predev": "node prepare-ocr.mjs"
   },
   "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@echogarden/flite-wasi": "0.1.1",
     "@met4citizen/headaudio": "1.1.0",
     "@pixiv/three-vrm": "3.7.0",
     "@pixiv/three-vrm-animation": "3.7.0",

@@ -142,6 +142,21 @@ export function direct(text: string, names: string[]) {
                     : "Check the tag.",
           );
       } else if (action === "give") {
+        if (
+          (previous?.action === "find" && previous.prop === prop) ||
+          /\bback\b/i.test(beat.line)
+        ) {
+          shots[shots.length - 1].line = "";
+          reply(who, "Here. Still works.", "nod");
+          reply(
+            other,
+            prop === "phone"
+              ? "My last voicemail from Dad."
+              : "I can’t lose this.",
+            "look",
+          );
+          continue;
+        }
         reply(other, "This " + noun + "… for me?", "startle");
         reply(
           who,
@@ -166,9 +181,20 @@ export function direct(text: string, names: string[]) {
     } else if (action === "leave" && beats.length === 1)
       reply(other, names[who] + "? Wait…", "startle");
     else if (action === "cry" && solo === undefined)
-      reply(other, "Can I sit with you?");
-    else if (action === "hug") reply(who, "Just a little longer.");
-    else if (action === "dance" && beats.length === 1)
+      reply(
+        other,
+        beats[i + 1]?.blocking?.action === "hug"
+          ? "Come here."
+          : "Can I sit with you?",
+      );
+    else if (action === "hug") {
+      const last = shots.at(-1)!;
+      if (!last.line) {
+        last.speaker = who === 0 ? "Left" : "Right";
+        last.line = "Just a little longer.";
+        last.seconds = 3;
+      } else reply(who, "Just a little longer.");
+    } else if (action === "dance" && beats.length === 1)
       reply(who, "One more song?", "nod");
     else if (action === "jump" && beats.length === 1)
       reply(other, "How did you do that?", "startle");
@@ -183,13 +209,32 @@ export function direct(text: string, names: string[]) {
     (requested && requested < shots.length)
   )
     return plan;
-  if (requested && requested <= 60 && requested <= shots.length * 8)
+  if (requested && requested <= 60 && requested <= shots.length * 8) {
+    const weights = shots.map((s) =>
+      s.blocking?.action === "hug"
+        ? 3.5
+        : s.speaker === "Text"
+          ? 1.65
+          : Math.max(1.5, s.line.length / 11),
+    );
+    let spare = requested - shots.length;
+    const sum = weights.reduce((a, b) => a + b, 0);
     shots.forEach(
       (s, i) =>
-        (s.seconds =
-          Math.floor(requested / shots.length) +
-          Number(i < requested % shots.length)),
+        (s.seconds = Math.min(
+          8,
+          (100 + Math.floor(((spare * weights[i]) / sum) * 100)) / 100,
+        )),
     );
+    let rest = Math.round(
+      (requested - shots.reduce((a, s) => a + s.seconds, 0)) * 100,
+    );
+    for (let i = shots.length - 1; i >= 0 && rest > 0; i--) {
+      const n = Math.min(rest, Math.round((8 - shots[i].seconds) * 100));
+      shots[i].seconds = Math.round(shots[i].seconds * 100 + n) / 100;
+      rest -= n;
+    }
+  }
   const expanded = filmSchema.safeParse({ ...plan, shots });
   return expanded.success ? expanded.data : plan;
 }

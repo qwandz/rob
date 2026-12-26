@@ -18,3 +18,8 @@ copyFileSync(
   "node_modules/@met4citizen/headaudio/LICENSE",
   "public/ocr/HeadAudio-LICENSE.txt",
 );
+for (const file of ["flite.wasm", "COPYING"])
+  copyFileSync(
+    "node_modules/@echogarden/flite-wasi/" + file,
+    "public/ocr/" + file,
+  );

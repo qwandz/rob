@@ -23,7 +23,7 @@ export function needsVoice(s: Shot) {
     s.sample === undefined
   );
 }
-export async function voiceShots(
+async function neural(
   shots: Shot[],
   signal: AbortSignal,
   report: (msg: string) => void,
@@ -105,4 +105,26 @@ export async function voiceShots(
     report("");
   }
   return pending.filter(needsVoice).length;
+}
+
+export async function voiceShots(
+  shots: Shot[],
+  signal: AbortSignal,
+  report: (msg: string) => void,
+  preferNeural = false,
+) {
+  if (!shots.some(needsVoice)) return 0;
+  try {
+    if (preferNeural) await neural(shots, signal, report);
+    signal.throwIfAborted();
+    const pending = shots.filter(needsVoice);
+    if (pending.length)
+      await (await import("./speech")).builtin(pending, signal, report);
+    signal.throwIfAborted();
+  } catch {
+    signal.throwIfAborted();
+  } finally {
+    report("");
+  }
+  return shots.filter(needsVoice).length;
 }

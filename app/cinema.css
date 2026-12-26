@@ -1380,3 +1380,46 @@ body:has(.lo) .club {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+.lo .finished-film .watch-player {
+  position: relative;
+  width: min(100%, 42dvh);
+  max-width: 480px;
+}
+.lo .watch-player video {
+  width: 100%;
+  display: block;
+}
+.lo .watch-player button {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #191925ed;
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .lo .new-episode,
+  .lo .briefbox,
+  .lo .briefbox label,
+  .lo .finished-film > div,
+  .lo .desk {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .lo .briefbox {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lo .new-episode :is(select, input, textarea) {
+    font-size: 16px;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .lo .finished-film {
+    padding: 10px;
+    gap: 12px;
+  }
+  .lo .curtain h2 {
+    font-size: clamp(18px, 5vw, 26px);
+    text-align: center;
+  }
+}

@@ -36,8 +36,11 @@ export async function encode(
     dispose(): void;
   },
   fps = 30,
+  fullHD = false,
 ) {
-  const config = { width: 720, height: 1280, frameRate: fps, bitrate: 5000000 };
+  const config = fullHD
+    ? { width: 1080, height: 1920, frameRate: fps, bitrate: 10000000 }
+    : { width: 720, height: 1280, frameRate: fps, bitrate: 5000000 };
   const audioOptions = { numberOfChannels: 2, sampleRate: 48000 };
   const mp4 =
     (await canEncodeVideo("avc", config)) &&
@@ -47,7 +50,11 @@ export async function encode(
     (!(await canEncodeVideo("vp9", config)) ||
       (file && !(await canEncodeAudio("opus", audioOptions))))
   )
-    throw Error("Try Chrome with video encoding enabled.");
+    throw Error(
+      fullHD
+        ? "Full HD encoding unavailable. Select 720p in Review."
+        : "Try Chrome with video encoding enabled.",
+    );
   const output = new Output({
     format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(),
     target: new BufferTarget(),

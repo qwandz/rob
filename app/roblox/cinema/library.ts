@@ -5,6 +5,7 @@ import type { Song } from "../episode";
 
 // Keep the existing film/track/video store formats compatible with old drafts.
 export type Draft = {
+  fullHD?: boolean;
   stage?: Stage;
   prompt?: string;
   reference?: string;
@@ -75,7 +76,7 @@ export function createDraft(
       : film,
     stage: reuse?.stage,
     cast: reuse ? reuse.cast.map((c) => ({ ...c })) : actors(),
-    level: reuse?.level ?? 18,
+    level: reuse?.level ?? 64,
     song: reuse?.song,
   };
 }

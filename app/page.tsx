@@ -1,4 +1,6 @@
 "use client";
+import { Prompt } from "./roblox/cinema/prompt";
+import { lighting, type Outline } from "./roblox/cinema/outline";
 import { RecordLine } from "./roblox/record";
 import { useEffect, useRef, useState } from "react";
 import { createStore, values, set } from "idb-keyval";
@@ -126,6 +128,7 @@ export default function Studio() {
     }
   }
 
+  const [guided, guide] = useState(false);
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
     [videos, V] = useState<Video[]>([]),
@@ -431,6 +434,7 @@ export default function Studio() {
     s.toLowerCase().includes(query.trim().toLowerCase());
   function fresh(seriesName = selectedSeries) {
     selectSeries(seriesName);
+    guide(false);
     setEpisodeName("");
     setSource(films.some((x) => x.series === seriesName) ? "reuse" : "blank");
     go("New episode");
@@ -459,24 +463,33 @@ export default function Studio() {
       setSaving(false);
     }
   }
-  async function begin() {
-    if (!episodeName.trim() || (dirty && !confirm("Discard unsaved changes?")))
+  const previous = films.find((x) => x.series === selectedSeries);
+  async function begin(plan?: Outline, text = "") {
+    if (
+      (!plan && !episodeName.trim()) ||
+      (dirty && !confirm("Discard unsaved changes?"))
+    )
       return;
     const item = createDraft(
       uid(),
-      episodeName,
+      episodeName.trim() || plan?.title || "",
       selectedSeries,
       Date.now(),
-      source,
-      films.find((x) => x.series === selectedSeries),
+      plan ? (previous ? "reuse" : "blank") : source,
+      previous,
     );
+    if (plan) {
+      item.prompt = text;
+      item.film.shots = plan.shots;
+      item.film.sky = lighting(text, item.film.sky);
+    }
     setSaving(true);
     try {
       await put("films", item);
       D(item);
       B(false);
       H(0);
-      setInspector(source === "pilot" ? "Shot" : "Cast");
+      setInspector(plan || source === "pilot" ? "Shot" : "Cast");
       setAssetName("");
       await refresh();
       go("Edit");
@@ -1065,6 +1078,12 @@ export default function Studio() {
                 )}
                 {inspector === "Shot" && (
                   <>
+                    {d.prompt && (
+                      <details>
+                        <summary>Original prompt</summary>
+                        <p>{d.prompt}</p>
+                      </details>
+                    )}
                     <h2>Shot {index + 1}</h2>
                     {(
                       [
@@ -1579,10 +1598,27 @@ export default function Studio() {
                   className="assetform new-episode"
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void begin();
+                    if (!guided) void begin();
                   }}
                 >
-                  <div className="step-kicker">01 · Choose your series</div>
+                  <div className="source-options modes">
+                    <button
+                      type="button"
+                      aria-pressed={guided}
+                      onClick={() => guide(true)}
+                    >
+                      <b>Prompt an episode</b>
+                      <span>Describe your idea and preview the shots.</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={!guided}
+                      onClick={() => guide(false)}
+                    >
+                      <b>Build manually</b>
+                      <span>Pick your cast, setting and scenes yourself.</span>
+                    </button>
+                  </div>
                   <label>
                     Series
                     <select
@@ -1597,51 +1633,69 @@ export default function Studio() {
                       ))}
                     </select>
                   </label>
-                  <div className="step-kicker">02 · Name your episode</div>
+
                   <label>
-                    Episode title
+                    Episode title {guided ? "(optional)" : ""}
                     <input
                       value={episodeName}
-                      required
+                      required={!guided}
                       maxLength={62}
                       onChange={(e) => setEpisodeName(e.target.value)}
                       placeholder="Give your story a title"
                     />
                   </label>
-                  <div className="step-kicker">
-                    03 · Choose a starting point
+                  <div hidden={!guided}>
+                    <p>
+                      Cast · {(previous ?? pilot).film.names.join(" & ")}{" "}
+                      {previous ? "from your latest episode" : ""}
+                    </p>
+                    <Prompt
+                      key={selectedSeries}
+                      names={(previous ?? pilot).film.names}
+                      disabled={!ready || saving}
+                      accept={(plan, text) => void begin(plan, text)}
+                    />
                   </div>
-                  <div className="source-options">
-                    {(
-                      [
-                        ["blank", "Blank story", "An empty two-shot timeline"],
-                        [
-                          "reuse",
-                          "Reuse previous setup",
-                          "Keep the cast, theme and music; start a new story",
-                        ],
-                        [
-                          "pilot",
-                          "Remix the pilot",
-                          "Start with the See You Tomorrow storyboard",
-                        ],
-                      ] as const
-                    ).map(([id, name, desc]) => (
-                      <button
-                        type="button"
-                        key={id}
-                        disabled={
-                          id === "reuse" &&
-                          !films.some((f) => f.series === selectedSeries)
-                        }
-                        aria-pressed={source === id}
-                        onClick={() => setSource(id)}
-                      >
-                        <b>{name}</b>
-                        <span>{desc}</span>
-                      </button>
-                    ))}
-                  </div>
+                  {!guided && (
+                    <>
+                      <div className="step-kicker">Choose a starting point</div>
+                      <div className="source-options">
+                        {(
+                          [
+                            [
+                              "blank",
+                              "Blank story",
+                              "An empty two-shot timeline",
+                            ],
+                            [
+                              "reuse",
+                              "Reuse previous setup",
+                              "Keep the cast, theme and music; start a new story",
+                            ],
+                            [
+                              "pilot",
+                              "Remix the pilot",
+                              "Start with the See You Tomorrow storyboard",
+                            ],
+                          ] as const
+                        ).map(([id, name, desc]) => (
+                          <button
+                            type="button"
+                            key={id}
+                            disabled={
+                              id === "reuse" &&
+                              !films.some((f) => f.series === selectedSeries)
+                            }
+                            aria-pressed={source === id}
+                            onClick={() => setSource(id)}
+                          >
+                            <b>{name}</b>
+                            <span>{desc}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
                   <div className="card-actions">
                     <button
                       type="button"
@@ -1649,12 +1703,14 @@ export default function Studio() {
                     >
                       Cancel
                     </button>
-                    <button
-                      className="primary"
-                      disabled={!ready || !episodeName.trim() || saving}
-                    >
-                      Create & open editor →
-                    </button>
+                    {!guided && (
+                      <button
+                        className="primary"
+                        disabled={!ready || !episodeName.trim() || saving}
+                      >
+                        Create & open editor →
+                      </button>
+                    )}
                   </div>
                 </form>
               </>
@@ -1721,7 +1777,9 @@ export default function Studio() {
                 )}
                 <div className="section-title">
                   <h2>{assetLabels[tab]}</h2>
-                  <small>{shown.length} {shown.length === 1 ? "result" : "results"}</small>
+                  <small>
+                    {shown.length} {shown.length === 1 ? "result" : "results"}
+                  </small>
                 </div>
                 {["Cast", "Themes", "Actions"].includes(tab) && (
                   <details className="asset-create" key={tab}>

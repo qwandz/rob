@@ -1315,3 +1315,42 @@ body:has(.lo) .club {
     min-height: 48px;
   }
 }
+.lo .modes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lo .modes button {
+  font-size: 16px;
+  min-height: 0;
+}
+.lo .briefbox {
+  display: grid;
+  gap: 14px;
+  margin-top: 10px;
+}
+.lo .briefbox textarea {
+  min-height: 120px;
+}
+.lo .briefbox ol {
+  max-height: 300px;
+  overflow: auto;
+  padding: 0 14px;
+  background: #11111b;
+  border-radius: 12px;
+}
+.lo .briefbox li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.lo .briefbox [role="alert"] {
+  color: var(--accent);
+}
+.lo .new-episode [hidden] {
+  display: none;
+}
+@media (max-width: 520px) {
+  .lo .modes button {
+    padding: 10px;
+    font-size: 14px;
+  }
+}

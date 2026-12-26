@@ -1,3 +1,8 @@
+import { z } from "zod";
+import { filmPrompt, filmSchema } from "../../roblox/cinema/script";
+const film = z
+  .object({ task: z.literal("film"), text: z.string().trim().min(1).max(1800) })
+  .strict();
 import { request, prompt, readPlan } from "../../roblox/plan";
 export function GET() {
   return Response.json(
@@ -29,7 +34,7 @@ export async function POST(req: Request) {
   } catch {
     return fail("Invalid JSON.", 400);
   }
-  const b = brief.or(request).safeParse(input);
+  const b = brief.or(request).or(film).safeParse(input);
   if (!b.success) return fail("Invalid brief.", 400);
   try {
     const res = await fetch(
@@ -46,9 +51,11 @@ export async function POST(req: Request) {
               parts: [
                 {
                   text:
-                    b.data.task === "short"
-                      ? prompt(b.data.text)
-                      : instruction(b.data),
+                    b.data.task === "film"
+                      ? filmPrompt(b.data.text)
+                      : b.data.task === "short"
+                        ? prompt(b.data.text)
+                        : instruction(b.data),
                 },
               ],
             },
@@ -56,11 +63,13 @@ export async function POST(req: Request) {
           generationConfig: {
             responseMimeType: "application/json",
             maxOutputTokens:
-              b.data.task === "short"
-                ? 640
-                : b.data.task === "action"
-                  ? 768
-                  : 384,
+              b.data.task === "film"
+                ? 2000
+                : b.data.task === "short"
+                  ? 640
+                  : b.data.task === "action"
+                    ? 768
+                    : 384,
           },
         }),
       },
@@ -78,9 +87,11 @@ export async function POST(req: Request) {
       .map((p: { text: string }) => p.text)
       .join("");
     return Response.json(
-      b.data.task === "short"
-        ? readPlan(content)
-        : decode(b.data.task, content),
+      b.data.task === "film"
+        ? filmSchema.parse(JSON.parse(content))
+        : b.data.task === "short"
+          ? readPlan(content)
+          : decode(b.data.task, content),
     );
   } catch {
     return fail(

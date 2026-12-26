@@ -1,4 +1,10 @@
 "use client";
+import { ModelPicker } from "./roblox/cinema/model-picker";
+import type { Stage } from "./roblox/cinema/stage";
+async function loadStage(stage?: Stage) {
+  if (!stage || !Object.values(stage).some(Boolean)) return {};
+  return (await import("./roblox/cinema/stage")).prepareStage(stage);
+}
 import { FromLink } from "./roblox/cinema/from-link";
 import { needsVoice, voiceShots } from "./roblox/cinema/voices";
 import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
@@ -160,6 +166,7 @@ export default function Studio() {
     [source, setSource] = useState<"blank" | "pilot" | "reuse">("blank"),
     [inspector, setInspector] = useState("Shot"),
     [assetName, setAssetName] = useState(""),
+    [revision, redraw] = useState(0),
     [saving, setSaving] = useState(false);
   const { characters, add, issue } = useCharacters();
   const canvas = useRef<HTMLCanvasElement>(null),
@@ -234,7 +241,27 @@ export default function Studio() {
   useEffect(() => {
     if (!editing) return;
     try {
-      scene.current = rooftopScene(canvas.current!, false, d.cast);
+      const preview = (scene.current = rooftopScene(
+        canvas.current!,
+        false,
+        d.cast,
+      ));
+      if (d.stage)
+        void loadStage(d.stage)
+          .then((assets) => {
+            if (scene.current !== preview) {
+              Object.values(assets).forEach((asset) => asset.dispose());
+              return;
+            }
+            preview.attach(assets);
+            redraw((n) => n + 1);
+          })
+          .catch(() => {
+            if (scene.current === preview)
+              M(
+                "Model load failed. Restore the studio model or choose another file.",
+              );
+          });
       return () => {
         scene.current?.dispose();
         scene.current = null;
@@ -242,11 +269,11 @@ export default function Studio() {
     } catch {
       M("Preview requires WebGL 2. Enable hardware acceleration.");
     }
-  }, [editing, d.cast]);
+  }, [editing, d.cast, d.stage]);
   useEffect(() => {
     if (!editing) return;
     scene.current?.draw(time, f, audio?.lips);
-  }, [time, editing, f, audio, d.cast]);
+  }, [time, editing, f, audio, d.cast, revision, d.stage]);
   useEffect(() => {
     A(undefined);
     if (!editing) return;
@@ -384,22 +411,30 @@ export default function Studio() {
       return false;
     }
   }
-  function makeVideo(
+  async function makeVideo(
     item: Draft,
     track: Awaited<ReturnType<typeof mix>>,
     ctrl: AbortController,
   ) {
-    return encode(
-      total(item.film.shots),
-      track.file,
-      ctrl.signal,
-      G,
-      (c) => {
-        const r = rooftopScene(c, true, item.cast);
-        return { ...r, draw: (t) => r.draw(t, item.film, track.lips) };
-      },
-      24,
-    );
+    const assets = await loadStage(item.stage);
+    let attached = false;
+    try {
+      return await encode(
+        total(item.film.shots),
+        track.file,
+        ctrl.signal,
+        G,
+        (c) => {
+          const r = rooftopScene(c, true, item.cast);
+          r.attach(assets);
+          attached = true;
+          return { ...r, draw: (t) => r.draw(t, item.film, track.lips) };
+        },
+        24,
+      );
+    } finally {
+      if (!attached) Object.values(assets).forEach((a) => a.dispose());
+    }
   }
   useEffect(() => {
     try {
@@ -532,6 +567,7 @@ export default function Studio() {
   }
   function assign(i: number, c: (typeof cast)[number]) {
     change({
+      stage: { ...d.stage, [i === 0 ? "left" : "right"]: undefined },
       cast: d.cast.map((m, j) => (i === j ? c.model : m)),
       film: { ...f, names: f.names.map((n, j) => (i === j ? c.name : n)) },
     });
@@ -620,6 +656,7 @@ export default function Studio() {
         id: uid(),
         name: name.trim(),
         sky,
+        set: editing ? d.stage?.set : undefined,
         date: Date.now(),
       } as StudioTheme);
       await refresh();
@@ -688,7 +725,7 @@ export default function Studio() {
         category: "Themes",
         id: "theme:" + t.id,
         name: t.name,
-        tags: t.sky + " rooftop setting",
+        tags: t.sky + " " + (t.set?.file.name ?? "rooftop") + " setting",
         date: t.date,
         owned: !!t.date,
         view: () => (
@@ -698,7 +735,10 @@ export default function Studio() {
             use={
               draft
                 ? () => {
-                    update({ sky: t.sky });
+                    change({
+                      film: { ...f, sky: t.sky },
+                      stage: { ...d.stage, set: t.set },
+                    });
                     go("Edit");
                     setInspector("Theme");
                   }
@@ -1182,7 +1222,7 @@ export default function Studio() {
                     </p>
                     {[
                       [f.names.join(" & "), 0],
-                      [f.sky + " rooftop", 1],
+                      [d.stage?.set?.file.name ?? f.sky + " rooftop", 1],
                       [
                         shots.length +
                           " shots · " +
@@ -1224,6 +1264,26 @@ export default function Studio() {
                       </details>
                     )}
                     <h2>Shot {index + 1}</h2>
+                    {[d.stage?.left, d.stage?.right].map((a, i) =>
+                      a?.clips.length ? (
+                        <label key={i}>
+                          {f.names[i]} · motion
+                          <select
+                            value={shot.clips?.[i] || ""}
+                            onChange={(e) => {
+                              const clips = [...(shot.clips ?? ["", ""])];
+                              clips[i] = e.target.value;
+                              patch({ clips });
+                            }}
+                          >
+                            <option value="">Auto · follow mood</option>
+                            {a.clips.map((c, j) => (
+                              <option key={j}>{c}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : null,
+                    )}
                     {(
                       [
                         ["mood", moods],
@@ -1376,6 +1436,15 @@ export default function Studio() {
                 {inspector === "Theme" && (
                   <>
                     <h2>Environment</h2>
+                    <ModelPicker
+                      set
+                      value={d.stage?.set}
+                      library={[
+                        ...films.map((x) => x.stage?.set),
+                        ...themes.map((x) => x.set),
+                      ].flatMap((a) => (a ? [a] : []))}
+                      apply={(set) => change({ stage: { ...d.stage, set } })}
+                    />
                     <label>
                       <input
                         style={{ width: "auto" }}
@@ -1401,12 +1470,20 @@ export default function Studio() {
                         value={assetName}
                         onChange={(e) => setAssetName(e.target.value)}
                         maxLength={45}
-                        placeholder={"Rooftop · " + f.sky}
+                        placeholder={
+                          (d.stage?.set?.file.name ?? "Rooftop") + " · " + f.sky
+                        }
                       />
                     </label>
                     <button
                       onClick={() =>
-                        saveTheme(assetName || "Rooftop · " + f.sky, f.sky)
+                        saveTheme(
+                          assetName ||
+                            (d.stage?.set?.file.name ?? "Rooftop") +
+                              " · " +
+                              f.sky,
+                          f.sky,
+                        )
                       }
                     >
                       Save theme
@@ -1418,6 +1495,24 @@ export default function Studio() {
                   <>
                     <h2>Cast</h2>
                     <p>Solo shots use the right actor at night.</p>
+                    {(["left", "right"] as const).map((slot, i) => (
+                      <div key={slot}>
+                        <b>
+                          {f.names[i]} · {slot}
+                        </b>
+                        <ModelPicker
+                          value={d.stage?.[slot]}
+                          library={[d, ...films].flatMap((x) =>
+                            [x.stage?.left, x.stage?.right].flatMap((a) =>
+                              a ? [a] : [],
+                            ),
+                          )}
+                          apply={(asset) =>
+                            change({ stage: { ...d.stage, [slot]: asset } })
+                          }
+                        />
+                      </div>
+                    ))}
                     {d.cast.map((m, i) => (
                       <div key={i}>
                         <input

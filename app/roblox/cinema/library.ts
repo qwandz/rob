@@ -1,9 +1,11 @@
+import type { Stage, Asset } from "./stage";
 import { actors, blank, rooftop, type Film, type Shot } from "./script";
 import type { Model } from "../../character-template";
 import type { Song } from "../episode";
 
 // Keep the existing film/track/video store formats compatible with old drafts.
 export type Draft = {
+  stage?: Stage;
   prompt?: string;
   reference?: string;
   id: string;
@@ -17,6 +19,7 @@ export type Draft = {
 };
 export type StudioSeries = { id: string; name: string; date: number };
 export type StudioTheme = {
+  set?: Asset;
   id: string;
   name: string;
   sky: string;
@@ -70,6 +73,7 @@ export function createDraft(
           volume: reuse.film.volume,
         }
       : film,
+    stage: reuse?.stage,
     cast: reuse ? reuse.cast.map((c) => ({ ...c })) : actors(),
     level: reuse?.level ?? 18,
     song: reuse?.song,
@@ -78,6 +82,7 @@ export function createDraft(
 export function actionFromShot(shot: Shot): Shot {
   // Actions describe blocking/camera, not spoken dialogue or imported voice.
   return {
+    ...(shot.clips ? { clips: shot.clips } : {}),
     mood: shot.mood,
     camera: shot.camera,
     seconds: shot.seconds,

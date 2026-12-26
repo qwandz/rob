@@ -183,20 +183,21 @@ export function rooftopScene(canvas, hd, models) {
   const key = at(S, new T.DirectionalLight(0xffe2b3, 2.05), 4, 6, 5);
   const rim = at(S, new T.DirectionalLight(0xff9964, 4), -3, 3, -5);
   const bounce = at(S, new T.PointLight(0xff9351, 4, 6), 0, 2.5, 1.7);
+  const scenery = group(S);
   let wood = ["754040", "7e4a4e", "925358", "764852"];
   for (let i = -13; i < 15; i++)
-    box(S, wood[(i + 14) % 4], 0, -0.11, i * 0.47, 16, 0.2, 0.461);
+    box(scenery, wood[(i + 14) % 4], 0, -0.11, i * 0.47, 16, 0.2, 0.461);
   for (let i = -7; i <= 7; i++)
-    box(S, "33233a", i, 0.68, -3.15, 0.08, 1.45, 0.08);
-  box(S, "45273e", 0, 1.41, -3.15, 16, 0.14, 0.13);
+    box(scenery, "33233a", i, 0.68, -3.15, 0.08, 1.45, 0.08);
+  box(scenery, "45273e", 0, 1.41, -3.15, 16, 0.14, 0.13);
   for (let i = -2; i <= 2; i++)
-    box(S, "3e273c", i * 3.2, 3.18, -3.22, 0.113, 6.35, 0.12);
-  const bulbs = group(S);
+    box(scenery, "3e273c", i * 3.2, 3.18, -3.22, 0.113, 6.35, 0.12);
+  const bulbs = group(scenery);
   for (let i = -32; i <= 32; i++) {
     let x = i * 0.23,
       y = 5.39 - 0.76 * cos(x * 0.97);
     box(
-      S,
+      scenery,
       "372032",
       x,
       y,
@@ -209,7 +210,7 @@ export function rooftopScene(canvas, hd, models) {
     );
     if (i % 2 === 0) {
       let d = 0.1 + rand() * 0.55;
-      box(S, "512435", x, y - d / 2, -3.22, 0.019, d, 0.019);
+      box(scenery, "512435", x, y - d / 2, -3.22, 0.019, d, 0.019);
       if (i % 6 === 0) star(bulbs, x, y - d, -3.2, 0.22, true);
       else {
         orb(bulbs, "!fff0bc", x, y - d, -3.22, 0.073, 0.102, 0.073);
@@ -222,16 +223,16 @@ export function rooftopScene(canvas, hd, models) {
       y = 0.3 + rand() * 6,
       z = -5 - rand() * 15;
     let c = rand() < 0.37 ? 0xff78ad : 0xffc056;
-    glow(S, x, y, z, 0.8 + rand(), c, 0.47);
+    glow(scenery, x, y, z, 0.8 + rand(), c, 0.47);
   }
   function lantern(x, y, z) {
-    box(S, "40293a", x, y + 0.36, z, 0.43, 0.73, 0.43, 0.03);
-    box(S, "!ffbd55", x, y + 0.4, z, 0.46, 0.51, 0.46);
-    box(S, "6c3542", x, y + 0.76, z, 0.55, 0.1, 0.55);
+    box(scenery, "40293a", x, y + 0.36, z, 0.43, 0.73, 0.43, 0.03);
+    box(scenery, "!ffbd55", x, y + 0.4, z, 0.46, 0.51, 0.46);
+    box(scenery, "6c3542", x, y + 0.76, z, 0.55, 0.1, 0.55);
     for (let a of [-1, 1])
       for (let b of [-1, 1])
         box(
-          S,
+          scenery,
           "4b2440",
           x + a * 0.213,
           y + 0.4,
@@ -240,7 +241,7 @@ export function rooftopScene(canvas, hd, models) {
           0.58,
           0.045,
         );
-    glow(S, x, y + 0.4, z + 0.26, 2.6, 0xff8927, 0.9);
+    glow(scenery, x, y + 0.4, z + 0.26, 2.6, 0xff8927, 0.9);
   }
   for (let s of [-1, 1])
     for (let j = 0; j < 4; j++)
@@ -248,7 +249,8 @@ export function rooftopScene(canvas, hd, models) {
   for (let i = 0; i < 98; i++) {
     let x = (rand() - 0.5) * 10,
       z = rand() * 7 - 3;
-    box(S, "bd596e", x, 0.003, z, 0.112, 0.008, 0.065).rotation.y = rand() * 6;
+    box(scenery, "bd596e", x, 0.003, z, 0.112, 0.008, 0.065).rotation.y =
+      rand() * 6;
   }
   const dark = "211425",
     white = "fff1de";
@@ -518,6 +520,12 @@ export function rooftopScene(canvas, hd, models) {
   }
   let pin = star(memorial, 0, 0.66, 0.493, 0.224, true);
   pin.rotation.z = -0.2;
+  let assets = {};
+  function attach(next) {
+    assets = next;
+    scenery.visible = !assets.set;
+    for (const asset of Object.values(assets)) S.add(asset.wrapper);
+  }
   function draw(t, film, envelope) {
     const { shot, progress: u } = locate(film.shots, t),
       { mood, camera } = shot;
@@ -534,7 +542,8 @@ export function rooftopScene(canvas, hd, models) {
     rim.color.setHex(cold ? 0x909bff : 0xff9964);
     bounce.intensity = cold ? 1.08 : 3.7;
     bulbs.visible = memory;
-    memorial.visible = cold;
+    memorial.visible = cold && !assets.set;
+    assets.set?.draw(t, shot, 0);
     const cuddle = mood === "Lean in" ? E(u, 0, 0.44) : 0,
       hug = mood === "Goodbye" ? 0.58 * (1 - E(u, 0, 0.4)) : 0,
       mt = t;
@@ -582,6 +591,14 @@ export function rooftopScene(canvas, hd, models) {
       a.neck.rotation.y += s * 0.39 * shy;
       a.body.rotation.z += s * 0.054 * shy;
       let mouth = speaking ? (envelope?.[Math.floor(t * 30)] ?? 0) : 0;
+      const imported = i === 0 ? assets.left : assets.right;
+      a.root.visible = (i !== 0 || memory) && !imported;
+      if (imported) {
+        a.root.visible = i !== 0 || memory;
+        imported.draw(u * shot.seconds, shot, i, a.root, mouth);
+        a.root.visible = false;
+        continue;
+      }
       let smile = cold ? -0.62 : 0.85 - 0.68 * shy;
       const sound = speaking && envelope?.shapes?.[Math.floor(t * 30)];
       const rounded = sound === "U" || sound === "O";
@@ -717,9 +734,11 @@ export function rooftopScene(canvas, hd, models) {
     ctx.restore();
   }
   return {
+    attach,
     draw,
     lost: () => R.getContext().isContextLost(),
     dispose() {
+      Object.values(assets).forEach((asset) => asset.dispose());
       S.traverse((o) => {
         o.geometry?.dispose();
         o.material?.map?.dispose();

@@ -67,7 +67,7 @@ export function Prompt({
   return (
     <div className="briefbox">
       <label>
-        What happens on the rooftop?
+        What happens in this episode?
         <textarea
           disabled={busy}
           maxLength={1200}
@@ -83,8 +83,9 @@ export function Prompt({
         />
       </label>
       <p>
-        Creates a captioned rooftop video with music and matching voice clips
-        from your library. Unmatched lines stay captioned.
+        Local mode stages your beats on the current set. Try jump, run, wave,
+        dance, hug, cry, arrive or leave. Use quotes for dialogue. Other events
+        appear as captions.
       </p>
       {enabled && (
         <label>
@@ -109,9 +110,9 @@ export function Prompt({
       <details>
         <summary>Prompt tips</summary>
         <p>
-          Local templates cover romance, goodbyes, reunions, solo scenes and
-          horror. Include a duration or put exact lines in double quotes. For a
-          script, use one line per speaker starting with their name and a colon.
+          Write one beat per sentence. Name the actor or say “both”. Include a
+          duration or put exact lines in double quotes. For a script, use one
+          line per speaker starting with their name and a colon.
         </p>
       </details>
     </div>

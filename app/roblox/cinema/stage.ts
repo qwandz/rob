@@ -58,6 +58,14 @@ async function read(file: File) {
 export function chooseClip(names: string[], shot: Shot, index: number) {
   const explicit = shot.clips?.[index];
   if (explicit && names.includes(explicit)) return explicit;
+  const cue = shot.blocking;
+  if (cue?.action) {
+    const active =
+      cue.actor === index || cue.actor === 2 || cue.action === "hug";
+    const motion =
+      active && names.find((n) => n.toLowerCase().includes(cue.action!));
+    return motion || names.find((n) => /idle/i.test(n)) || "";
+  }
   const pattern = {
     Arrival: /walk|run/i,
     Goodbye: /wave|bye/i,

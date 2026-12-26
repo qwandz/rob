@@ -82,6 +82,7 @@ export function createDraft(
 export function actionFromShot(shot: Shot): Shot {
   // Actions describe blocking/camera, not spoken dialogue or imported voice.
   return {
+    ...(shot.blocking ? { blocking: shot.blocking } : {}),
     ...(shot.clips ? { clips: shot.clips } : {}),
     mood: shot.mood,
     camera: shot.camera,

@@ -5,7 +5,10 @@ import { outline } from "../app/roblox/cinema/outline";
 import { rooftop } from "../app/roblox/cinema/script";
 test("prompt cut uses matching voices without cross-casting or clipping", () => {
   const takes = rooftop().shots;
-  const plan = outline("a shy romance", ["Mia", "Eli"]);
+  const plan = outline("Mia: I love you.\nEli: I love you too.", [
+    "Mia",
+    "Eli",
+  ]);
   const voiced = plan.shots
     .map((s) => voiceMatch(s, takes))
     .filter((s) => s.sample !== undefined);

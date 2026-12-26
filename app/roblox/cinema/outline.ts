@@ -7,155 +7,184 @@ export function lighting(text: string, sky: string) {
       ? "Sunset"
       : sky;
 }
-// Local direction uses only movements the rooftop rig can perform.
+const moves = [
+  ["jump", /\b(?:jump\w*|leap\w*|hop|hops)\b/i],
+  ["dance", /\b(?:danc\w*|twirl\w*)\b/i],
+  ["run", /\b(?:run|runs|running|ran|sprint\w*|chas\w*)\b/i],
+  ["wave", /\b(?:wav(?:e|es|ing)|goodbye|bye)\b/i],
+  ["cry", /\b(?:cry|cries|crying|tears|sobs?|weeps?)\b/i],
+  ["hug", /\b(?:hug\w*|embrac\w*|cuddl\w*)\b/i],
+  ["arrive", /\b(?:return\w*|arriv\w*|comes? back|reunit\w*|walk\w* in)\b/i],
+  ["leave", /\b(?:leav\w*|walk\w* away|disappear\w*)\b/i],
+] as const;
 export function outline(text: string, names: string[]): Outline {
   const shots: Shot[] = [];
-  function cut(
-    mood: Shot["mood"],
-    camera: Shot["camera"],
-    speaker: Shot["speaker"],
-    line: string,
-  ) {
+  let seconds = Number(text.match(/\b(\d{1,2})\s*(?:s\b|seconds?\b)/i)?.[1]);
+  const quotes: string[] = [];
+  const rows = text.trim().split(/\r?\n/);
+  const scripted = rows.every(
+    (r) =>
+      !r.trim() ||
+      [...names, "caption"].some((n) =>
+        r
+          .trim()
+          .toLowerCase()
+          .startsWith(n.toLowerCase() + ":"),
+      ),
+  );
+  if (scripted) seconds = 0;
+  const story = text
+    .trim()
+    .replace(
+      /["“]([^"“”]+)["”]/g,
+      (_, q) => "\u0001" + (quotes.push(q) - 1) + "\u0002",
+    )
+    .replace(/\b\d{1,2}\s*(?:s\b|seconds?\b)/gi, "");
+  const parts = scripted
+    ? rows.map((r) => r.trim()).filter(Boolean)
+    : story
+        .split(
+          /\r?\n|(?<=[.!?\u0002])\s+|\s*[,;]?\s*\b(?:and then|then|after that)\b\s*|(?:,\s*|\s+and\s+)(?=(?:he |she |they |\w+ )?(?:jumps?|waves?|runs?|dances?|hugs?|cries|returns?|leaves?|says?|whispers?)\b)/i,
+        )
+        .reduce<string[]>((out, part) => {
+          const prev = out.at(-1)?.trim();
+          if (
+            prev &&
+            names.some((n) => n.toLowerCase() === prev.toLowerCase()) &&
+            names.some((n) =>
+              part.toLowerCase().startsWith(n.toLowerCase() + " "),
+            )
+          )
+            out[out.length - 1] += " and " + part;
+          else out.push(part);
+          return out;
+        }, [])
+        .map((x) => x.trim())
+        .filter((x) => x && !/^[.,!?]+$/.test(x));
+  let actor = 0,
+    solo: number | undefined;
+  for (const part of parts) {
+    const label = part.match(/^([^:]+):\s*(.+)$/);
+    const quote = part.match(/\u0001(\d+)\u0002/);
+    const direction = part.split("\u0001")[0].toLowerCase();
+    const who = names
+      .map((n) => direction.split(/[^\p{L}\d]+/u).indexOf(n.toLowerCase()))
+      .map((pos, i) => ({ pos, i }))
+      .filter((v) => v.pos >= 0)
+      .sort((a, b) => a.pos - b.pos)[0]?.i;
+    const named = label
+      ? names.findIndex(
+          (n) => n.toLowerCase() === label[1].trim().toLowerCase(),
+        )
+      : -1;
+    const script = !!label && (named >= 0 || /^caption$/i.test(label[1]));
+    actor =
+      named >= 0
+        ? named
+        : (who ??
+          (/\bhe\b/.test(direction)
+            ? 1
+            : /\bshe\b/.test(direction)
+              ? 0
+              : actor));
+    const side = actor === 0 ? "Left" : "Right";
+    const both =
+      /\b(they|both|together)\b/.test(direction) ||
+      (names.every((n) => direction.includes(n.toLowerCase())) &&
+        /\band\b/.test(direction));
+    const action = script
+      ? undefined
+      : moves.find(([, re]) => re.test(direction))?.[0];
+    if (/\b(alone|solo|by (?:him|her)self|misses)\b/.test(direction))
+      solo = actor;
+    if (
+      both ||
+      action === "arrive" ||
+      action === "hug" ||
+      (solo !== actor && who !== undefined)
+    )
+      solo = undefined;
+    const spoken = script ? named >= 0 : !!quote;
+    const line = (
+      script && scripted
+        ? label![2]
+        : quote
+          ? quotes[Number(quote[1])]
+          : script
+            ? label![2]
+            : part
+    ).trim();
+    const mood: Shot["mood"] =
+      action === "hug"
+        ? "Lean in"
+        : action === "arrive" && actor === 0
+          ? "Arrival"
+          : /love|shy|crush|blush/i.test(part)
+            ? "Shy"
+            : /goodbye|see you|bye/i.test(part) && script
+              ? "Goodbye"
+              : "Talk";
+    const camera: Shot["camera"] =
+      action === "jump" ||
+      action === "run" ||
+      action === "wave" ||
+      action === "dance"
+        ? "Wide"
+        : action === "hug" || both
+          ? "Two shot"
+          : mood === "Arrival"
+            ? "Track"
+            : spoken || solo !== undefined || action === "cry"
+              ? side
+              : "Two shot";
+    const lines = spoken
+      ? [line]
+      : (line.match(/.{1,62}(?:\s+|$)|.{1,62}/g) ?? []);
+    for (const chunk of lines) {
+      const value = chunk.trim();
+      shots.push({
+        line: value,
+        speaker: spoken ? side : "Text",
+        mood,
+        camera,
+        seconds: Math.min(
+          6,
+          Math.max(spoken ? 3 : 2, Math.ceil(value.length / 11)),
+        ),
+        ...(action || solo !== undefined
+          ? { blocking: { action, actor: both ? 2 : actor, solo } }
+          : {}),
+      });
+    }
+    if (action === "leave") solo = 1 - actor;
+  }
+  if (!shots.length) throw Error("Empty prompt");
+  while (shots.length < 2 || shots.length * 8 < Math.min(seconds || 0, 60)) {
+    const last = shots.at(-1)!;
     shots.push({
-      mood,
-      camera,
-      speaker,
-      line,
-      seconds: Math.min(6, Math.max(2, Math.ceil(line.length / 11))),
+      mood: "Talk",
+      line: "",
+      speaker: "Text",
+      camera:
+        last.camera === "Wide"
+          ? "Two shot"
+          : last.camera === "Left" || last.camera === "Right"
+            ? "Wide"
+            : (solo ?? actor) === 0
+              ? "Left"
+              : "Right",
+      seconds: 2,
+      blocking: { actor, solo },
     });
   }
-  const script = text.split(/\r?\n/).flatMap((row) => {
-    const m = row.trim().match(/^([^:]+):\s*(.+)$/);
-    if (!m) return [];
-    const label = m[1].toLowerCase(),
-      who = names.findIndex((n) => n.toLowerCase() === label);
-    if (who < 0 && label !== "caption") return [];
-    return [{ who, line: m[2].trim() }];
-  });
-  if (script.length >= 2) {
-    for (const { who, line } of script) {
-      const side = who === 0 ? "Left" : who === 1 ? "Right" : "Text";
-      const mood = /goodbye|bye|see you/i.test(line)
-        ? "Goodbye"
-        : /love|crush|blush/i.test(line)
-          ? "Shy"
-          : "Talk";
-      cut(
-        mood,
-        side === "Text" || mood === "Goodbye" ? "Two shot" : side,
-        side,
-        line,
-      );
-    }
-    return filmSchema.parse({ title: "Rooftop conversation", shots });
-  }
-  const solo =
-    /\b(solo|alone|lonely|by himself)\b/i.test(text) &&
-    !/reunion|reunit|returns?|comes? back|arrives?/i.test(text);
-  const loss =
-    /sad|heartbreak|misses|missing|lost|never came|last online|gone|memorial|died|passed away/i.test(
-      text,
-    );
-  const goodbye = /goodbye|leav|farewell|break.?up|moving away/i.test(text);
-  const scare = /horror|ghost|scary|haunt|creepy|shadow/i.test(text);
-  const reunion = /reunion|reunit|returns?|comes? back|together again/i.test(
-    text,
-  );
-  const title = scare
-    ? "The Third Player"
-    : reunion
-      ? "You Came Back"
-      : loss || solo
-        ? "Still Waiting"
-        : goodbye
-          ? "One More Minute"
-          : "Under the Same Sky";
-  if (solo) {
-    cut("Alone", "Wide", "Text", "Players  1 / 2");
-    cut("Alone", "Right", "Right", "I saved your spot.");
-    cut("Memorial", "Flowers", "Text", "Same place. Same time.");
-    cut("Tears", "Right", "Right", "I even left the lights on.");
-    cut("Alone", "Wide", "Right", "I'll try again tomorrow.");
-  } else if (scare) {
-    cut("Talk", "Right", "Right", "Did you invite someone?");
-    cut("Talk", "Left", "Left", "This server is private.");
-    cut("Talk", "Wide", "Text", "Players  3 / 2");
-    cut("Shy", "Left", "Left", "Don't turn around.");
-    cut("Alone", "Right", "Right", names[0] + "?");
-    cut("Title", "Wide", "Text", "Player 3 is typing…");
-  } else {
-    if (reunion || loss) {
-      cut("Alone", "Wide", "Text", "Last online 365 days ago");
-      cut("Alone", "Right", "Right", "I still check every night.");
-      cut(
-        "Arrival",
-        "Track",
-        "Text",
-        reunion ? names[0] + " joined" : "One year earlier",
-      );
-    } else cut("Arrival", "Track", "Left", "You remembered this place?");
-    cut(
-      "Talk",
-      "Right",
-      "Right",
-      reunion ? "Is it really you?" : "I kept the lights on.",
-    );
-    cut(
-      "Shy",
-      "Left",
-      "Left",
-      goodbye || loss ? "I can't stay long." : "I was hoping you'd be here.",
-    );
-    cut(
-      "Lean in",
-      "Two shot",
-      "Right",
-      goodbye || loss ? "Just one more minute." : "I never left.",
-    );
-    if ((loss || goodbye) && !reunion) {
-      cut("Goodbye", "Wide", "Left", "See you tomorrow.");
-      shots[shots.length - 1].seconds = 3;
-      cut("Alone", "Wide", "Text", "Players  1 / 2");
-      cut("Tears", "Right", "Right", "How many tomorrows do I get?");
-    } else {
-      cut("Shy", "Left", "Left", "I love you.");
-      shots[shots.length - 1].seconds = 3;
-      cut("Lean in", "Two shot", "Right", "I love you, too.");
-      shots[shots.length - 1].seconds = 3;
-    }
-  }
-  // Assign quoted lines in order, respecting explicit speaker names.
-  let cursor = 0;
-  for (const match of text.matchAll(
-    /(?:([\p{L}]+)\s*(?:says|asks|whispers|:)?\s*)?["“]([^"“”]+)["”]/gu,
-  )) {
-    const who = names.findIndex(
-      (n) => n.toLowerCase() === match[1]?.toLowerCase(),
-    );
-    const speaker = who < 0 || solo ? undefined : who === 0 ? "Left" : "Right";
-    const i = shots.findIndex(
-      (s, i) =>
-        i >= cursor &&
-        s.speaker !== "Text" &&
-        (!speaker || s.speaker === speaker),
-    );
-    if (i < 0) {
-      const side = speaker ?? "Right";
-      cut(solo ? "Alone" : "Talk", side, side, match[2]);
-      cursor = shots.length;
-    } else {
-      shots[i].line = match[2];
-      cursor = i + 1;
-    }
-  }
-  const seconds = Number(text.match(/\b(\d{1,2})\s*(?:s\b|seconds?)/i)?.[1]);
-  if (seconds >= shots.length && seconds <= Math.min(60, shots.length * 8)) {
+  if (seconds >= shots.length && seconds <= 60)
     shots.forEach(
-      (shot, i) =>
-        (shot.seconds =
+      (s, i) =>
+        (s.seconds =
           Math.floor(seconds / shots.length) +
           Number(i < seconds % shots.length)),
     );
-  }
-  return filmSchema.parse({ title, shots });
+  const title = shots[0].line.slice(0, 62);
+  filmSchema.parse({ title, shots });
+  return { title, shots };
 }

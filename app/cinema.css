@@ -1354,3 +1354,24 @@ body:has(.lo) .club {
     font-size: 14px;
   }
 }
+.lo .finished-film {
+  display: flex;
+  gap: 30px;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  background: #0b0b13;
+  padding: 20px;
+  border-radius: 18px;
+}
+.lo .finished-film video {
+  width: min(100%, 37vh);
+  aspect-ratio: 9/16;
+  border-radius: 14px;
+}
+.lo .finished-film > div {
+  max-width: 360px;
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}

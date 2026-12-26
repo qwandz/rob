@@ -1,5 +1,6 @@
 "use client";
-import { Prompt } from "./roblox/cinema/prompt";
+import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
+import { Finished, Prompt } from "./roblox/cinema/prompt";
 import { lighting, type Outline } from "./roblox/cinema/outline";
 import { RecordLine } from "./roblox/record";
 import { useEffect, useRef, useState } from "react";
@@ -128,6 +129,7 @@ export default function Studio() {
     }
   }
 
+  const [finished, showFilm] = useState<{ blob: Blob; item: Draft }>();
   const [guided, guide] = useState(false);
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
@@ -370,23 +372,82 @@ export default function Studio() {
       return false;
     }
   }
+  function makeVideo(
+    item: Draft,
+    track: Awaited<ReturnType<typeof mix>>,
+    ctrl: AbortController,
+  ) {
+    return encode(
+      total(item.film.shots),
+      track.file,
+      ctrl.signal,
+      G,
+      (c) => {
+        const r = rooftopScene(c, true, item.cast);
+        return { ...r, draw: (t) => r.draw(t, item.film, track.lips) };
+      },
+      24,
+    );
+  }
+  async function autoRender(item: Draft) {
+    const ctrl = (abort.current = new AbortController());
+    setSaving(true);
+    G(0);
+    M("");
+    let saved = false;
+    try {
+      item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
+      ctrl.signal.throwIfAborted();
+      try {
+        await put("films", item);
+        saved = true;
+        F((old) => [item, ...old]);
+      } catch {
+        /* A full library should not prevent a download. */
+      }
+      const track = await mix(item.film, item.song?.file, item.level);
+      ctrl.signal.throwIfAborted();
+      const blob = await makeVideo(item, track, ctrl);
+      ctrl.signal.throwIfAborted();
+      const video: Video = {
+        id: uid(),
+        series: item.series,
+        title: item.title,
+        date: Date.now(),
+        blob,
+      };
+      let stored = false;
+      try {
+        await put("videos", video);
+        V((old) => [video, ...old]);
+        stored = true;
+      } catch {}
+      showFilm({ blob, item });
+      go("Preview");
+      M(
+        saved && stored
+          ? "Draft and video saved in this browser."
+          : "Storage incomplete. Download the video before leaving.",
+      );
+    } catch (e) {
+      M(
+        (ctrl.signal.aborted
+          ? "Render cancelled."
+          : "Render failed. " + String(e)) +
+          (saved ? " Draft saved in Series." : ""),
+      );
+    } finally {
+      G(undefined);
+      setSaving(false);
+    }
+  }
   async function render() {
     stop();
     G(0);
     try {
       if (!(await save())) return;
       const ctrl = (abort.current = new AbortController());
-      const blob = await encode(
-        duration,
-        audio!.file,
-        ctrl.signal,
-        G,
-        (c) => {
-          const r = rooftopScene(c, true, d.cast);
-          return { ...r, draw: (t) => r.draw(t, f, audio!.lips) };
-        },
-        24,
-      );
+      const blob = await makeVideo(d, audio!, ctrl);
       download(blob, d.title);
       try {
         await put("videos", {
@@ -434,7 +495,7 @@ export default function Studio() {
     s.toLowerCase().includes(query.trim().toLowerCase());
   function fresh(seriesName = selectedSeries) {
     selectSeries(seriesName);
-    guide(false);
+    guide(true);
     setEpisodeName("");
     setSource(films.some((x) => x.series === seriesName) ? "reuse" : "blank");
     go("New episode");
@@ -466,8 +527,8 @@ export default function Studio() {
   const previous = films.find((x) => x.series === selectedSeries);
   async function begin(plan?: Outline, text = "") {
     if (
-      (!plan && !episodeName.trim()) ||
-      (dirty && !confirm("Discard unsaved changes?"))
+      !plan &&
+      (!episodeName.trim() || (dirty && !confirm("Discard unsaved changes?")))
     )
       return;
     const item = createDraft(
@@ -480,8 +541,11 @@ export default function Studio() {
     );
     if (plan) {
       item.prompt = text;
-      item.film.shots = plan.shots;
+      const takes = [...dialogue.map((x) => x.shot), ...pool.map((x) => x.s)];
+      item.film.shots = plan.shots.map((s) => voiceMatch(s, takes));
       item.film.sky = lighting(text, item.film.sky);
+      await autoRender(item);
+      return;
     }
     setSaving(true);
     try {
@@ -707,6 +771,7 @@ export default function Studio() {
   const title =
     (
       {
+        Preview: finished?.item.title || "Preview",
         Home: "Episode studio",
         Series: "Series",
         Episodes: selectedSeries,
@@ -876,15 +941,17 @@ export default function Studio() {
                 <p>
                   {library
                     ? "Search by name, character, mood, camera or spoken words."
-                    : tab === "Home"
-                      ? "Pick up where you left off or start a new story."
-                      : tab === "Series"
-                        ? "Organise your shows and episodes."
-                        : tab === "Videos"
-                          ? "Watch and download your finished exports."
-                          : tab === "Episodes"
-                            ? "Your episode drafts and exports in one place."
-                            : "Set up your story before entering the editor."}
+                    : tab === "Preview"
+                      ? "Finished video · 720 × 1280"
+                      : tab === "Home"
+                        ? "Pick up where you left off or start a new story."
+                        : tab === "Series"
+                          ? "Organise your shows and episodes."
+                          : tab === "Videos"
+                            ? "Watch and download your finished exports."
+                            : tab === "Episodes"
+                              ? "Your episode drafts and exports in one place."
+                              : "Set up your story before entering the editor."}
                 </p>
               </div>
               {tab !== "New episode" && (
@@ -1381,6 +1448,28 @@ export default function Studio() {
         ) : (
           <>
             {!ready && <p>Loading saved workspace…</p>}
+            {tab === "Preview" && finished && (
+              <div className="finished-film">
+                <Finished blob={finished.blob} />
+                <div>
+                  <small>
+                    {finished.item.series} · {total(finished.item.film.shots)}s
+                  </small>
+                  <h2>{finished.item.title}</h2>
+                  <p>{finished.item.prompt}</p>
+                  <button
+                    className="primary"
+                    onClick={() => download(finished.blob, finished.item.title)}
+                  >
+                    Download video
+                  </button>
+                  <button onClick={() => open(finished.item)}>
+                    Edit episode
+                  </button>
+                  <button onClick={() => go("Videos")}>All exports</button>
+                </div>
+              </div>
+            )}
             {tab === "Home" && (
               <>
                 <div
@@ -1608,7 +1697,7 @@ export default function Studio() {
                       onClick={() => guide(true)}
                     >
                       <b>Prompt an episode</b>
-                      <span>Describe your idea and preview the shots.</span>
+                      <span>Describe your idea. Get a finished video.</span>
                     </button>
                     <button
                       type="button"
@@ -1653,7 +1742,7 @@ export default function Studio() {
                       key={selectedSeries}
                       names={(previous ?? pilot).film.names}
                       disabled={!ready || saving}
-                      accept={(plan, text) => void begin(plan, text)}
+                      accept={begin}
                     />
                   </div>
                   {!guided && (

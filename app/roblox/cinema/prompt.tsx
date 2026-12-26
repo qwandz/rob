@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
 import { outline, type Outline } from "./outline";
-import { filmSchema, total } from "./script";
+import { filmSchema } from "./script";
 export function Prompt({
   names,
   accept,
   disabled,
 }: {
   names: string[];
-  accept: (plan: Outline, text: string) => void;
+  accept: (plan: Outline, text: string) => Promise<void>;
   disabled: boolean;
 }) {
   const [text, type] = useState(""),
-    [plan, set] = useState<Outline>(),
+    [gemini, useGemini] = useState(false),
     [enabled, enable] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
@@ -23,7 +23,7 @@ export function Prompt({
   }, []);
   function change(value: string) {
     type(value);
-    set(undefined);
+
     fail("");
   }
   async function generate(ai = false) {
@@ -31,7 +31,7 @@ export function Prompt({
     wait(true);
     try {
       if (!ai) {
-        set(outline(text, names));
+        await accept(outline(text.trim(), names), text.trim());
         return;
       }
       const response = await fetch("/api/direct", {
@@ -53,7 +53,7 @@ export function Prompt({
         fail(data.error || "Try local planning.");
         return;
       }
-      set(filmSchema.parse(data));
+      await accept(filmSchema.parse(data), text.trim());
     } catch {
       fail(
         ai
@@ -83,63 +83,60 @@ export function Prompt({
         />
       </label>
       <p>
-        Local templates cover romance, loss, goodbyes, reunions, solo scenes and
-        horror. Put exact lines in double quotes. Voices are added in Scenes.
+        Creates a captioned rooftop video with music and matching voice clips
+        from your library. Unmatched lines stay captioned.
       </p>
-      <p>
-        For exact dialogue, write one line per speaker, for example{" "}
-        <b>{names[0]}: Wait!</b> then <b>{names[1]}: I’m here.</b>
-      </p>
-      <div className="card-actions">
-        <button
-          type="button"
-          disabled={busy || !text.trim()}
-          onClick={() => generate()}
-        >
-          Plan locally · Free
-        </button>
-        {enabled && (
-          <button
-            type="button"
-            disabled={busy || !text.trim()}
-            onClick={() => generate(true)}
-          >
-            Generate with Gemini · API usage
-          </button>
-        )}
-      </div>
-      {busy && <p>Planning shots…</p>}
-      {error && <p role="alert">{error}</p>}
-      {plan && (
-        <>
-          <h3>
-            {plan.title} · {plan.shots.length} shots · {total(plan.shots)}s
-          </h3>
-          <ol>
-            {plan.shots.map((shot, i) => (
-              <li key={i}>
-                <small>
-                  {i + 1} · {shot.mood} · {shot.camera} · {shot.seconds}s
-                </small>
-                <div>
-                  {shot.speaker === "Text"
-                    ? "Caption"
-                    : names[Number(shot.speaker === "Right")]}{" "}
-                  — {shot.line || "Pause"}
-                </div>
-              </li>
-            ))}
-          </ol>
-          <button
-            type="button"
-            className="primary"
-            disabled={disabled || busy}
-            onClick={() => accept(plan, text)}
-          >
-            Save storyboard & edit →
-          </button>
-        </>
+      {enabled && (
+        <label>
+          <input
+            type="checkbox"
+            checked={gemini}
+            disabled={busy}
+            onChange={(e) => useGemini(e.target.checked)}
+          />{" "}
+          Use Gemini for writing (API usage)
+        </label>
       )}
+      <button
+        className="primary"
+        type="button"
+        disabled={disabled || busy || !text.trim()}
+        onClick={() => generate(gemini)}
+      >
+        {busy ? "Creating video…" : "Create video →"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      <details>
+        <summary>Prompt tips</summary>
+        <p>
+          Local templates cover romance, goodbyes, reunions, solo scenes and
+          horror. Include a duration or put exact lines in double quotes. For a
+          script, use one line per speaker starting with their name and a colon.
+        </p>
+      </details>
     </div>
   );
+}
+export function Finished({ blob }: { blob: Blob }) {
+  const [url, set] = useState("");
+  useEffect(() => {
+    const src = URL.createObjectURL(blob);
+    set(src);
+    return () => URL.revokeObjectURL(src);
+  }, [blob]);
+  return url ? (
+    <video
+      src={url}
+      playsInline
+      controls
+      autoPlay
+      onLoadedData={(e) => {
+        const v = e.currentTarget;
+        v.play().catch(() => {
+          v.muted = true;
+          v.play().catch(() => {});
+        });
+      }}
+    />
+  ) : null;
 }

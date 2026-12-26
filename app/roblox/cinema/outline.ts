@@ -113,12 +113,15 @@ export function outline(text: string, names: string[]): Outline {
       goodbye || loss ? "Just one more minute." : "I never left.",
     );
     if ((loss || goodbye) && !reunion) {
-      cut("Goodbye", "Wide", "Left", "Promise you won't wait?");
+      cut("Goodbye", "Wide", "Left", "See you tomorrow.");
+      shots[shots.length - 1].seconds = 3;
       cut("Alone", "Wide", "Text", "Players  1 / 2");
-      cut("Tears", "Right", "Right", "I broke that promise.");
+      cut("Tears", "Right", "Right", "How many tomorrows do I get?");
     } else {
-      cut("Shy", "Left", "Left", "Can I tell you something?");
+      cut("Shy", "Left", "Left", "I love you.");
+      shots[shots.length - 1].seconds = 3;
       cut("Lean in", "Two shot", "Right", "I love you, too.");
+      shots[shots.length - 1].seconds = 3;
     }
   }
   // Assign quoted lines in order, respecting explicit speaker names.

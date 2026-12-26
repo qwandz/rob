@@ -7,7 +7,23 @@ export function lighting(text: string, sky: string) {
       ? "Sunset"
       : sky;
 }
+const objects = [
+  ["phone", /\b(phone|mobile|smartphone|text message)\b/i],
+  ["letter", /\b(note|letter|envelope|postcard)\b/i],
+  ["star", /\bstar\b/i],
+  ["gift", /\b(gift|present|parcel)\b/i],
+  ["key", /\bkey\b/i],
+] as const;
 const moves = [
+  ["find", /\b(find|finds|found|discovers?|picks? (?:it )?up)\b/i],
+  ["give", /\b(gives?|gave|hands?|passes?|offers?)\b/i],
+  ["read", /\b(reads?|checks?)\b/i],
+  ["drop", /\bdrops?\b/i],
+  ["hold", /\bholds?\b/i],
+  ["nod", /\bnods?\b/i],
+  ["shake", /\bshakes?\b/i],
+  ["look", /\b(looks?|glances?|stares?)\b/i],
+  ["startle", /\b(gasps?|startled|shocked|flinches)\b/i],
   ["jump", /\b(?:jump\w*|leap\w*|hop|hops)\b/i],
   ["dance", /\b(?:danc\w*|twirl\w*)\b/i],
   ["run", /\b(?:run|runs|running|ran|sprint\w*|chas\w*)\b/i],
@@ -44,7 +60,7 @@ export function outline(text: string, names: string[]): Outline {
     ? rows.map((r) => r.trim()).filter(Boolean)
     : story
         .split(
-          /\r?\n|(?<=[.!?\u0002])\s+|\s*[,;]?\s*\b(?:and then|then|after that)\b\s*|(?:,\s*|\s+and\s+)(?=(?:he |she |they |\w+ )?(?:jumps?|waves?|runs?|dances?|hugs?|cries|returns?|leaves?|says?|whispers?)\b)/i,
+          /\r?\n|(?<=[.!?\u0002])\s+|\s*[,;]?\s*\b(?:and then|then|after that)\b\s*|(?:,\s*|\s+and\s+)(?=(?:he |she |they |\w+ )?(?:jumps?|waves?|runs?|dances?|hugs?|cries|returns?|leaves?|gives?|reads?|finds?|hands?|drops?|nods?|says?|whispers?)\b)/i,
         )
         .reduce<string[]>((out, part) => {
           const prev = out.at(-1)?.trim();
@@ -61,6 +77,7 @@ export function outline(text: string, names: string[]): Outline {
         }, [])
         .map((x) => x.trim())
         .filter((x) => x && !/^[.,!?]+$/.test(x));
+  let lastProp: NonNullable<Shot["blocking"]>["prop"];
   let actor = 0,
     solo: number | undefined;
   for (const part of parts) {
@@ -92,15 +109,24 @@ export function outline(text: string, names: string[]): Outline {
       /\b(they|both|together)\b/.test(direction) ||
       (names.every((n) => direction.includes(n.toLowerCase())) &&
         /\band\b/.test(direction));
-    const action = script
+    let action = script
       ? undefined
       : moves.find(([, re]) => re.test(direction))?.[0];
+    const propAction =
+      action && ["find", "give", "read", "drop", "hold"].includes(action);
+    const prop = propAction
+      ? (objects.find(([, re]) => re.test(direction))?.[0] ??
+        (/\bit\b/i.test(direction) ? lastProp : undefined))
+      : undefined;
+    if (prop) lastProp = prop;
+    if (propAction && !prop) action = undefined;
     if (/\b(alone|solo|by (?:him|her)self|misses)\b/.test(direction))
       solo = actor;
     if (
       both ||
       action === "arrive" ||
       action === "hug" ||
+      action === "give" ||
       (solo !== actor && who !== undefined)
     )
       solo = undefined;
@@ -152,7 +178,7 @@ export function outline(text: string, names: string[]): Outline {
           Math.max(spoken ? 3 : 2, Math.ceil(value.length / 11)),
         ),
         ...(action || solo !== undefined
-          ? { blocking: { action, actor: both ? 2 : actor, solo } }
+          ? { blocking: { action, prop, actor: both ? 2 : actor, solo } }
           : {}),
       });
     }

@@ -17,6 +17,8 @@ import { useCharacters } from "./model-card";
 import { all, put, download, type Song, type Video } from "./roblox/episode";
 import {
   actors,
+  actions as stageActions,
+  props as stageProps,
   blank,
   rooftop,
   cameras,
@@ -1264,6 +1266,88 @@ export default function Studio() {
                       </details>
                     )}
                     <h2>Shot {index + 1}</h2>
+                    <details>
+                      <summary>
+                        Performance · {shot.blocking?.action ?? "Auto"}{" "}
+                        {shot.blocking?.prop}
+                      </summary>
+                      <label>
+                        Actor
+                        <select
+                          value={shot.blocking?.actor ?? 0}
+                          onChange={(e) =>
+                            patch({
+                              blocking: {
+                                ...shot.blocking,
+                                actor: Number(e.target.value),
+                                solo: undefined,
+                              },
+                            })
+                          }
+                        >
+                          {[...f.names, "Both"].map((n, i) => (
+                            <option key={i} value={i}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Action
+                        <select
+                          value={shot.blocking?.action ?? ""}
+                          onChange={(e) => {
+                            const action = stageActions.find(
+                              (x) => x === e.target.value,
+                            );
+                            patch({
+                              blocking: action
+                                ? {
+                                    actor: shot.blocking?.actor ?? 0,
+                                    action,
+                                    prop: [
+                                      "give",
+                                      "hold",
+                                      "find",
+                                      "drop",
+                                      "read",
+                                    ].includes(action)
+                                      ? (shot.blocking?.prop ?? "letter")
+                                      : undefined,
+                                  }
+                                : undefined,
+                            });
+                          }}
+                        >
+                          <option value="">Auto</option>
+                          {stageActions.map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                      </label>
+                      {shot.blocking?.prop && (
+                        <label>
+                          Prop
+                          <select
+                            value={shot.blocking.prop}
+                            onChange={(e) =>
+                              patch({
+                                blocking: {
+                                  ...shot.blocking!,
+                                  prop: stageProps.find(
+                                    (x) => x === e.target.value,
+                                  ),
+                                },
+                              })
+                            }
+                          >
+                            {stageProps.map((x) => (
+                              <option key={x}>{x}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </details>
                     {[d.stage?.left, d.stage?.right].map((a, i) =>
                       a?.clips.length ? (
                         <label key={i}>

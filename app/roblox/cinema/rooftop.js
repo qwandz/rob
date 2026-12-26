@@ -520,6 +520,63 @@ export function rooftopScene(canvas, hd, models) {
   }
   let pin = star(memorial, 0, 0.66, 0.493, 0.224, true);
   pin.rotation.z = -0.2;
+  const items = {
+    letter: group(S),
+    phone: group(S),
+    star: group(S),
+    gift: group(S),
+    key: group(S),
+  };
+  box(items.letter, "ffedcd", 0, 0, 0, 0.86, 0.55, 0.06, 0.025);
+  for (const sign of [-1, 1])
+    box(
+      items.letter,
+      "c78a71",
+      sign * 0.2,
+      0.115,
+      0.034,
+      0.47,
+      0.023,
+      0.01,
+      0,
+      sign * 0.51,
+    );
+  orb(items.letter, "ba2245", 0, -0.02, 0.05, 0.091, 0.091, 0.036);
+  box(items.phone, "201833", 0, 0, 0, 0.44, 0.78, 0.09, 0.055);
+  box(items.phone, "!86e5ff", 0, 0, 0.05, 0.365, 0.655, 0.021, 0.01);
+  for (let j = 0; j < 3; j++)
+    box(
+      items.phone,
+      j === 1 ? "!ae78fb" : "!ffffff",
+      j === 1 ? 0.04 : -0.04,
+      0.17 - j * 0.13,
+      0.069,
+      0.23,
+      0.086,
+      0.017,
+      0.008,
+    );
+  box(items.gift, "dc2253", 0, 0, 0, 0.66, 0.55, 0.56, 0.035);
+  box(items.gift, "ff5386", 0, 0.21, 0, 0.72, 0.14, 0.6, 0.016);
+  box(items.gift, "ffcc32", 0, 0.02, 0, 0.11, 0.59, 0.62);
+  for (const sign of [-1, 1])
+    orb(items.gift, "ffce48", sign * 0.1, 0.36, 0, 0.13, 0.08, 0.1);
+  star(items.star, 0, 0, 0, 0.4, true);
+  glow(items.star, 0, 0, -0.1, 1.8, 0xffbb44, 0.65);
+  at(
+    items.key,
+    new T.Mesh(new T.TorusGeometry(0.149, 0.052, 8, 24), mat("ffd035")),
+    0,
+    0.21,
+    0,
+  );
+  box(items.key, "ffbe1a", 0, -0.147, 0, 0.098, 0.5, 0.09);
+  for (const y of [-0.22, -0.35])
+    box(items.key, "ffd64c", 0.08, y, 0, 0.18, 0.07, 0.09);
+  const hand = (i) =>
+    assets[i ? "right" : "left"]
+      ? new T.Vector3(i ? 0.45 : -0.45, 2.18, 1)
+      : [girl, boy][i].arms[1 - i].localToWorld(new T.Vector3(0, -1.28, 0.26));
   let assets = {};
   function attach(next) {
     assets = next;
@@ -544,7 +601,10 @@ export function rooftopScene(canvas, hd, models) {
     bulbs.visible = memory;
     memorial.visible = cold && !assets.set;
     assets.set?.draw(t, shot, 0);
-    const cuddle = mood === "Lean in" ? E(u, 0, 0.44) : 0,
+    const cuddle =
+        mood === "Lean in" || shot.blocking?.action === "hug"
+          ? E(u, 0, 0.44)
+          : 0,
       hug = mood === "Goodbye" ? 0.58 * (1 - E(u, 0, 0.4)) : 0,
       mt = t;
 
@@ -569,6 +629,8 @@ export function rooftopScene(canvas, hd, models) {
       const jump = move === "jump" ? 4 * u * (1 - u) : 0;
       const dance = move === "dance" ? sin(6 * pi * u) : 0;
       const stride = move === "run" ? sin(10 * pi * u) : 0;
+      const reach = shot.blocking?.prop && (move || action === "give");
+      const accent = sin(pi * u);
       const crying = cold || move === "cry";
       let walk = mood === "Arrival" ? 1 - E(u, 0, 0.65) : 0,
         sad = crying ? 0.55 + 0.45 * u : 0,
@@ -603,6 +665,15 @@ export function rooftopScene(canvas, hd, models) {
       );
       const speaking = shot.speaker === (m ? "Left" : "Right"),
         shy = speaking && mood === "Shy" ? sin(pi * u) : 0;
+      if (reach) a.neck.rotation.x += 0.26;
+      if (move === "nod") a.neck.rotation.x += 0.31 * sin(4 * pi * u) * accent;
+      if (move === "shake")
+        a.neck.rotation.y += 0.44 * sin(5 * pi * u) * accent;
+      if (move === "look") a.neck.rotation.y -= s * 0.32 * accent;
+      if (move === "startle") {
+        a.neck.rotation.x -= 0.26 * accent;
+        a.body.rotation.x = -0.13 * accent;
+      } else a.body.rotation.x = 0;
       a.neck.rotation.x += 0.319 * shy;
       a.neck.rotation.z += s * 0.135 * shy;
       a.neck.rotation.y += s * 0.39 * shy;
@@ -671,6 +742,16 @@ export function rooftopScene(canvas, hd, models) {
               wave * (2.23 + 0.31 * sin(mt * 10)) +
               (inner ? -0.16 * cuddle + 0.16 * hug : 0.21 * hug)),
         );
+        if (inner && reach) {
+          const lift =
+            action === "find"
+              ? E(u, 0.12, 0.67)
+              : action === "drop"
+                ? 1 - E(u, 0.3, 0.78)
+                : 1;
+          a.arms[j].rotation.x = -0.38 - 0.9 * lift;
+          a.arms[j].rotation.z = -q * 0.51;
+        }
         a.arms[j].rotation.x += q * stride * 0.96;
         a.arms[j].rotation.z +=
           q *
@@ -686,6 +767,31 @@ export function rooftopScene(canvas, hd, models) {
           q * dance * 0.26;
       }
     }
+    const cue = shot.blocking;
+    const item = items[cue?.prop];
+    for (const object of Object.values(items)) object.visible = object === item;
+    if (item) {
+      const owner = cue.actor === 1 ? 1 : 0;
+      const point = hand(owner);
+      if (cue.action === "give") point.lerp(hand(1 - owner), E(u, 0.21, 0.81));
+      const fall =
+        cue.action === "drop"
+          ? Math.min(1, Math.max(0, (u - 0.18) / 0.6)) ** 2
+          : cue.action === "find"
+            ? 1 - E(u, 0.05, 0.68)
+            : 0;
+      point.y += 0.18 + 0.025 * sin(t * 4);
+      point.y = point.y * (1 - fall) + 0.29 * fall;
+      point.x *= 1 - fall;
+      point.z += (1.1 - point.z) * fall;
+      point.z += 0.2;
+      item.position.copy(point);
+      item.rotation.set(
+        -0.13 - fall * 0.8,
+        0.27 * sin(u * pi * 2),
+        -0.09 + fall * 0.65,
+      );
+    }
     function cam(pos, aim, fov, roll = 0) {
       C.position.set(...pos);
       C.lookAt(...aim);
@@ -693,7 +799,15 @@ export function rooftopScene(canvas, hd, models) {
       C.fov = fov;
       C.updateProjectionMatrix();
     }
-    if (camera === "Track" && !cold && u < 0.6)
+    if (item && camera === "Two shot") {
+      const h = item.position.y;
+      const close = cue.action === "give" ? sin(pi * u) : 1 - E(u, 0.3, 0.94);
+      cam(
+        [0.7 - u, h + 1.3, 6.5 - 2.85 * close],
+        [item.position.x, h + 0.4 - 0.3 * close, item.position.z],
+        46,
+      );
+    } else if (camera === "Track" && !cold && u < 0.6)
       cam(
         [1.43 - 1.7 * u, 3.16, 5.35 - 3 * u],
         [-1.57 + 0.71 * u, 2.88, -0.28],

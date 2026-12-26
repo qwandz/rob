@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { outline, type Outline } from "./outline";
+import { direct, writeEpisode, browserWriter } from "./director";
+import { type Outline } from "./outline";
 import { filmSchema } from "./script";
 export function Prompt({
   names,
@@ -11,11 +12,17 @@ export function Prompt({
   disabled: boolean;
 }) {
   const [text, type] = useState(""),
-    [gemini, useGemini] = useState(false),
+    [mode, setMode] = useState("auto"),
+    [available, availability] = useState(""),
+    [writing, setWriting] = useState(false),
     [enabled, enable] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
   useEffect(() => {
+    browserWriter()
+      ?.availability()
+      .then(availability)
+      .catch(() => {});
     fetch("/api/direct")
       .then((r) => r.json())
       .then((r) => enable(r.enabled === true))
@@ -26,12 +33,42 @@ export function Prompt({
 
     fail("");
   }
-  async function generate(ai = false) {
+  async function generate() {
+    const ai = mode === "cloud";
     fail("");
     wait(true);
     try {
       if (!ai) {
-        await accept(outline(text.trim(), names), text.trim());
+        const writer = browserWriter();
+        const exact = /["“]|^\s*[^:\n]+:/m.test(text);
+        if (
+          writer &&
+          (mode === "device" ||
+            (mode === "auto" && available === "available" && !exact))
+        ) {
+          setWriting(true);
+          let plan: Outline;
+          try {
+            plan = await writeEpisode(
+              writer,
+              text.trim(),
+              names,
+              AbortSignal.timeout(120000),
+            );
+          } catch {
+            if (mode === "auto") plan = direct(text.trim(), names);
+            else {
+              fail(
+                "On-device writing failed. Choose Local directions to stage your beats directly.",
+              );
+              return;
+            }
+          }
+          setWriting(false);
+          await accept(plan, text.trim());
+          return;
+        }
+        await accept(direct(text.trim(), names), text.trim());
         return;
       }
       const response = await fetch("/api/direct", {
@@ -61,6 +98,7 @@ export function Prompt({
           : "Keep each line under 63 characters and the storyboard within 20 shots and 60 seconds.",
       );
     } finally {
+      setWriting(false);
       wait(false);
     }
   }
@@ -82,29 +120,43 @@ export function Prompt({
           }
         />
       </label>
+      <label>
+        Direction
+        <select
+          value={mode}
+          onChange={(e) => setMode(e.target.value)}
+          disabled={busy}
+        >
+          <option value="auto">Auto · free on this device</option>
+          <option value="local">Local directions · follow my beats</option>
+          {["available", "downloadable", "downloading"].includes(available) && (
+            <option value="device">
+              Browser AI {available !== "available" ? "· large download" : ""}
+            </option>
+          )}
+          {enabled && (
+            <option value="cloud">Gemini · paid API usage possible</option>
+          )}
+        </select>
+      </label>
       <p>
-        Local mode stages your beats on the current set. Try jump, run, wave,
-        dance, hug, cry, arrive or leave. Use quotes for dialogue. Other events
-        appear as captions.
+        {mode === "cloud"
+          ? "Sends this brief and cast names to Gemini."
+          : mode === "device" || (mode === "auto" && available === "available")
+            ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
+            : "Local directions use your current set. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
       </p>
-      {enabled && (
-        <label>
-          <input
-            type="checkbox"
-            checked={gemini}
-            disabled={busy}
-            onChange={(e) => useGemini(e.target.checked)}
-          />{" "}
-          Use Gemini for writing (API usage)
-        </label>
-      )}
       <button
         className="primary"
         type="button"
         disabled={disabled || busy || !text.trim()}
-        onClick={() => generate(gemini)}
+        onClick={() => generate()}
       >
-        {busy ? "Creating video…" : "Create video →"}
+        {writing
+          ? "Writing episode…"
+          : busy
+            ? "Creating video…"
+            : "Create video →"}
       </button>
       {error && <p role="alert">{error}</p>}
       <details>

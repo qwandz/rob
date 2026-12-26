@@ -17,6 +17,8 @@ import {
   filmPrompt,
   filmSchema,
 } from "./roblox/cinema/script";
+import { artwork } from "./branding";
+import { findAssets, type AssetIndex } from "./roblox/cinema/search";
 import { cover } from "./roblox/cinema/art";
 import { mix } from "./roblox/cinema/audio";
 import { rooftopScene } from "./roblox/cinema/rooftop";
@@ -53,8 +55,9 @@ const pilot = {
 };
 
 const uid = () => crypto.randomUUID();
-const assetTabs = ["Cast", "Themes", "Actions", "Dialogue", "Music"];
+const assetTabs = ["All", "Cast", "Themes", "Actions", "Dialogue", "Music"];
 const assetLabels: Record<string, string> = {
+  All: "All assets",
   Cast: "Characters",
   Themes: "Themes",
   Actions: "Actions",
@@ -73,7 +76,56 @@ const builtinActions: StudioAction[] = moods.map((mood) => ({
   ),
 }));
 const newest = (a: { date: number }, b: { date: number }) => b.date - a.date;
+const steps = ["Cast", "Theme", "Shot", "Audio", "Review"];
+const labels = ["Cast", "Setting", "Scenes", "Sound", "Review"];
+function Listen({ file, clip }: { file?: Blob; clip?: Shot }) {
+  const [url, set] = useState(""),
+    [error, fail] = useState(false);
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  return url ? (
+    <audio controls autoPlay src={url} style={{ width: "100%" }} />
+  ) : (
+    <button
+      onClick={async () => {
+        try {
+          const src = file ?? (await mix({ ...blank(), shots: [clip!] })).file;
+          set(URL.createObjectURL(src));
+        } catch {
+          fail(true);
+        }
+      }}
+    >
+      {error ? "Retry preview" : "▷ Listen"}
+    </button>
+  );
+}
 export default function Studio() {
+  const [filter, filterBy] = useState("Any"),
+    [order, sortBy] = useState("Best match"),
+    [stars, pin] = useState<string[]>([]);
+  useEffect(() => {
+    try {
+      const ids = JSON.parse(localStorage.getItem("rob-stars") || "[]");
+      if (Array.isArray(ids)) pin(ids);
+    } catch {}
+  }, []);
+  function star(id: string) {
+    const next = stars.includes(id)
+      ? stars.filter((x) => x !== id)
+      : [...stars, id];
+    pin(next);
+    try {
+      localStorage.setItem("rob-stars", JSON.stringify(next));
+    } catch {
+      M("Favourites only available this session.");
+    }
+  }
+
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
     [videos, V] = useState<Video[]>([]),
@@ -122,7 +174,18 @@ export default function Studio() {
   const availableThemes = [...themePresets, ...themes];
   const availableActions = [...actions, ...builtinActions];
   const pool = [pilot, ...films].flatMap((x) =>
-    x.film.shots.map((s) => ({ s, title: x.title })),
+    x.film.shots.map((s, i) => ({
+      s,
+      title: x.title,
+      id: (x.id || "pilot") + "-" + i + "-" + s.line,
+      date: x.date,
+      tags:
+        x.series +
+        " " +
+        (s.speaker === "Text"
+          ? ""
+          : x.film.names[Number(s.speaker === "Right")]),
+    })),
   );
   async function refresh() {
     try {
@@ -219,7 +282,11 @@ export default function Studio() {
   function go(t: string) {
     stop();
     T(t);
-    Q("");
+    window.scrollTo(0, 0);
+    if (!(assetTabs.includes(t) && assetTabs.includes(tab))) {
+      Q("");
+      filterBy("Any");
+    }
     M("");
   }
   function open(x: Draft, copy = false) {
@@ -231,7 +298,7 @@ export default function Studio() {
     });
     H(0);
     selectSeries(x.series);
-    setInspector("Shot");
+    setInspector(x.film.shots.some((s) => s.line) ? "Shot" : "Cast");
     setAssetName("");
     B(copy || !x.id);
     go("Edit");
@@ -365,7 +432,7 @@ export default function Studio() {
   function fresh(seriesName = selectedSeries) {
     selectSeries(seriesName);
     setEpisodeName("");
-    setSource("blank");
+    setSource(films.some((x) => x.series === seriesName) ? "reuse" : "blank");
     go("New episode");
   }
   async function addSeries() {
@@ -409,7 +476,7 @@ export default function Studio() {
       D(item);
       B(false);
       H(0);
-      setInspector("Shot");
+      setInspector(source === "pilot" ? "Shot" : "Cast");
       setAssetName("");
       await refresh();
       go("Edit");
@@ -464,10 +531,170 @@ export default function Studio() {
   const showVideos = videos.filter((v) => v.series === selectedSeries);
   const visibleVideos = videos.filter((v) => match(v.title + " " + v.series));
   const library = assetTabs.includes(tab);
+  const step = steps.indexOf(inspector);
+  function navigate(i: number) {
+    stop();
+    setInspector(steps[i]);
+    setAssetName("");
+    document.querySelector(".lo .props")?.scrollTo(0, 0);
+  }
+  const recent = draft ?? films[0];
+  const entries: (AssetIndex & { view: () => React.ReactNode })[] = [];
+  if (library) {
+    for (const c of cast)
+      entries.push({
+        category: "Cast",
+        id: "cast:" + c.id,
+        name: c.name,
+        tags: ["character", c.model.kind, c.model.look, c.model.mood].join(" "),
+        date: 0,
+        owned: c.id.length > 1,
+        view: () => (
+          <CharacterCard
+            key={c.id}
+            character={c}
+            use={draft ? (slot) => assign(slot, c) : undefined}
+          />
+        ),
+      });
+    for (const t of availableThemes)
+      entries.push({
+        category: "Themes",
+        id: "theme:" + t.id,
+        name: t.name,
+        tags: t.sky + " rooftop setting",
+        date: t.date,
+        owned: !!t.date,
+        view: () => (
+          <ThemeCard
+            key={t.id}
+            theme={t}
+            use={
+              draft
+                ? () => {
+                    update({ sky: t.sky });
+                    go("Edit");
+                    setInspector("Theme");
+                  }
+                : undefined
+            }
+          />
+        ),
+      });
+    for (const a of availableActions)
+      entries.push({
+        category: "Actions",
+        id: "action:" + a.id,
+        name: a.name,
+        tags: a.shot.mood + " " + a.shot.camera + " " + a.shot.seconds + "s",
+        date: a.date,
+        owned: !!a.date,
+        view: () => (
+          <ActionCard
+            key={a.id}
+            action={a}
+            use={draft ? () => insert(a.shot) : undefined}
+          />
+        ),
+      });
+    for (const { s, title, id, date, tags } of [
+      ...dialogue.map((x) => ({
+        s: x.shot,
+        title: x.name,
+        id: x.id,
+        date: x.date,
+        tags: "",
+      })),
+      ...pool,
+    ]) {
+      if (!s.line) continue;
+      const voiced = !!s.voice || s.sample !== undefined;
+      entries.push({
+        category: "Dialogue",
+        id: "line:" + id,
+        name: s.line,
+        tags: [
+          title,
+          tags,
+          s.speaker,
+          s.mood,
+          s.camera,
+          voiced ? "voice recording" : "caption",
+        ].join(" "),
+        date,
+        owned: !!date,
+        voiced,
+        view: () => (
+          <article className="asset-card">
+            <small>{title}</small>
+            <h3>{s.line}</h3>
+            <p>
+              {s.seconds}s ·{" "}
+              {s.voice || s.sample !== undefined
+                ? "Voice recording"
+                : "Caption"}
+            </p>
+            {(s.voice || s.sample !== undefined) && <Listen clip={s} />}
+            {draft && (
+              <button
+                onClick={() => {
+                  const list = shots.slice();
+                  list[index] = {
+                    ...shot,
+                    line: s.line,
+                    voice: s.voice,
+                    sample: s.sample,
+                    speaker: s.speaker,
+                    seconds: s.seconds,
+                  };
+                  if (arrange(list, index)) {
+                    go("Edit");
+                    setInspector("Shot");
+                  }
+                }}
+              >
+                Replace selected dialogue
+              </button>
+            )}
+          </article>
+        ),
+      });
+    }
+    for (const s of songs)
+      entries.push({
+        category: "Music",
+        id: "music:" + s.id,
+        name: s.name,
+        tags: "audio track",
+        date: s.date,
+        owned: true,
+        view: () => (
+          <article className="asset-card" key={s.id}>
+            <div className="action-preview">♫</div>
+            <h3>{s.name}</h3>
+            <Listen file={s.file} />
+            {draft && (
+              <button
+                onClick={() => {
+                  change({ song: s });
+                  go("Edit");
+                  setInspector("Audio");
+                }}
+              >
+                Use music
+              </button>
+            )}
+          </article>
+        ),
+      });
+  }
+  const results = findAssets(entries, query, filter, order, stars);
+  const shown = results.filter((x) => tab === "All" || x.category === tab);
+
   const title =
     (
       {
-        Home: "Studio",
+        Home: "Episode studio",
         Series: "Series",
         Episodes: selectedSeries,
         "New episode": "New episode",
@@ -522,8 +749,7 @@ export default function Studio() {
       )}
       <aside className="studio-nav">
         <div className="studio-brand">
-          <span>ROB</span>
-          <small>Media studio</small>
+          <img src={artwork} alt="Last Online" width="156" />
         </div>
         <div className="nav-group">
           <small>WORKSPACE</small>
@@ -545,15 +771,15 @@ export default function Studio() {
           </button>
           <button
             aria-current={library ? "page" : undefined}
-            onClick={() => go("Cast")}
+            onClick={() => go("All")}
           >
-            ◈ <span>Asset library</span>
+            ◈ <span>Library</span>
           </button>
           <button
             aria-current={tab === "Videos" ? "page" : undefined}
             onClick={() => go("Videos")}
           >
-            ▷ <span>Video library</span>
+            ▷ <span>Exports</span>
           </button>
         </div>
         {draft && (
@@ -574,7 +800,7 @@ export default function Studio() {
         <div className="nav-bottom">
           <small>OTHER TOOLS</small>
           <a href="/roblox">Action studio ↗</a>
-          <a href="/roblox/series">Legacy shorts ↗</a>
+          <a href="/roblox/series">Action series ↗</a>
           <a href="/classic">Classic ↗</a>
           <a href="/tools">Tools ↗</a>
           <p>
@@ -636,9 +862,9 @@ export default function Studio() {
                 <h1>{title}</h1>
                 <p>
                   {library
-                    ? "Build once. Use your assets across episodes."
+                    ? "Search by name, character, mood, camera or spoken words."
                     : tab === "Home"
-                      ? "Create stories people feel."
+                      ? "Pick up where you left off or start a new story."
                       : tab === "Series"
                         ? "Organise your shows and episodes."
                         : tab === "Videos"
@@ -662,410 +888,477 @@ export default function Studio() {
         </div>
         {(msg || issue) && <p role="status">{msg || issue}</p>}
         {editing ? (
-          <div className="cut">
-            <div className="strip">
-              <h2>
-                Storyboard{" "}
-                <small>
-                  {shots.length} shots · {duration}s
-                </small>
-              </h2>
-              {shots.map((s, i) => (
+          <>
+            <nav className="journey" aria-label="Episode steps">
+              {labels.map((label, i) => (
                 <button
-                  key={i}
-                  aria-pressed={index === i}
-                  onClick={() => {
-                    jump(total(shots.slice(0, i)));
-                    setInspector("Shot");
-                    setAssetName("");
-                  }}
+                  key={label}
+                  aria-current={step === i ? "step" : undefined}
+                  onClick={() => navigate(i)}
                 >
-                  <small>
-                    {String(i + 1).padStart(2, "0")} · {s.mood} · {s.seconds}s
-                  </small>
-                  <br />
-                  {s.line || s.camera}
+                  <span>{i + 1}</span>
+                  {label}
                 </button>
               ))}
-              <button onClick={() => insert(blank().shots[0])}>
-                ＋ New shot
-              </button>
-              <button onClick={() => go("Actions")}>Browse actions</button>
-            </div>
-            <div className="screen">
-              <div className="preview-stage">
-                <div className="preview-label">
-                  <span>PREVIEW</span>
-                  <span>
-                    9:16 · 720 × 1280{" "}
-                    <button
-                      className="text-button"
-                      onClick={(e) => {
-                        if (document.fullscreenElement)
-                          void document.exitFullscreen();
-                        else
-                          void e.currentTarget
-                            .closest(".screen")
-                            ?.requestFullscreen()
-                            .catch(() =>
-                              M(
-                                "Full-screen preview is unavailable on this device.",
-                              ),
-                            );
-                      }}
-                    >
-                      ⛶ Full screen
-                    </button>
-                  </span>
-                </div>
-                <canvas ref={canvas} />
-              </div>
-              <audio
-                ref={player}
-                onEnded={() => {
-                  P(false);
-                  H(duration);
-                }}
-              />
-              <div className="bar">
-                <button
-                  disabled={!audio}
-                  onClick={() => {
-                    if (playing) return stop();
-                    const a = player.current!;
-                    a.currentTime = time >= duration - 0.02 ? 0 : time;
-                    a.play()
-                      .then(() => P(true))
-                      .catch(() => M("Playback unavailable"));
-                  }}
-                >
-                  {playing ? "Pause" : "Play"}
-                </button>
-                <input
-                  aria-label="Timeline"
-                  type="range"
-                  min="0"
-                  max={duration}
-                  step=".01"
-                  value={time}
-                  onChange={(e) => jump(+e.target.value)}
-                />
-                {time.toFixed(1)}s / {duration}s
-              </div>
-            </div>
-            <div className="props">
-              <div
-                className="inspector-tabs"
-                role="group"
-                aria-label="Editor panels"
-              >
-                {["Shot", "Cast", "Theme", "Audio", "Script"].map((t) => (
+            </nav>
+            <div className="cut">
+              <div className="strip">
+                <h2>
+                  Storyboard{" "}
+                  <small>
+                    {shots.length} shots · {duration}s
+                  </small>
+                </h2>
+                {shots.map((s, i) => (
                   <button
-                    key={t}
-                    aria-pressed={inspector === t}
+                    key={i}
+                    aria-pressed={index === i}
                     onClick={() => {
-                      setInspector(t);
+                      jump(total(shots.slice(0, i)));
+                      setInspector("Shot");
                       setAssetName("");
                     }}
                   >
-                    {t}
+                    <small>
+                      {String(i + 1).padStart(2, "0")} · {s.mood} · {s.seconds}s
+                    </small>
+                    <br />
+                    {s.line || s.camera}
                   </button>
                 ))}
+                <button onClick={() => insert(blank().shots[0])}>
+                  ＋ New shot
+                </button>
+                <button onClick={() => go("Actions")}>Browse actions</button>
               </div>
-              {inspector === "Shot" && (
-                <>
-                  <h2>Shot {index + 1}</h2>
-                  {(
-                    [
-                      ["mood", moods],
-                      ["camera", cameras],
-                      ["speaker", ["Left", "Right", "Text"]],
-                    ] as const
-                  ).map(([key, opts]) => (
-                    <label key={key}>
-                      {key}
-                      <select
-                        value={shot[key]}
-                        onChange={(e) => patch({ [key]: e.target.value })}
+              <div className="screen">
+                <div className="preview-stage">
+                  <div className="preview-label">
+                    <span>PREVIEW</span>
+                    <span>
+                      9:16 · 720 × 1280{" "}
+                      <button
+                        className="text-button"
+                        onClick={(e) => {
+                          if (document.fullscreenElement)
+                            void document.exitFullscreen();
+                          else
+                            void e.currentTarget
+                              .closest(".screen")
+                              ?.requestFullscreen()
+                              .catch(() =>
+                                M(
+                                  "Full-screen preview is unavailable on this device.",
+                                ),
+                              );
+                        }}
                       >
-                        {opts.map((o) => (
-                          <option key={o} value={o}>
-                            {o === "Left" || o === "Right"
-                              ? o + " · " + f.names[Number(o === "Right")]
-                              : o}
-                          </option>
-                        ))}
-                      </select>
+                        ⛶ Full screen
+                      </button>
+                    </span>
+                  </div>
+                  <canvas ref={canvas} />
+                </div>
+                <audio
+                  ref={player}
+                  onEnded={() => {
+                    P(false);
+                    H(duration);
+                  }}
+                />
+                <div className="bar">
+                  <button
+                    disabled={!audio}
+                    onClick={() => {
+                      if (playing) return stop();
+                      const a = player.current!;
+                      a.currentTime = time >= duration - 0.02 ? 0 : time;
+                      a.play()
+                        .then(() => P(true))
+                        .catch(() => M("Playback unavailable"));
+                    }}
+                  >
+                    {playing ? "Pause" : "Play"}
+                  </button>
+                  <input
+                    aria-label="Timeline"
+                    type="range"
+                    min="0"
+                    max={duration}
+                    step=".01"
+                    value={time}
+                    onChange={(e) => jump(+e.target.value)}
+                  />
+                  {time.toFixed(1)}s / {duration}s
+                </div>
+              </div>
+              <div className="props">
+                <div className="guide">
+                  <small>STEP {step + 1} OF 5</small>
+                  <h2>
+                    {
+                      [
+                        "Choose your characters",
+                        "Set the mood",
+                        "Direct each shot",
+                        "Balance your audio",
+                        "Ready to export?",
+                      ][step]
+                    }
+                  </h2>
+                  <div className="stepnav">
+                    {step > 0 && (
+                      <button onClick={() => navigate(step - 1)}>← Back</button>
+                    )}
+                    {step < 4 ? (
+                      <button
+                        className="primary"
+                        onClick={() => navigate(step + 1)}
+                      >
+                        Next · {labels[step + 1]} →
+                      </button>
+                    ) : (
+                      <button onClick={() => jump(0)}>Restart preview</button>
+                    )}
+                  </div>
+                </div>
+                {inspector === "Review" && (
+                  <div className="checklist">
+                    <h2>{d.title}</h2>
+                    <p>
+                      {d.series} · {duration}s · 9:16
+                    </p>
+                    {[
+                      [f.names.join(" & "), 0],
+                      [f.sky + " rooftop", 1],
+                      [
+                        shots.length +
+                          " shots · " +
+                          shots.filter((s) => s.line).length +
+                          " captions",
+                        2,
+                      ],
+                      [
+                        shots.filter((s) => s.voice || s.sample !== undefined)
+                          .length +
+                          " voice clips · " +
+                          (d.song?.name || "No music"),
+                        3,
+                      ],
+                    ].map(([text, i]) => (
+                      <button key={i} onClick={() => navigate(Number(i))}>
+                        {text}　→
+                      </button>
+                    ))}
+                    <p>
+                      {shots.some(
+                        (s) =>
+                          s.line &&
+                          s.speaker !== "Text" &&
+                          !s.voice &&
+                          s.sample === undefined,
+                      )
+                        ? "Some spoken lines have captions only. Add recordings in Scenes if needed."
+                        : "Play through once to check timing."}
+                    </p>
+                  </div>
+                )}
+                {inspector === "Shot" && (
+                  <>
+                    <h2>Shot {index + 1}</h2>
+                    {(
+                      [
+                        ["mood", moods],
+                        ["camera", cameras],
+                        ["speaker", ["Left", "Right", "Text"]],
+                      ] as const
+                    ).map(([key, opts]) => (
+                      <label key={key}>
+                        {key}
+                        <select
+                          value={shot[key]}
+                          onChange={(e) => patch({ [key]: e.target.value })}
+                        >
+                          {opts.map((o) => (
+                            <option key={o} value={o}>
+                              {o === "Left" || o === "Right"
+                                ? o + " · " + f.names[Number(o === "Right")]
+                                : o}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                    <label>
+                      Seconds
+                      <input
+                        type="number"
+                        min="1"
+                        max="8"
+                        step=".01"
+                        value={shot.seconds}
+                        onChange={(e) =>
+                          patch({
+                            seconds: Math.max(1, Math.min(8, +e.target.value)),
+                          })
+                        }
+                      />
                     </label>
-                  ))}
-                  <label>
-                    Seconds
-                    <input
-                      type="number"
-                      min="1"
-                      max="8"
-                      step=".01"
-                      value={shot.seconds}
+                    <textarea
+                      placeholder="Caption or dialogue"
+                      maxLength={62}
+                      value={shot.line}
                       onChange={(e) =>
                         patch({
-                          seconds: Math.max(1, Math.min(8, +e.target.value)),
+                          line: e.target.value,
+                          sample: undefined,
+                          voice: undefined,
                         })
                       }
                     />
-                  </label>
-                  <textarea
-                    placeholder="Caption or dialogue"
-                    maxLength={62}
-                    value={shot.line}
-                    onChange={(e) =>
-                      patch({
-                        line: e.target.value,
-                        sample: undefined,
-                        voice: undefined,
-                      })
-                    }
-                  />
-                  <p>
-                    {shot.voice?.name ??
-                      (shot.sample !== undefined
-                        ? "Pilot recording"
-                        : "Caption only")}{" "}
-                    · Editing text detaches audio.
-                  </p>
-                  <RecordLine
-                    key={index}
-                    seconds={shot.seconds}
-                    start={stop}
-                    save={(voice) => patch({ voice, sample: undefined })}
-                  />
-                  <label>
-                    Replace voice
-                    <input
+                    <p>
+                      {shot.voice?.name ??
+                        (shot.sample !== undefined
+                          ? "Pilot recording"
+                          : "Caption only")}{" "}
+                      · Editing text detaches audio.
+                    </p>
+                    <RecordLine
                       key={index}
-                      type="file"
-                      accept="audio/*"
-                      onChange={(e) => {
-                        if (e.target.files?.[0])
-                          patch({
-                            sample: undefined,
-                            voice: e.target.files[0],
-                          });
-                      }}
+                      seconds={shot.seconds}
+                      start={stop}
+                      save={(voice) => patch({ voice, sample: undefined })}
                     />
-                  </label>
-                  <button onClick={() => go("Dialogue")}>
-                    Dialogue library
-                  </button>
-                  <div>
-                    <button onClick={() => insert(shot)}>Duplicate</button>
-                    <button
-                      disabled={shots.length === 1}
-                      onClick={() =>
-                        arrange(
-                          shots.filter((_, i) => i !== index),
-                          Math.min(index, shots.length - 2),
-                        )
-                      }
-                    >
-                      Delete
-                    </button>
-                    {[-1, 1].map((n) => (
-                      <button
-                        key={n}
-                        disabled={!shots[index + n]}
-                        onClick={() => {
-                          const a = shots.slice();
-                          a.splice(index, 1);
-                          a.splice(index + n, 0, shot);
-                          arrange(a, index + n);
+                    <label>
+                      Replace voice
+                      <input
+                        key={index}
+                        type="file"
+                        accept="audio/*"
+                        onChange={(e) => {
+                          if (e.target.files?.[0])
+                            patch({
+                              sample: undefined,
+                              voice: e.target.files[0],
+                            });
                         }}
+                      />
+                    </label>
+                    <button onClick={() => go("Dialogue")}>
+                      Dialogue library
+                    </button>
+                    <div>
+                      <button onClick={() => insert(shot)}>Duplicate</button>
+                      <button
+                        disabled={shots.length === 1}
+                        onClick={() =>
+                          arrange(
+                            shots.filter((_, i) => i !== index),
+                            Math.min(index, shots.length - 2),
+                          )
+                        }
                       >
-                        {n < 0 ? "↑" : "↓"}
+                        Delete
                       </button>
-                    ))}
-                  </div>
-                  <div className="preset-save">
+                      {[-1, 1].map((n) => (
+                        <button
+                          key={n}
+                          disabled={!shots[index + n]}
+                          onClick={() => {
+                            const a = shots.slice();
+                            a.splice(index, 1);
+                            a.splice(index + n, 0, shot);
+                            arrange(a, index + n);
+                          }}
+                        >
+                          {n < 0 ? "↑" : "↓"}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="preset-save">
+                      <label>
+                        Preset name
+                        <input
+                          value={assetName}
+                          maxLength={45}
+                          placeholder={shot.mood + " · " + shot.camera}
+                          onChange={(e) => setAssetName(e.target.value)}
+                        />
+                      </label>
+                      <div className="card-actions">
+                        <button
+                          onClick={() =>
+                            saveAsset(
+                              "actions",
+                              assetName || shot.mood + " · " + shot.camera,
+                              shot,
+                            )
+                          }
+                        >
+                          Save action
+                        </button>
+                        <button
+                          disabled={!shot.line}
+                          onClick={() =>
+                            saveAsset("dialogue", assetName || shot.line, shot)
+                          }
+                        >
+                          Save dialogue
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
+                {inspector === "Theme" && (
+                  <>
+                    <h2>Environment</h2>
+                    <label>
+                      Lighting
+                      <select
+                        value={f.sky}
+                        onChange={(e) => update({ sky: e.target.value })}
+                      >
+                        <option>Sunset</option>
+                        <option>Midnight</option>
+                      </select>
+                    </label>
                     <label>
                       Preset name
                       <input
                         value={assetName}
-                        maxLength={45}
-                        placeholder={shot.mood + " · " + shot.camera}
                         onChange={(e) => setAssetName(e.target.value)}
+                        maxLength={45}
+                        placeholder={"Rooftop · " + f.sky}
                       />
                     </label>
-                    <div className="card-actions">
-                      <button
-                        onClick={() =>
-                          saveAsset(
-                            "actions",
-                            assetName || shot.mood + " · " + shot.camera,
-                            shot,
-                          )
-                        }
-                      >
-                        Save action
-                      </button>
-                      <button
-                        disabled={!shot.line}
-                        onClick={() =>
-                          saveAsset("dialogue", assetName || shot.line, shot)
-                        }
-                      >
-                        Save dialogue
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-              {inspector === "Theme" && (
-                <>
-                  <h2>Environment</h2>
-                  <label>
-                    Lighting
-                    <select
-                      value={f.sky}
-                      onChange={(e) => update({ sky: e.target.value })}
-                    >
-                      <option>Sunset</option>
-                      <option>Midnight</option>
-                    </select>
-                  </label>
-                  <label>
-                    Preset name
-                    <input
-                      value={assetName}
-                      onChange={(e) => setAssetName(e.target.value)}
-                      maxLength={45}
-                      placeholder={"Rooftop · " + f.sky}
-                    />
-                  </label>
-                  <button
-                    onClick={() =>
-                      saveTheme(assetName || "Rooftop · " + f.sky, f.sky)
-                    }
-                  >
-                    Save theme
-                  </button>{" "}
-                  <button onClick={() => go("Themes")}>Browse themes</button>
-                </>
-              )}
-              {inspector === "Cast" && (
-                <>
-                  <h2>Cast</h2>
-                  <p>Solo shots use the right actor at night.</p>
-                  {d.cast.map((m, i) => (
-                    <div key={i}>
-                      <input
-                        value={f.names[i]}
-                        onChange={(e) =>
-                          update({
-                            names: f.names.map((n, j) =>
-                              i === j ? e.target.value : n,
-                            ),
-                          })
-                        }
-                      />
-                      {(["head", "face", "suit", "accent"] as const).map(
-                        (k) => (
-                          <input
-                            key={k}
-                            aria-label={k}
-                            type="color"
-                            value={m[k]}
-                            onChange={(e) =>
-                              change({
-                                cast: d.cast.map((a, j) =>
-                                  i === j ? { ...a, [k]: e.target.value } : a,
-                                ),
-                              })
-                            }
-                          />
-                        ),
-                      )}
-                      <button
-                        onClick={async () => {
-                          if (await add(f.names[i], m)) M("Character saved ✓");
-                        }}
-                      >
-                        Save character
-                      </button>
-                    </div>
-                  ))}
-                  <button onClick={() => go("Cast")}>Swap cast</button>
-                </>
-              )}
-              {inspector === "Audio" && (
-                <>
-                  <h2>Sound mix</h2>
-                  <button onClick={() => go("Music")}>
-                    {d.song?.name || "Choose music"}
-                  </button>
-                  {d.song && (
-                    <button onClick={() => change({ song: undefined })}>
-                      Remove
-                    </button>
-                  )}
-                  <label>
-                    Music {d.level}%
-                    <input
-                      type="range"
-                      value={d.level}
-                      onChange={(e) => change({ level: +e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Voice {f.volume}%
-                    <input
-                      type="range"
-                      value={f.volume}
-                      onChange={(e) => update({ volume: +e.target.value })}
-                    />
-                  </label>
-                </>
-              )}
-              {inspector === "Script" && (
-                <>
-                  <h2>Script import</h2>
-                  <textarea
-                    placeholder="Story idea or returned JSON"
-                    value={brief}
-                    onChange={(e) => J(e.target.value)}
-                  />
-                  <button
-                    onClick={() =>
-                      navigator.clipboard
-                        .writeText(filmPrompt(brief))
-                        .then(() =>
-                          M("Paste into your AI chat, then bring back JSON."),
-                        )
-                        .catch(() => J(filmPrompt(brief)))
-                    }
-                  >
-                    Copy AI prompt
-                  </button>
-                  <button
-                    onClick={() => {
-                      try {
-                        const x = filmSchema.parse(JSON.parse(brief));
-                        if (confirm("Replace current shots and title?")) {
-                          change({
-                            title: x.title,
-                            film: { ...f, shots: x.shots },
-                          });
-                          H(0);
-                        }
-                      } catch {
-                        M("Paste valid shot JSON, up to 60 seconds.");
+                    <button
+                      onClick={() =>
+                        saveTheme(assetName || "Rooftop · " + f.sky, f.sky)
                       }
-                    }}
-                  >
-                    Import JSON
-                  </button>
-                </>
-              )}
+                    >
+                      Save theme
+                    </button>{" "}
+                    <button onClick={() => go("Themes")}>Browse themes</button>
+                  </>
+                )}
+                {inspector === "Cast" && (
+                  <>
+                    <h2>Cast</h2>
+                    <p>Solo shots use the right actor at night.</p>
+                    {d.cast.map((m, i) => (
+                      <div key={i}>
+                        <input
+                          value={f.names[i]}
+                          onChange={(e) =>
+                            update({
+                              names: f.names.map((n, j) =>
+                                i === j ? e.target.value : n,
+                              ),
+                            })
+                          }
+                        />
+                        {(["head", "face", "suit", "accent"] as const).map(
+                          (k) => (
+                            <input
+                              key={k}
+                              aria-label={k}
+                              type="color"
+                              value={m[k]}
+                              onChange={(e) =>
+                                change({
+                                  cast: d.cast.map((a, j) =>
+                                    i === j ? { ...a, [k]: e.target.value } : a,
+                                  ),
+                                })
+                              }
+                            />
+                          ),
+                        )}
+                        <button
+                          onClick={async () => {
+                            if (await add(f.names[i], m))
+                              M("Character saved ✓");
+                          }}
+                        >
+                          Save character
+                        </button>
+                      </div>
+                    ))}
+                    <button onClick={() => go("Cast")}>Swap cast</button>
+                  </>
+                )}
+                {inspector === "Audio" && (
+                  <>
+                    <h2>Sound mix</h2>
+                    <button onClick={() => go("Music")}>
+                      {d.song?.name || "Choose music"}
+                    </button>
+                    {d.song && (
+                      <button onClick={() => change({ song: undefined })}>
+                        Remove
+                      </button>
+                    )}
+                    <label>
+                      Music {d.level}%
+                      <input
+                        type="range"
+                        value={d.level}
+                        onChange={(e) => change({ level: +e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Voice {f.volume}%
+                      <input
+                        type="range"
+                        value={f.volume}
+                        onChange={(e) => update({ volume: +e.target.value })}
+                      />
+                    </label>
+                  </>
+                )}
+                {inspector === "Shot" && (
+                  <details>
+                    <summary>Import a script</summary>
+                    <textarea
+                      placeholder="Story idea or returned JSON"
+                      value={brief}
+                      onChange={(e) => J(e.target.value)}
+                    />
+                    <button
+                      onClick={() =>
+                        navigator.clipboard
+                          .writeText(filmPrompt(brief))
+                          .then(() =>
+                            M("Paste into your AI chat, then bring back JSON."),
+                          )
+                          .catch(() => J(filmPrompt(brief)))
+                      }
+                    >
+                      Copy AI prompt
+                    </button>
+                    <button
+                      onClick={() => {
+                        try {
+                          const x = filmSchema.parse(JSON.parse(brief));
+                          if (confirm("Replace current shots and title?")) {
+                            change({
+                              title: x.title,
+                              film: { ...f, shots: x.shots },
+                            });
+                            H(0);
+                          }
+                        } catch {
+                          M("Paste valid shot JSON, up to 60 seconds.");
+                        }
+                      }}
+                    >
+                      Import JSON
+                    </button>
+                  </details>
+                )}
+              </div>
             </div>
-          </div>
+          </>
         ) : (
           <>
             {!ready && <p>Loading saved workspace…</p>}
@@ -1075,50 +1368,68 @@ export default function Studio() {
                   className="hero"
                   style={{
                     backgroundImage:
-                      "linear-gradient(90deg,#171322 1%,#171322ee 38%,transparent 88%),url(" +
+                      "linear-gradient(90deg,#181426 4%,#181426ee 30%,transparent 86%),url(" +
                       cover +
                       ")",
                   }}
                 >
                   <div>
-                    <small>FEATURED SERIES</small>
-                    <h2>Last Online</h2>
-                    <p>Your cinematic love and romance series.</p>
+                    <small>LAST ONLINE　 /　 ROOFTOP PILOT</small>
+                    <h2>See You Tomorrow</h2>
+                    <p>Mia & Eli · 18 shots · 43 seconds</p>
                     <div className="card-actions">
-                      <button
-                        className="primary"
-                        onClick={() => selectShow(pilot.series)}
-                      >
-                        Open series →
+                      <button className="primary" onClick={() => open(pilot)}>
+                        Remix pilot
                       </button>
-                      <button onClick={() => open(pilot)}>Remix pilot</button>
+                      <button onClick={() => selectShow(pilot.series)}>
+                        View series
+                      </button>
                     </div>
                   </div>
                 </div>
-                <div className="stats">
-                  {[
-                    ["Series", names.length, "Series"],
-                    ["Episodes", films.length, "Episodes"],
-                    [
-                      "Assets",
-                      cast.length +
-                        availableThemes.length +
-                        availableActions.length +
-                        dialogue.length +
-                        songs.length,
-                      "Cast",
-                    ],
-                    ["Exports", videos.length, "Videos"],
-                  ].map(([label, count, target]) => (
-                    <button key={label} onClick={() => go(String(target))}>
-                      <small>{label}</small>
-                      <strong>{count}</strong>
-                      <span>View →</span>
+                {recent && (
+                  <div className="resume">
+                    <div>
+                      <small>
+                        {dirty ? "UNSAVED EPISODE" : "CONTINUE EDITING"}
+                      </small>
+                      <h2>{recent.title}</h2>
+                      <p>
+                        {recent.series} · {recent.film.shots.length} shots
+                      </p>
+                    </div>
+                    <button onClick={() => (draft ? go("Edit") : open(recent))}>
+                      Resume →
+                    </button>
+                  </div>
+                )}
+                <div className="section-title">
+                  <h2>Library</h2>
+                  <button className="text-button" onClick={() => go("All")}>
+                    Browse all →
+                  </button>
+                </div>
+                <div className="shelf">
+                  {assetTabs.slice(1).map((t, i) => (
+                    <button key={t} onClick={() => go(t)}>
+                      <b>{assetLabels[t]}</b>
+                      <span>
+                        {
+                          [
+                            cast.length,
+                            availableThemes.length,
+                            availableActions.length,
+                            dialogue.length +
+                              pool.filter((x) => x.s.line).length,
+                            songs.length,
+                          ][i]
+                        }
+                      </span>
                     </button>
                   ))}
                 </div>
                 <div className="section-title">
-                  <h2>Continue working</h2>
+                  <h2>Recent episodes</h2>
                   <button className="text-button" onClick={() => go("Series")}>
                     All series →
                   </button>
@@ -1332,7 +1643,10 @@ export default function Studio() {
                     ))}
                   </div>
                   <div className="card-actions">
-                    <button type="button" onClick={() => go("Series")}>
+                    <button
+                      type="button"
+                      onClick={() => go(draft ? "Edit" : "Home")}
+                    >
                       Cancel
                     </button>
                     <button
@@ -1347,6 +1661,34 @@ export default function Studio() {
             )}
             {library && (
               <>
+                <div className="finder">
+                  <input
+                    type="search"
+                    aria-label="Search assets"
+                    placeholder="Search names, words, moods, camera angles…"
+                    value={query}
+                    onChange={(e) => Q(e.target.value)}
+                  />
+                  <select
+                    aria-label="Filter library"
+                    value={filter}
+                    onChange={(e) => filterBy(e.target.value)}
+                  >
+                    <option value="Any">All sources</option>
+                    <option value="Mine">My assets</option>
+                    <option>Starred</option>
+                    <option value="Voiced">Voice clips</option>
+                  </select>
+                  <select
+                    aria-label="Sort assets"
+                    value={order}
+                    onChange={(e) => sortBy(e.target.value)}
+                  >
+                    <option>Best match</option>
+                    <option>Newest</option>
+                    <option value="Name">A–Z</option>
+                  </select>
+                </div>
                 <div
                   className="library-tabs"
                   role="group"
@@ -1358,7 +1700,10 @@ export default function Studio() {
                       aria-pressed={tab === t}
                       onClick={() => go(t)}
                     >
-                      {assetLabels[t]}
+                      {assetLabels[t]} ·{" "}
+                      {t === "All"
+                        ? results.length
+                        : results.filter((r) => r.category === t).length}
                     </button>
                   ))}
                 </div>
@@ -1376,12 +1721,7 @@ export default function Studio() {
                 )}
                 <div className="section-title">
                   <h2>{assetLabels[tab]}</h2>
-                  <input
-                    aria-label={"Search " + assetLabels[tab]}
-                    placeholder={"Search " + assetLabels[tab].toLowerCase()}
-                    value={query}
-                    onChange={(e) => Q(e.target.value)}
-                  />
+                  <small>{shown.length} {shown.length === 1 ? "result" : "results"}</small>
                 </div>
                 {["Cast", "Themes", "Actions"].includes(tab) && (
                   <details className="asset-create" key={tab}>
@@ -1420,108 +1760,38 @@ export default function Studio() {
                   </p>
                 )}
                 <div className="cards">
-                  {tab === "Cast" &&
-                    cast
-                      .filter((c) => match(c.name))
-                      .map((c) => (
-                        <CharacterCard
-                          key={c.id}
-                          character={c}
-                          use={draft ? (slot) => assign(slot, c) : undefined}
-                        />
-                      ))}
-                  {tab === "Themes" &&
-                    availableThemes
-                      .filter((t) => match(t.name + " " + t.sky))
-                      .map((t) => (
-                        <ThemeCard
-                          key={t.id}
-                          theme={t}
-                          use={
-                            draft
-                              ? () => {
-                                  update({ sky: t.sky });
-                                  go("Edit");
-                                  setInspector("Theme");
-                                }
-                              : undefined
-                          }
-                        />
-                      ))}
-                  {tab === "Actions" &&
-                    availableActions
-                      .filter((a) =>
-                        match(a.name + " " + a.shot.mood + " " + a.shot.camera),
-                      )
-                      .map((a) => (
-                        <ActionCard
-                          key={a.id}
-                          action={a}
-                          use={draft ? () => insert(a.shot) : undefined}
-                        />
-                      ))}
-                  {tab === "Dialogue" &&
-                    [
-                      ...dialogue.map((x) => ({ s: x.shot, title: x.name })),
-                      ...pool,
-                    ]
-                      .filter(
-                        ({ s, title }) => s.line && match(title + " " + s.line),
-                      )
-                      .map(({ s, title }, i) => (
-                        <article key={i} className="asset-card">
-                          <small>{title}</small>
-                          <h3>{s.line}</h3>
-                          <p>
-                            {s.seconds}s ·{" "}
-                            {s.voice || s.sample !== undefined
-                              ? "Voice recording"
-                              : "Caption"}
-                          </p>
-                          {draft && (
-                            <button
-                              onClick={() => {
-                                const list = shots.slice();
-                                list[index] = {
-                                  ...shot,
-                                  line: s.line,
-                                  voice: s.voice,
-                                  sample: s.sample,
-                                  speaker: s.speaker,
-                                  seconds: s.seconds,
-                                };
-                                if (arrange(list, index)) {
-                                  go("Edit");
-                                  setInspector("Shot");
-                                }
-                              }}
-                            >
-                              Replace selected dialogue
-                            </button>
-                          )}
-                        </article>
-                      ))}
-                  {tab === "Music" &&
-                    songs
-                      .filter((s) => match(s.name))
-                      .map((s) => (
-                        <article className="asset-card" key={s.id}>
-                          <div className="action-preview">♫</div>
-                          <h3>{s.name}</h3>
-                          <p>Audio track</p>
-                          {draft && (
-                            <button
-                              onClick={() => {
-                                change({ song: s });
-                                go("Edit");
-                                setInspector("Audio");
-                              }}
-                            >
-                              Use music
-                            </button>
-                          )}
-                        </article>
-                      ))}
+                  {shown.map((entry) => (
+                    <div className="indexed" key={entry.id}>
+                      <div className="tagrow">
+                        <small>
+                          {assetLabels[entry.category]} ·{" "}
+                          {entry.owned ? "Saved" : "Studio"}
+                        </small>
+                        <button
+                          aria-label={"Favourite " + entry.name}
+                          aria-pressed={stars.includes(entry.id)}
+                          onClick={() => star(entry.id)}
+                        >
+                          {stars.includes(entry.id) ? "★" : "☆"}
+                        </button>
+                      </div>
+                      {entry.view()}
+                    </div>
+                  ))}
+                  {!shown.length && (
+                    <div className="empty">
+                      <h3>No matches here</h3>
+                      <button
+                        onClick={() => {
+                          T("All");
+                          Q("");
+                          filterBy("Any");
+                        }}
+                      >
+                        Show all assets
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}

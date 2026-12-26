@@ -973,3 +973,345 @@ body:has(.lo) .club {
   max-height: none;
   min-height: 0;
 }
+
+/* Last Online workspace */
+.lo {
+  --accent: #ff98b9;
+  --surface: #191925;
+  --panel: #222230;
+  --line: #333344;
+  --muted: #b2b2c6;
+  background:
+    radial-gradient(ellipse at 80% -20%, #282036, transparent 55%), #101018;
+}
+.lo .studio-nav {
+  background: #15151f;
+}
+.lo .studio-brand img {
+  width: 148px;
+  max-width: 100%;
+}
+.lo .studio-top {
+  display: none;
+}
+.lo .desk {
+  max-width: 1660px;
+  width: 100%;
+  margin: 0 auto;
+}
+.lo .studio-heading {
+  align-items: center;
+  border: 0;
+  padding-bottom: 0;
+  margin-bottom: 22px;
+}
+.lo button.primary {
+  background: #ff92b6;
+  color: #291323;
+  border-color: transparent;
+  font-weight: 750;
+}
+.lo .hero {
+  background-size:
+    100% 100%,
+    68% auto;
+  background-position:
+    center,
+    right 44%;
+  min-height: clamp(230px, 29vh, 370px);
+  border-radius: 22px;
+}
+.lo .hero h2 {
+  max-width: 9ch;
+}
+.lo .resume,
+.lo .tagrow,
+.lo .stepnav,
+.lo .shelf button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lo .resume {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 22px;
+  background: linear-gradient(110deg, #282233, #191925);
+  margin-bottom: 26px;
+  overflow-wrap: anywhere;
+}
+.lo .resume small,
+.lo .guide small {
+  color: var(--accent);
+  letter-spacing: 0.12em;
+}
+.lo .shelf,
+.lo .journey,
+.lo .finder {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin-bottom: 24px;
+}
+.lo .shelf button {
+  padding: 20px 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  flex-wrap: wrap;
+}
+.lo .shelf span,
+.lo .journey span {
+  background: #313141;
+  color: #ddddec;
+  border-radius: 50%;
+  min-width: 25px;
+  height: 25px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+}
+.lo .journey {
+  margin: 0 0 14px;
+  gap: 5px;
+  background: #171722;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.lo .journey button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+}
+.lo .journey [aria-current="step"] {
+  color: #fff;
+  background: #39283b;
+}
+.lo [aria-current="step"] span {
+  background: var(--accent);
+  color: #231824;
+}
+.lo .guide {
+  padding: 4px 0 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.lo .guide h2 {
+  margin: 4px 0 12px;
+  font-size: 20px;
+}
+.lo .stepnav .primary {
+  margin-left: auto;
+}
+.lo .checklist button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.lo .finder {
+  grid-template-columns: 1fr auto auto;
+  margin-bottom: 15px;
+}
+.lo .finder input:not([type="checkbox"]),
+.lo .finder select {
+  margin: 0;
+  background: #181824;
+  border: 1px solid #3a3949;
+  min-width: 0;
+  width: 100%;
+  padding: 13px;
+}
+.lo .library-tabs {
+  flex-wrap: wrap;
+}
+.lo .indexed {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.lo .indexed .asset-card {
+  border: 0;
+  flex: 1;
+  padding-top: 0;
+}
+.lo .tagrow {
+  padding: 6px 12px;
+}
+.lo .tagrow button {
+  font-size: 21px;
+  background: transparent;
+  border: none;
+  padding: 2px 6px;
+  color: #b4afc8;
+}
+.lo .tagrow button[aria-pressed="true"] {
+  color: #ffd681;
+}
+.lo .props details summary {
+  font-size: 14px;
+  padding: 12px 0;
+}
+.lo .props {
+  scrollbar-width: thin;
+}
+@media (min-width: 761px) {
+  .lo .cut {
+    grid-template-columns: minmax(0, 1fr) minmax(314px, 36%);
+  }
+  .lo .desk:has(.journey) {
+    padding-top: 16px;
+  }
+  .lo .desk:has(.journey) .studio-heading {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 1050px) {
+  .lo .shelf button {
+    padding: 13px 9px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .lo .studio-brand img {
+    width: 108px;
+  }
+  .lo .hero {
+    background-size:
+      100% 100%,
+      cover;
+    min-height: 230px;
+  }
+  .lo .hero h2 {
+    font-size: 36px;
+  }
+  .lo .shelf {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .lo .shelf button:last-child {
+    grid-column: 1/-1;
+  }
+  .lo .finder {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lo .finder input {
+    grid-column: 1/-1;
+  }
+  .lo .journey button {
+    flex-direction: column;
+    font-size: 11px;
+    gap: 4px;
+    padding: 6px 1px;
+  }
+  .lo .journey {
+    gap: 2px;
+  }
+  .lo .studio-heading p {
+    white-space: normal;
+  }
+  .lo .studio-heading {
+    gap: 10px;
+  }
+  .lo .studio-heading h1 {
+    font-size: 25px;
+  }
+  .lo .bar.studio-heading > div:first-child {
+    min-width: 0;
+  }
+  .lo .resume {
+    padding: 14px;
+  }
+  .lo .resume button {
+    flex-shrink: 0;
+  }
+}
+@media (min-width: 761px) {
+  .lo .cut,
+  .lo:has([role="status"]) .cut {
+    height: auto;
+    grid-template-rows: minmax(500px, calc(100dvh - 195px)) auto;
+    align-items: stretch;
+  }
+  .lo .screen {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+  }
+  .lo .preview-stage {
+    min-height: 0;
+  }
+  .lo .screen canvas {
+    height: auto;
+    width: auto;
+    max-width: 100%;
+    max-height: calc(100% - 38px);
+    min-height: 0;
+    aspect-ratio: 9/16;
+    object-fit: contain;
+  }
+  .lo .props {
+    min-height: 0;
+    max-height: 100%;
+  }
+}
+@media (min-width: 1150px) {
+  .lo .cut,
+  .lo:has([role="status"]) .cut {
+    grid-template-columns: minmax(174px, 21%) minmax(0, 1fr) minmax(310px, 34%);
+    grid-template-areas: "strip screen props";
+    grid-template-rows: minmax(490px, calc(100dvh - 188px));
+  }
+  .lo .strip {
+    flex-direction: column;
+    overflow: auto;
+    min-height: 0;
+    max-height: 100%;
+    scrollbar-width: thin;
+  }
+  .lo .strip button {
+    flex: 0 0 auto;
+    min-height: 52px;
+    overflow-wrap: anywhere;
+  }
+  .lo .strip h2 {
+    min-width: 0;
+  }
+}
+@media (max-width: 760px) {
+  .lo .editor-title {
+    flex: 1 0 100%;
+  }
+  .lo .editor-title input {
+    font-size: 18px;
+  }
+  .lo .header-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .lo .save-state {
+    margin-right: auto;
+  }
+  .lo .screen canvas {
+    width: min(100%, 22dvh);
+    height: auto;
+    max-height: none;
+  }
+  .lo .desk:has(.journey) .studio-heading {
+    margin-bottom: 10px;
+  }
+  .lo .desk:has(.journey) .strip {
+    padding: 6px;
+  }
+  .lo .strip button {
+    min-height: 48px;
+  }
+}

@@ -37,11 +37,13 @@ export async function mix(f: Film, music?: Blob, level = 18) {
       n++;
     }
     const rms = Math.sqrt(sum / Math.max(1, n));
+    if (!musicBed && volume > 0 && !(rms > 0.0001))
+      throw Error("Silent voice clip. Regenerate dialogue before export.");
     gain.gain.value =
       (volume / 100) *
       Math.min(
         musicBed ? 4 : 6,
-        (musicBed ? 0.078 : 0.145) / Math.max(0.001, rms),
+        (musicBed ? 0.078 : 0.165) / Math.max(0.001, rms),
       );
     src.loop = musicBed;
     src.connect(gain).connect(ctx.destination);

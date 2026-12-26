@@ -8,6 +8,7 @@ async function loadStage(stage?: Stage) {
 import { FromLink } from "./roblox/cinema/from-link";
 import { needsVoice, voiceShots } from "./roblox/cinema/voices";
 import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
+import { quiet } from "./roblox/cinema/story";
 import { Finished, Prompt } from "./roblox/cinema/prompt";
 import { lighting, type Outline } from "./roblox/cinema/outline";
 import { RecordLine } from "./roblox/record";
@@ -91,6 +92,48 @@ const builtinActions: StudioAction[] = moods.map((mood) => ({
 const newest = (a: { date: number }, b: { date: number }) => b.date - a.date;
 const steps = ["Cast", "Theme", "Shot", "Audio", "Review"];
 const labels = ["Cast", "Setting", "Scenes", "Sound", "Review"];
+function Dialogue({ film }: { film: Film }) {
+  const [url, set] = useState(""),
+    [error, fail] = useState(false);
+  useEffect(
+    () => () => {
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  const shots = film.shots.filter((s) => s.voice || s.sample !== undefined);
+  if (!shots.length) return null;
+  return url ? (
+    <div>
+      <audio
+        controls
+        autoPlay
+        src={url}
+        onPlay={() => document.querySelector("video")?.pause()}
+      />
+      <a href={url} download="dialogue.wav">
+        Download voices
+      </a>
+    </div>
+  ) : (
+    <button
+      onClick={async () => {
+        document.querySelector("video")?.pause();
+        try {
+          set(
+            URL.createObjectURL(
+              (await mix({ ...film, shots, volume: 100 })).file,
+            ),
+          );
+        } catch {
+          fail(true);
+        }
+      }}
+    >
+      {error ? "Retry dialogue" : "Play dialogue only"}
+    </button>
+  );
+}
 function Listen({ file, clip }: { file?: Blob; clip?: Shot }) {
   const [url, set] = useState(""),
     [error, fail] = useState(false);
@@ -441,11 +484,6 @@ export default function Studio() {
       if (!attached) Object.values(assets).forEach((a) => a.dispose());
     }
   }
-  useEffect(() => {
-    try {
-      setSpeak(localStorage.getItem("rob-voice") !== "0");
-    } catch {}
-  }, []);
   async function dub() {
     const ctrl = (abort.current = new AbortController());
     stop();
@@ -477,9 +515,10 @@ export default function Studio() {
     M("");
     let saved = false;
     try {
-      const missing = speak
-        ? await voiceShots(item.film.shots, ctrl.signal, stage, neural)
-        : 0;
+      const missing =
+        speak && (item.reference || !quiet.test(item.prompt || ""))
+          ? await voiceShots(item.film.shots, ctrl.signal, stage, neural)
+          : 0;
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
       try {
@@ -489,15 +528,23 @@ export default function Studio() {
       } catch {
         /* A full library should not prevent a download. */
       }
-      if (missing) {
+      const noSpeech =
+        speak &&
+        !item.reference &&
+        !quiet.test(item.prompt || "") &&
+        !/^\s*caption:/im.test(item.prompt || "") &&
+        !item.film.shots.some((s) => s.voice || s.sample !== undefined);
+      if (missing || noSpeech) {
         D(item);
         B(!saved);
         H(0);
         setInspector("Shot");
         go("Edit");
         M(
-          missing +
-            " lines could not be voiced. Check the connection or lengthen those shots. Export paused to avoid missing dialogue.",
+          noSpeech && !missing
+            ? "This plan has no spoken lines. Add dialogue or choose Auto before exporting."
+            : missing +
+                " lines could not be voiced. Check the connection or lengthen those shots. Export paused to avoid missing dialogue.",
         );
         return;
       }
@@ -647,7 +694,10 @@ export default function Studio() {
       item.prompt = text;
       item.reference = reference;
       const takes = [...dialogue.map((x) => x.shot), ...pool.map((x) => x.s)];
-      item.film.shots = plan.shots.map((s) => voiceMatch(s, takes));
+      item.film.volume = 100;
+      item.film.shots = plan.shots.map((s) =>
+        speak && (reference || !quiet.test(text)) ? voiceMatch(s, takes) : s,
+      );
       item.film.sky = lighting(text, item.film.sky);
       await autoRender(item);
       return;
@@ -1751,6 +1801,7 @@ export default function Studio() {
                   </small>
                   <h2>{finished.item.title}</h2>
                   <p>{finished.item.prompt}</p>
+                  <Dialogue key={finished.item.id} film={finished.item.film} />
                   <small>
                     {
                       finished.item.film.shots.filter(
@@ -2076,12 +2127,6 @@ export default function Studio() {
                         checked={speak}
                         onChange={(e) => {
                           setSpeak(e.target.checked);
-                          try {
-                            localStorage.setItem(
-                              "rob-voice",
-                              e.target.checked ? "1" : "0",
-                            );
-                          } catch {}
                         }}
                       />{" "}
                       Voice new lines locally · English

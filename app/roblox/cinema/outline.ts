@@ -98,12 +98,16 @@ export function outline(text: string, names: string[]): Outline {
     actor =
       named >= 0
         ? named
-        : (who ??
-          (/\bhe\b/.test(direction)
-            ? 1
-            : /\bshe\b/.test(direction)
-              ? 0
-              : actor));
+        : /^he\b/.test(direction.trim())
+          ? 1
+          : /^she\b/.test(direction.trim())
+            ? 0
+            : (who ??
+              (/\bhe\b/.test(direction)
+                ? 1
+                : /\bshe\b/.test(direction)
+                  ? 0
+                  : actor));
     const side = actor === 0 ? "Left" : "Right";
     const both =
       /\b(they|both|together)\b/.test(direction) ||

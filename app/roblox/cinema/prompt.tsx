@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { story, quiet } from "./story";
 import { direct, writeEpisode, browserWriter } from "./director";
 import { type Outline } from "./outline";
 import { filmSchema } from "./script";
@@ -18,7 +19,11 @@ export function Prompt({
     [enabled, enable] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
+  const [gpu, setGpu] = useState(false),
+    [progress, report] = useState(""),
+    [job, setJob] = useState<AbortController>();
   useEffect(() => {
+    setGpu("gpu" in navigator);
     browserWriter()
       ?.availability()
       .then(availability)
@@ -38,6 +43,32 @@ export function Prompt({
     fail("");
     wait(true);
     try {
+      if (mode === "web") {
+        const ctrl = new AbortController();
+        setJob(ctrl);
+        report("Loading writer…");
+        try {
+          const plan = await (
+            await import("./web-writer")
+          ).webWriter(text.trim(), names, report, ctrl.signal);
+          ctrl.signal.throwIfAborted();
+          setJob(undefined);
+          if (
+            !quiet.test(text) &&
+            !plan.shots.some((s) => s.line && s.speaker !== "Text")
+          )
+            throw Error();
+          await accept(plan, text.trim());
+        } catch {
+          if (!ctrl.signal.aborted)
+            fail(
+              "Local AI could not finish a valid voiced script. Try Auto or a shorter brief.",
+            );
+        } finally {
+          setJob(undefined);
+        }
+        return;
+      }
       if (!ai) {
         const writer = browserWriter();
         const exact = /["“]|^\s*[^:\n]+:/m.test(text);
@@ -56,7 +87,7 @@ export function Prompt({
               AbortSignal.timeout(120000),
             );
           } catch {
-            if (mode === "auto") plan = direct(text.trim(), names);
+            if (mode === "auto") plan = story(text.trim(), names);
             else {
               fail(
                 "On-device writing failed. Choose Local directions to stage your beats directly.",
@@ -68,7 +99,10 @@ export function Prompt({
           await accept(plan, text.trim());
           return;
         }
-        await accept(direct(text.trim(), names), text.trim());
+        await accept(
+          (mode === "auto" ? story : direct)(text.trim(), names),
+          text.trim(),
+        );
         return;
       }
       const response = await fetch("/api/direct", {
@@ -128,6 +162,7 @@ export function Prompt({
           disabled={busy}
         >
           <option value="auto">Auto · free on this device</option>
+          {gpu && <option value="web">Qwen · WebGPU · large download</option>}
           <option value="local">Local directions · follow my beats</option>
           {["available", "downloadable", "downloading"].includes(available) && (
             <option value="device">
@@ -140,11 +175,16 @@ export function Prompt({
         </select>
       </label>
       <p>
-        {mode === "cloud"
-          ? "Sends this brief and cast names to Gemini."
-          : mode === "device" || (mode === "auto" && available === "available")
-            ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
-            : "Local directions use your current set. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
+        {mode === "web"
+          ? "Create video downloads around 1 GB on first use. Needs a capable GPU and several GB of free memory. Writing runs locally."
+          : mode === "auto" && available !== "available"
+            ? "Offline story beats for mysteries, escapes, school, love and loss. Use Local directions for an exact sequence."
+            : mode === "cloud"
+              ? "Sends this brief and cast names to Gemini."
+              : mode === "device" ||
+                  (mode === "auto" && available === "available")
+                ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
+                : "Local directions use your current set. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
       </p>
       <button
         className="primary"
@@ -158,6 +198,14 @@ export function Prompt({
             ? "Creating video…"
             : "Create video →"}
       </button>
+      {job && (
+        <div role="status">
+          {progress}
+          <button type="button" onClick={() => job.abort()}>
+            Cancel writer
+          </button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       <details>
         <summary>Prompt tips</summary>
@@ -185,12 +233,11 @@ export function Finished({ blob }: { blob: Blob }) {
         src={url}
         playsInline
         controls
-        autoPlay
+        onPlay={(e) => markMuted(e.currentTarget.muted)}
         onLoadedData={(e) => {
           const v = e.currentTarget;
           v.play().catch(() => {
-            v.muted = true;
-            v.play().catch(() => {});
+            markMuted(true);
           });
         }}
       />
@@ -204,7 +251,7 @@ export function Finished({ blob }: { blob: Blob }) {
             void video.play().catch(() => {});
           }}
         >
-          Tap for sound
+          Play with sound
         </button>
       )}
     </div>

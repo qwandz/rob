@@ -24,7 +24,7 @@ export function browserWriter() {
     .LanguageModel;
 }
 const field = (values: readonly string[]) => ({ type: "string", enum: values });
-const constraint = {
+export const constraint = {
   type: "object",
   required: ["title", "shots"],
   properties: {

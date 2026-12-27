@@ -584,8 +584,17 @@ export function rooftopScene(canvas, hd, models) {
     for (const asset of Object.values(assets)) S.add(asset.wrapper);
   }
   function draw(t, film, envelope) {
-    const { shot, progress: u } = locate(film.shots, t),
+    const { shot, index, progress: u } = locate(film.shots, t),
       { mood, camera } = shot;
+    const speaker =
+      shot.speaker === "Left" ? 0 : shot.speaker === "Right" ? 1 : -1;
+    const worried =
+      /goodbye|wait|miss|sorry|never|alone|lost|scared|leave|please|cry|gone/i.test(
+        shot.line,
+      );
+    const question = shot.line.includes("?");
+    const turn = E(u, 0.06, 0.38) * (1 - E(u, 0.72, 1));
+    const response = E(u, 0.45, 0.76) * (1 - E(u, 0.9, 1));
     const cold = ["Alone", "Memorial", "Tears"].includes(mood),
       memory = !cold,
       night = cold || film.sky === "Midnight";
@@ -629,7 +638,12 @@ export function rooftopScene(canvas, hd, models) {
       const move = actor === i || actor === 2 ? action : undefined;
       const jump = move === "jump" ? 4 * u * (1 - u) : 0;
       const dance = move === "dance" ? sin(6 * pi * u) : 0;
-      const stride = move === "run" ? sin(10 * pi * u) : 0;
+      const stride =
+        move === "run"
+          ? sin(10 * pi * u)
+          : move === "leave" || move === "arrive"
+            ? 0.6 * sin(6 * pi * u)
+            : 0;
       const reach = shot.blocking?.prop && (move || action === "give");
       const accent = sin(pi * u);
       const crying = cold || move === "cry";
@@ -694,6 +708,19 @@ export function rooftopScene(canvas, hd, models) {
       a.neck.rotation.y += s * 0.39 * shy;
       a.body.rotation.z += s * 0.054 * shy;
       let mouth = speaking ? (envelope?.[Math.floor(t * 30)] ?? 0) : 0;
+      const conversing = speaker >= 0 && !cold && !reach && !embrace && !move;
+      if (conversing) {
+        const weight = speaking ? turn : response;
+        a.neck.rotation.y -=
+          s * (0.22 * weight - 0.32 * (worried ? accent : 0));
+        a.neck.rotation.x +=
+          weight * (worried ? 0.19 : question ? -0.13 : 0.06) +
+          0.085 * sin(4 * pi * u) * weight;
+        a.neck.rotation.z += s * (question ? 0.15 : 0.07) * weight;
+        a.body.rotation.x += weight * (speaking ? 0.105 : -0.055);
+        a.body.rotation.z -= s * 0.08 * weight;
+        a.root.rotation.y -= s * 0.19 * weight;
+      }
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -702,7 +729,13 @@ export function rooftopScene(canvas, hd, models) {
         a.root.visible = false;
         continue;
       }
-      let smile = crying ? -0.62 : 0.85 - 0.68 * shy;
+      let smile = crying
+        ? -0.62
+        : worried
+          ? -0.22 - 0.3 * accent
+          : question
+            ? 0.12
+            : 0.85 - 0.68 * shy;
       const sound = speaking && envelope?.shapes?.[Math.floor(t * 30)];
       const rounded = sound === "U" || sound === "O";
       const closed = sound === "PP" || sound === "sil";
@@ -719,8 +752,14 @@ export function rooftopScene(canvas, hd, models) {
         let q = j ? 1 : -1;
         a.corners[j].rotation.z = q * 0.52 * smile;
         a.corners[j].position.y = -0.293 + smile * 0.02;
-        a.brows[j].rotation.z = q * (0.1 - 0.39 * sad);
-        a.brows[j].position.y = 0.181 + 0.035 * shy + mouth * 0.038;
+        a.brows[j].rotation.z =
+          q * (0.1 - 0.39 * sad - (worried ? 0.31 * accent : 0));
+        a.brows[j].position.y =
+          0.181 +
+          0.035 * shy +
+          mouth * 0.038 +
+          (question && j ? 0.085 * turn : 0) +
+          (!speaking ? 0.05 * response : 0);
         let v =
           mood === "Tears" || move === "cry"
             ? E(u, 0.05 + j * 0.14, 0.79 + j * 0.14)
@@ -778,7 +817,11 @@ export function rooftopScene(canvas, hd, models) {
         }
         if (move === "startle") a.arms[j].rotation.z += q * 1.32 * flinch;
         if (speaking && !inner && !embrace && !reach && move !== "cry")
-          a.arms[j].rotation.x -= 0.68 * accent;
+          a.arms[j].rotation.x -= 0.82 * turn + 0.22 * sin(4 * pi * u) * accent;
+        if (conversing && inner && !speaking && worried) {
+          a.arms[j].rotation.x -= 1.18 * response;
+          a.arms[j].rotation.z -= q * 0.37 * response;
+        }
         a.arms[j].rotation.x += q * stride * 0.96;
         a.arms[j].rotation.z +=
           q *
@@ -826,7 +869,69 @@ export function rooftopScene(canvas, hd, models) {
       C.fov = fov;
       C.updateProjectionMatrix();
     }
-    if (cue?.action === "hug") {
+    // Cut to the listener during the last phrase, keeping the dialogue continuous.
+    const push = E(u, 0, 1);
+    const reverse =
+      shot.seconds >= 2.8 && u > 0.69 && cue?.solo === undefined && !cold;
+    if (
+      speaker >= 0 &&
+      (!cue?.action || ["nod", "look", "shake"].includes(cue.action)) &&
+      !cold &&
+      (camera === "Left" || camera === "Right")
+    ) {
+      const focus = reverse ? 1 - speaker : speaker;
+      const side = focus ? 1 : -1;
+      const slide = reverse ? E(u, 0.69, 1) : push;
+      const target = focus ? boy.root.position : girl.root.position;
+      cam(
+        [
+          side * (-1.25 + 1.7 * slide),
+          3.53 - 0.44 * slide,
+          reverse ? 6.7 - 0.65 * slide : 7.45 - 1.82 * slide,
+        ],
+        [target.x * 0.94, 2.84 + 0.16 * slide, target.z],
+        47,
+        side * 0.018 * (1 - slide),
+      );
+    } else if (
+      cue?.action === "run" ||
+      cue?.action === "leave" ||
+      cue?.action === "arrive"
+    ) {
+      const target = cue.actor === 1 ? boy.root.position : girl.root.position;
+      const follow = cue.actor === 2 ? 0 : target.x;
+      const run = cue.action === "run";
+      cam(
+        [
+          follow * 0.8 + 1.6 - 3.2 * push,
+          run ? 1.32 + 1.75 * push : 3.75 - 0.9 * push,
+          10.9 - 3 * push,
+        ],
+        [follow * 0.88, 2.24 + 0.48 * push, target.z],
+        51,
+        run ? 0.038 * sin(pi * u) : 0,
+      );
+    } else if (cue?.action === "cry" || cue?.action === "startle") {
+      const target = cue.actor === 1 ? boy.root.position : girl.root.position;
+      const snap = cue.action === "startle" ? E(u, 0, 0.32) : push;
+      cam(
+        [1.2 - 2.1 * push, 3.92 - 0.88 * push, 8.4 - 2.45 * snap],
+        [target.x, 2.72, 0],
+        46,
+      );
+    } else if (
+      camera === "Two shot" &&
+      !item &&
+      (!cue?.action || ["nod", "look", "shake"].includes(cue.action)) &&
+      speaker < 0 &&
+      shot.seconds >= 2 &&
+      u > 0.6 &&
+      cue?.solo === undefined &&
+      !cold
+    ) {
+      const side = index % 2 ? 1 : -1;
+      cam([-side * 0.8, 3.28, 6.95 - E(u, 0.6, 1)], [side * 1.04, 2.9, 0], 48);
+    } else if (cue?.action === "hug") {
       cam(
         [1.8 - 3.1 * u, 3.82 - 0.54 * u, 8.75 - 2.6 * embrace],
         [0, 2.48 + 0.37 * embrace, 0],

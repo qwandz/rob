@@ -6,7 +6,7 @@ async function loadStage(stage?: Stage) {
   return (await import("./roblox/cinema/stage")).prepareStage(stage);
 }
 import { FromLink } from "./roblox/cinema/from-link";
-import { needsVoice, voiceShots } from "./roblox/cinema/voices";
+import { compactTake, needsVoice, voiceShots } from "./roblox/cinema/voices";
 import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
 import { quiet } from "./roblox/cinema/story";
 import { Finished, Prompt } from "./roblox/cinema/prompt";
@@ -161,6 +161,97 @@ function Listen({ file, clip }: { file?: Blob; clip?: Shot }) {
     </button>
   );
 }
+function VoiceChoice({
+  neural,
+  choose,
+}: {
+  neural: boolean;
+  choose: (n: boolean) => void;
+}) {
+  const [url, setUrl] = useState(""),
+    [status, report] = useState(""),
+    [busy, start] = useState(false);
+  const job = useRef<AbortController | null>(null);
+  useEffect(
+    () => () => {
+      job.current?.abort();
+      if (url) URL.revokeObjectURL(url);
+    },
+    [url],
+  );
+  async function audition() {
+    const ctrl = (job.current = new AbortController());
+    start(true);
+    try {
+      const shots: Shot[] = [
+        {
+          speaker: "Left",
+          line: "Hey... you still remember me?",
+          camera: "Left",
+          mood: "Shy",
+          seconds: 3.5,
+        },
+        {
+          speaker: "Right",
+          line: "I never stopped waiting.",
+          camera: "Right",
+          mood: "Talk",
+          seconds: 3,
+        },
+      ];
+      const missing = await voiceShots(shots, ctrl.signal, report, neural);
+      if (missing) throw Error();
+      const file = (await mix({ ...blank(), shots, volume: 100 })).file;
+      ctrl.signal.throwIfAborted();
+      setUrl(URL.createObjectURL(file));
+    } catch {
+      report(
+        ctrl.signal.aborted
+          ? ""
+          : neural
+            ? "Kokoro couldn't load both voices. Check your connection or choose Compact."
+            : "Voice preview unavailable.",
+      );
+    } finally {
+      start(false);
+    }
+  }
+  return (
+    <div>
+      <label>
+        Voice engine
+        <select
+          value={neural ? "neural" : "compact"}
+          disabled={busy}
+          onChange={(e) => {
+            setUrl("");
+            report("");
+            choose(e.target.value === "neural");
+          }}
+        >
+          <option value="neural">Kokoro · expressive English</option>
+          <option value="compact">Compact · synthetic English</option>
+        </select>
+      </label>
+      <p>
+        {neural
+          ? "Large first download over Wi-Fi recommended. Speech runs on your device."
+          : "21 MB on first use. Faster, more robotic speech."}
+      </p>
+      {url ? (
+        <audio controls autoPlay style={{ width: "100%" }} src={url} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => (busy ? job.current?.abort() : void audition())}
+        >
+          {busy ? "Cancel sample" : "Hear both voices"}
+        </button>
+      )}
+      {status && <p role="status">{status}</p>}
+    </div>
+  );
+}
 export default function Studio() {
   const [filter, filterBy] = useState("Any"),
     [order, sortBy] = useState("Best match"),
@@ -198,7 +289,7 @@ export default function Studio() {
     [playing, P] = useState(false),
     [voiceStage, stage] = useState(""),
     [speak, setSpeak] = useState(true),
-    [neural, setNeural] = useState(false),
+    [neural, setNeural] = useState(true),
     [fullHD, chooseHD] = useState(false),
     [busy, G] = useState<number>(),
     [audio, A] = useState<Awaited<ReturnType<typeof mix>>>(),
@@ -491,15 +582,18 @@ export default function Studio() {
     G(0);
     setSaving(true);
     try {
-      const copy = shots.map((s) => ({ ...s }));
-      const left = await voiceShots(copy, ctrl.signal, stage);
+      const copy = shots.map((s) =>
+        neural && compactTake(s)
+          ? { ...s, voice: undefined, cues: undefined }
+          : { ...s },
+      );
+      const left = await voiceShots(copy, ctrl.signal, stage, neural);
       ctrl.signal.throwIfAborted();
-      if (copy.filter(needsVoice).length < shots.filter(needsVoice).length)
-        arrange(copy, index);
+      if (!left) arrange(copy, index);
       M(
         left
           ? left +
-              " lines still captioned. Check model access or allow more shot time."
+              " lines failed. Existing takes kept. Check the connection or allow more shot time."
           : "Voices ready. Play to check timing.",
       );
     } catch {
@@ -545,7 +639,7 @@ export default function Studio() {
           noSpeech && !missing
             ? "This plan has no spoken lines. Add dialogue or choose Auto before exporting."
             : missing +
-                " lines could not be voiced. Check the connection or lengthen those shots. Export paused to avoid missing dialogue.",
+                " lines could not be voiced. Retry in Scenes or choose Compact. Export paused.",
         );
         return;
       }
@@ -694,7 +788,10 @@ export default function Studio() {
       item.fullHD = fullHD;
       item.prompt = text;
       item.reference = reference;
-      const takes = [...dialogue.map((x) => x.shot), ...pool.map((x) => x.s)];
+      const takes = [
+        ...dialogue.map((x) => x.shot),
+        ...pool.map((x) => x.s),
+      ].filter((s) => !neural || !compactTake(s));
       item.film.volume = 100;
       item.film.shots = plan.shots.map((s) =>
         speak && (reference || !quiet.test(text)) ? voiceMatch(s, takes) : s,
@@ -1505,9 +1602,15 @@ export default function Studio() {
                           : "Caption only")}{" "}
                       · Editing text detaches audio.
                     </p>
-                    {shots.some(needsVoice) && (
+                    {(shots.some(needsVoice) || shots.some(compactTake)) && (
+                      <VoiceChoice neural={neural} choose={setNeural} />
+                    )}
+                    {(shots.some(needsVoice) ||
+                      (neural && shots.some(compactTake))) && (
                       <button onClick={dub} disabled={saving}>
-                        Voice missing lines · compact English voices
+                        {neural
+                          ? "Voice missing lines and upgrade compact takes"
+                          : "Voice missing lines"}
                       </button>
                     )}
                     <RecordLine
@@ -2132,24 +2235,8 @@ export default function Studio() {
                       />{" "}
                       Voice new lines locally · English
                     </label>
-                    <p>
-                      Compact English voices · 21 MB on first use. Keeps
-                      existing recordings.
-                    </p>
                     {speak && (
-                      <details>
-                        <summary>Voice quality</summary>
-                        <label>
-                          <input
-                            type="checkbox"
-                            style={{ width: "auto" }}
-                            checked={neural}
-                            onChange={(e) => setNeural(e.target.checked)}
-                          />{" "}
-                          Try neural voices first · large download, compact
-                          fallback
-                        </label>
-                      </details>
+                      <VoiceChoice neural={neural} choose={setNeural} />
                     )}
                     <label>
                       <input

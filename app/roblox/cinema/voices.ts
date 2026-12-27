@@ -3,7 +3,7 @@ import type { Shot } from "./script";
 
 type Part = { audio: AudioBuffer; visemes: string[]; vtimes: number[] };
 type Engine = {
-  connect(): Promise<void>;
+  connect(settings: null, progress: (e: ProgressEvent) => void): Promise<void>;
   setup(options: {
     voice: string;
     speed: number;
@@ -14,7 +14,20 @@ type Engine = {
   }): Promise<{ type: string; data: Part }[]>;
   ww?: Worker;
 };
-const root = "https://cdn.jsdelivr.net/npm/@met4citizen/headtts@2.0.0";
+export function compactTake(shot: Shot) {
+  return /^(Left|Right)-studio\.wav$/.test(shot.voice?.name || "");
+}
+export function delivery(s: Shot) {
+  const tender =
+    s.mood === "Shy" ||
+    /sorry|goodbye|miss you|never|whisper|wait for/i.test(s.line);
+  const urgent = /!$/.test(s.line) || s.blocking?.action === "run";
+  return {
+    voice: s.speaker === "Left" ? "af_bella" : "am_fenrir",
+    speed: urgent ? 1.08 : tender ? 0.94 : 1,
+    pitch: s.speaker === "Left" ? 1.035 : 1.075,
+  };
+}
 export function needsVoice(s: Shot) {
   return (
     !!s.line.trim() &&
@@ -33,7 +46,10 @@ async function neural(
   let engine: Engine | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(Error("Voice timeout")), 180000);
+    timer = setTimeout(
+      () => reject(Error("Voice timeout")),
+      180000 + pending.length * 30000,
+    );
   });
   let cancel: () => void = () => {};
   const stop = new Promise<never>((_, reject) => {
@@ -45,35 +61,50 @@ async function neural(
   }
   try {
     signal.throwIfAborted();
-    report("Loading local voices…");
-    const path = root + "/modules/headtts.mjs";
+    report("Loading Kokoro · first download may take a few minutes…");
+    const root = location.origin + "/ocr/speech";
+    const path = root + "/headtts.mjs";
     const { HeadTTS } = await wait(import(/* webpackIgnore: true */ path));
     const audioCtx = new OfflineAudioContext(1, 1, 24000);
     engine = new HeadTTS({
       audioCtx,
       endpoints: ["wasm"],
-      workerModule: root + "/modules/worker-tts.mjs",
-      dictionaryURL: root + "/dictionaries",
-      transformersModule:
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2",
+      workerModule: root + "/worker-tts.mjs",
+      dictionaryURL: root,
+      transformersModule: root + "/transformers.min.js",
       splitSentences: false,
     }) as Engine;
-    await wait(engine.connect());
+    await wait(
+      engine.connect(null, (e) => {
+        if (e.total > 1000000)
+          report(
+            e.loaded === e.total
+              ? "Preparing Kokoro…"
+              : "Loading Kokoro · " +
+                  Math.floor((e.loaded * 100) / e.total) +
+                  "%",
+          );
+      }),
+    );
     for (const [i, s] of pending.entries()) {
       signal.throwIfAborted();
       report("Voicing line " + (i + 1) + " of " + pending.length);
-      const voice = s.speaker === "Left" ? "af_bella" : "am_fenrir";
-      await engine.setup({
-        voice,
-        speed: s.mood === "Shy" ? 0.92 : 1,
-        audioEncoding: "wav",
-      });
-      const parts = (await wait(engine.synthesize({ input: s.line })))
+      const { voice, speed, pitch } = delivery(s);
+      await wait(
+        engine.setup({
+          voice,
+          speed,
+          audioEncoding: "wav",
+        }),
+      );
+      const messages = await wait(engine.synthesize({ input: s.line }));
+      if (messages.some((m) => m.type === "error")) continue;
+      const parts = messages
         .filter((m) => m.type === "audio")
         .map((m) => m.data);
       const duration = parts.reduce((t, p) => t + p.audio.duration, 0);
       if (!duration || duration > s.seconds * 1.22) continue;
-      const rate = Math.max(1, duration / s.seconds);
+      const rate = Math.max(pitch, duration / s.seconds);
       const ctx = new OfflineAudioContext(
         2,
         Math.ceil((duration * 24000) / rate),
@@ -93,6 +124,7 @@ async function neural(
         t += part.audio.duration;
       }
       const audio = await wait(ctx.startRendering());
+      if (!audio.getChannelData(0).some((v) => Math.abs(v) > 0.001)) continue;
       s.voice = new File([wave(audio)], voice + ".wav", { type: "audio/wav" });
       s.cues = cues;
     }
@@ -115,7 +147,7 @@ export async function voiceShots(
 ) {
   if (!shots.some(needsVoice)) return 0;
   try {
-    if (preferNeural) await neural(shots, signal, report);
+    if (preferNeural) return await neural(shots, signal, report);
     signal.throwIfAborted();
     const pending = shots.filter(needsVoice);
     if (pending.length)

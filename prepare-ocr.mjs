@@ -1,4 +1,4 @@
-import { mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from "node:fs";
 mkdirSync("public/ocr", { recursive: true });
 for (const [from, to] of [
   ["tesseract.js/dist/worker.min.js", "worker.js"],
@@ -23,3 +23,47 @@ for (const file of ["flite.wasm", "COPYING"])
     "node_modules/@echogarden/flite-wasi/" + file,
     "public/ocr/" + file,
   );
+
+// Serve the speech worker and English lexicon from the studio origin.
+const speechRoot = "public/ocr/speech";
+mkdirSync(speechRoot, { recursive: true });
+for (const file of [
+  "headtts.mjs",
+  "utils.mjs",
+  "worker-tts.mjs",
+  "language.mjs",
+  "language-en-us.mjs",
+])
+  copyFileSync(
+    "node_modules/@met4citizen/headtts/modules/" + file,
+    speechRoot + "/" + file,
+  );
+for (const file of ["LICENSE", "dictionaries/en-us.txt"])
+  copyFileSync(
+    "node_modules/@met4citizen/headtts/" + file,
+    speechRoot + "/" + file.split("/").pop(),
+  );
+for (const file of ["transformers.min.js", "ort-wasm-simd-threaded.jsep.mjs"])
+  copyFileSync(
+    "node_modules/@huggingface/transformers/dist/" + file,
+    speechRoot + "/" + file,
+  );
+copyFileSync(
+  "node_modules/@huggingface/transformers/LICENSE",
+  speechRoot + "/transformers-LICENSE.txt",
+);
+// HeadTTS 2.0 resets its startup timeout to 10s when model bytes arrive.
+// Allow mobile WASM compilation to finish. ROB still enforces an overall timeout.
+const client = speechRoot + "/headtts.mjs";
+writeFileSync(
+  client,
+  readFileSync(client, "utf8")
+    .replace(
+      "setTimeout(rejectedTimeout, 10000)",
+      "setTimeout(rejectedTimeout, 120000)",
+    )
+    .replace(
+      "setTimeout(rejectedTimeout, 30000)",
+      "setTimeout(rejectedTimeout, 120000)",
+    ),
+);

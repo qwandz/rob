@@ -85,3 +85,27 @@ test("45 second letter brief preserves dialogue, solo blocking and voice timing"
     assert.ok(duration <= (s.seconds - 0.12) * 1.27 * 1.35, s.line);
   }
 });
+test("Both rooftop reunion prompts retain the final reveal and dialogue", () => {
+  for (const [brief, duration] of [
+    [
+      `At midnight Eli checks his phone. Mia is online after three years. Eli whispers, “Mia?” Mia returns and gives Eli a golden star. Mia says, “You can stop waiting now.” Eli cries. Eli whispers, “I never got to say goodbye.” They hug. Mia whispers, “You just did.” Mia disappears. Eli holds the star alone. LAST ONLINE THREE YEARS AGO. 35 seconds.`,
+      35,
+    ],
+    [
+      `Eli stands alone on the rooftop at midnight. He checks his phone. Mia is online for the first time in three years. Eli gasps. He whispers, “Mia? Is that really you?” Mia suddenly appears behind him. She waves. Eli turns around and runs towards her. They hug. Eli cries. He says, “I waited for you every single night.” Mia smiles and gives him a little golden star. She whispers, “You need to stop waiting for me.” Eli shakes his head. He says, “But I never got to say goodbye.” Mia hugs him one last time. She disappears. Eli stands alone holding the star. He checks his phone. LAST ONLINE THREE YEARS AGO. 45 seconds.`,
+      45,
+    ],
+  ] as const) {
+    const { shots } = story(brief, cast);
+    assert.equal(total(shots), duration);
+    assert.equal(shots.at(-1)?.line, "LAST ONLINE THREE YEARS AGO.");
+    assert.equal(shots.filter((s) => s.speaker !== "Text").length, 4);
+    if (duration === 45) assert.equal(shots.length, 22);
+    else assert.ok(shots.length < 20);
+  }
+});
+test("40 shots fit but 41 are rejected", () => {
+  const line = "Eli: Hi!\n";
+  assert.equal(story(line.repeat(40), cast).shots.length, 40);
+  assert.throws(() => story(line.repeat(41), cast), /41 shots/);
+});

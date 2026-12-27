@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { story, quiet } from "./story";
 import { direct, writeEpisode, browserWriter } from "./director";
 import { PromptLimit, type Outline } from "./outline";
-import { filmSchema } from "./script";
+import { MAX_SHOTS, filmSchema } from "./script";
 export function Prompt({
   names,
   accept,
@@ -212,9 +212,10 @@ export function Prompt({
       <details>
         <summary>Prompt tips</summary>
         <p>
-          Write one beat per sentence. Name the actor or say “both”. Include a
-          duration or put exact lines in double quotes. For a script, use one
-          line per speaker starting with their name and a colon.
+          Up to {MAX_SHOTS} shots and 60 seconds. Write one beat per sentence.
+          Name the actor or say “both”. Include a duration or put exact lines in
+          double quotes. For a script, use one line per speaker starting with
+          their name and a colon.
         </p>
       </details>
     </div>

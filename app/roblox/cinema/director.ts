@@ -1,4 +1,5 @@
 import {
+  MAX_SHOTS,
   actions,
   cameras,
   moods,
@@ -204,7 +205,7 @@ export function direct(text: string, names: string[]) {
   );
   if (
     shots.length < 2 ||
-    shots.length > 20 ||
+    shots.length > MAX_SHOTS ||
     shots.length < plan.shots.length ||
     (requested && requested < shots.length)
   )

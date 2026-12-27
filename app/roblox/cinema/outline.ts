@@ -1,4 +1,4 @@
-import { filmSchema, type Shot } from "./script";
+import { MAX_SHOTS, filmSchema, type Shot } from "./script";
 export type Outline = { title: string; shots: Shot[] };
 export function lighting(text: string, sky: string) {
   return /midnight|night|moonlight|dark/i.test(text)
@@ -301,12 +301,12 @@ export function outline(text: string, names: string[]): Outline {
       blocking: { actor, solo },
     });
   }
-  if (shots.length > 20)
+  if (shots.length > MAX_SHOTS)
     throw new PromptLimit(
       "This brief needs " +
         shots.length +
         " shots. Split it into two episodes or remove " +
-        (shots.length - 20) +
+        (shots.length - MAX_SHOTS) +
         " shots.",
     );
   if (seconds || shots.reduce((n, s) => n + s.seconds, 0) > 60)

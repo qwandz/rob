@@ -26,6 +26,7 @@ import {
   moods,
   total,
   locate,
+  MAX_SHOTS,
   type Shot,
   type Film,
   filmPrompt,
@@ -401,9 +402,9 @@ export default function Studio() {
     H(t);
   }
   function arrange(list: Shot[], i: number) {
-    if (total(list) > 60 || list.length > 20) {
+    if (total(list) > 60 || list.length > MAX_SHOTS) {
       M(
-        "Keep the episode to 20 shots and 60 seconds. Shorten or remove a shot first.",
+        `Keep the episode to ${MAX_SHOTS} shots and 60 seconds. Shorten or remove a shot first.`,
       );
       return false;
     }

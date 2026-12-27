@@ -40,7 +40,11 @@ export function carried(shots: Shot[], index: number): Cue | undefined {
       return;
     if (["Alone", "Memorial", "Tears"].includes(shot.mood) && owner === 0)
       return;
-    return { actor: owner, action: "hold", prop: before.prop };
+    return {
+      actor: owner,
+      action: before.action === "clutch" && !cue?.action ? "clutch" : "hold",
+      prop: before.prop,
+    };
   }
 }
 
@@ -97,4 +101,49 @@ export function travel(
     jump,
     crouch: anticipation + 0.75 * landing,
   };
+}
+
+// Evaluate persistent poses from shot history, including after a seek.
+export function posture(
+  shots: Shot[],
+  index: number,
+  actor: number,
+  u: number,
+) {
+  let down = false,
+    eyes = false;
+  for (let i = 0; i <= index; i++) {
+    const shot = shots[i],
+      cue = shot.blocking;
+    if (shot.mood === "Title" || shot.mood === "Memorial") down = eyes = false;
+    if (!cue || (cue.actor !== actor && cue.actor !== 2)) continue;
+    const action = cue.action;
+    const nextDown: boolean =
+      action === "kneel" ||
+      (down &&
+        !["stand", "arrive", "leave", "jump", "run", "dance", "hug"].includes(
+          action ?? "",
+        ));
+    const nextEyes: boolean =
+      action === "shutEyes" ||
+      (eyes &&
+        ![
+          "openEyes",
+          "kneel",
+          "stand",
+          "arrive",
+          "run",
+          "jump",
+          "turn",
+          "startle",
+        ].includes(action ?? ""));
+    if (i === index)
+      return {
+        down: +down + (+nextDown - +down) * ease(u, 0.08, 0.57),
+        eyes: +eyes + (+nextEyes - +eyes) * ease(u, 0.01, 0.21),
+      };
+    down = nextDown;
+    eyes = nextEyes;
+  }
+  return { down: +down, eyes: +eyes };
 }

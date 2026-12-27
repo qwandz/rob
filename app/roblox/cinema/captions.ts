@@ -15,7 +15,7 @@ export function loadCaptions() {
 }
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 const status =
-  /^(?:last online |.{1,25} (?:is|came|comes|goes) (?:back )?online\b)/i;
+  /^(?:last online[: ]|.{1,25} (?:is|came|comes|goes) (?:back )?online\b)/i;
 export function wordStarts(s: Shot) {
   const words = s.line.trim().split(/\s+/);
   if (
@@ -73,6 +73,7 @@ export function captions(
   s: Shot,
   progress: number,
   style: Film["captionStyle"] = "pulse",
+  high = false,
 ) {
   const text = s.line.trim();
   if (!text || (s.stageOnly && s.speaker === "Text")) return;
@@ -91,9 +92,10 @@ export function captions(
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
+
   if (notice) {
     const offline = /^last online/i.test(text);
-    ctx.translate(167, 436 + 16 * (1 - ease));
+    ctx.translate(167, (high ? 89 : 436) + 16 * (1 - ease));
     ctx.globalAlpha = ease;
     ctx.fillStyle = "rgba(12,10,30,.92)";
     ctx.beginPath();
@@ -128,7 +130,11 @@ export function captions(
     lines[row].push(i);
   });
   const center =
-    s.mood === "Title" ? 310 : Math.min(450, 486 - 13 * (lines.length - 1));
+    s.mood === "Title"
+      ? 310
+      : high
+        ? 132
+        : Math.min(450, 486 - 13 * (lines.length - 1));
   ctx.translate(164, center + 6 * (1 - ease));
   ctx.lineWidth = 5;
   ctx.strokeStyle = "#150f29";

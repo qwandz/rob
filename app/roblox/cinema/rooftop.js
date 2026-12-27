@@ -1,6 +1,6 @@
 import { acting } from "./acting";
 import { captions } from "./captions";
-import { carried, travel } from "./movement";
+import { carried, posture, travel } from "./movement";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { locate } from "./script";
@@ -664,6 +664,13 @@ export function rooftopScene(canvas, hd, models) {
       const visible = solo === undefined ? i !== 0 || memory : solo === i;
       a.shadow.visible = visible;
       const move = actor === i || actor === 2 ? action : undefined;
+      const { down, eyes } = posture(film.shots, index, i, u);
+      const clutch =
+        propState?.actor === i && propState.action === "clutch"
+          ? move === "clutch"
+            ? E(u, 0, 0.61)
+            : 1
+          : 0;
       const motion = travel(move, u, shot.seconds, shot.vanish);
       const { jump, stride } = motion;
       const dance = move === "dance" ? sin(6 * pi * u) : 0;
@@ -712,6 +719,10 @@ export function rooftopScene(canvas, hd, models) {
         (m ? 0.055 * walk * Math.abs(sin(mt * 6)) : 0);
       a.body.position.y -= bend * 0.61 + 0.21 * motion.crouch;
       a.body.rotation.y = 0.15 * stride;
+      a.body.position.y -= 0.82 * down;
+      if (move === "turn")
+        a.root.rotation.y += s * 2.18 * (1 - E(u, 0.03, 0.63));
+
       a.shadow.scale.setScalar(1 - jump * 0.34);
       a.shadow.material.opacity = 0.86 - jump * 0.35;
       a.root.rotation.y -= s * (embrace * 0.4 + bend * 0.28);
@@ -755,6 +766,8 @@ export function rooftopScene(canvas, hd, models) {
       a.neck.rotation.z += s * 0.135 * shy;
       a.neck.rotation.y += s * 0.39 * shy;
       a.body.rotation.z += s * 0.054 * shy;
+      a.body.rotation.x += 0.21 * down;
+      a.neck.rotation.x += 0.22 * down + 0.09 * eyes;
       let mouth = speaking ? (envelope?.[Math.floor(t * 30)] ?? 0) : 0;
       const conversing = speaker >= 0 && !cold && !reach && !embrace && !move;
       if (conversing) {
@@ -776,6 +789,12 @@ export function rooftopScene(canvas, hd, models) {
           0.115 * glance + (question && speaking ? -0.08 : 0.085) * emphasis;
         a.neck.rotation.y += s * (0.14 * glance - 0.075 * emphasis);
       }
+      if (down) {
+        a.body.rotation.x += (0.11 - a.body.rotation.x) * down;
+        a.neck.rotation.x +=
+          (0.14 + 0.05 * sin(4 * mt) - a.neck.rotation.x) * down;
+        a.neck.rotation.y += (-s * 0.19 - a.neck.rotation.y) * down;
+      }
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -791,6 +810,8 @@ export function rooftopScene(canvas, hd, models) {
           : question
             ? 0.12
             : 0.85 - 0.68 * shy;
+      if (move === "smile") smile = 0.08 + 1.16 * E(u, 0.12, 0.57);
+      if (down) smile -= down * (smile + 0.43);
       const sound = speaking && envelope?.shapes?.[Math.floor(t * 30)];
       const rounded = sound === "U" || sound === "O";
       const closed = sound === "PP" || sound === "sil";
@@ -832,6 +853,7 @@ export function rooftopScene(canvas, hd, models) {
                 0,
                 1 - Math.abs(((mt + i * 1.28) % 3.91) - 2.08) / 0.119,
               ),
+              eyes,
               speaking ? beat.blink : 0,
               0.96 * cuddle,
               0.76 * shy,
@@ -899,7 +921,14 @@ export function rooftopScene(canvas, hd, models) {
             (move === "wave" && !inner
               ? sin(pi * u) * (2.55 + 0.32 * sin(10 * pi * u))
               : 0));
+        if (clutch) {
+          const arm = a.arms[j].rotation;
+          arm.x += (-0.84 - arm.x) * clutch;
+          arm.z += (-q * 0.78 - arm.z) * clutch;
+        }
+        a.legs[j].position.y = 1.21 - 0.84 * down;
         a.legs[j].rotation.x =
+          1.55 * down +
           (m ? -q * 0.44 * walk * sin(mt * 6) : 0) -
           q * stride * 0.88 +
           q * jump * 0.42 +
@@ -935,6 +964,13 @@ export function rooftopScene(canvas, hd, models) {
       const floor = propState.prop === "gift" ? 0.33 : 0.088;
       point.lerp(new T.Vector3(0, floor, 1.1), fall);
       point.z += 0.16;
+      if (propState.action === "clutch") {
+        const a = owner ? boy : girl;
+        point.lerp(
+          a.body.localToWorld(new T.Vector3(0, 0.88, 0.92)),
+          cue?.action === "clutch" ? E(u, 0, 0.61) : 1,
+        );
+      }
       item.position.copy(point);
       item.rotation.set(
         -0.13 - (propState.prop === "gift" ? 0 : 1.44) * fall,
@@ -953,7 +989,33 @@ export function rooftopScene(canvas, hd, models) {
     const push = E(u, 0, 1);
     const reverse =
       shot.seconds >= 2.8 && u > 0.69 && cue?.solo === undefined && !cold;
-    if (
+    const subject = cue?.actor === 1 ? boy : girl;
+    const pose = posture(film.shots, index, cue?.actor ?? 1, u);
+    if (cue && (pose.down || cue.action === "kneel") && cue.actor !== 2) {
+      const x = subject.root.position.x;
+      const h = 2.42 - 0.77 * pose.down;
+      const distance =
+        cue.action === "kneel"
+          ? 7.35 - push
+          : cue.action === "clutch"
+            ? 5.5 - 0.58 * push
+            : 5.2 + 2.4 * push;
+      cam(
+        [x + (cue.actor ? -1 : 1) * (0.72 + push * 0.72), h + 0.14, distance],
+        [x, h, 0],
+        46,
+      );
+    } else if (
+      cue &&
+      ["turn", "smile", "shutEyes", "openEyes"].includes(cue.action)
+    ) {
+      const x = subject.root.position.x;
+      cam(
+        [x + (cue.actor ? -1 : 1) * 1.28, 3.45, 5.28 - 1.08 * push],
+        [x, 3.02, 0],
+        44,
+      );
+    } else if (
       item &&
       cue?.prop &&
       ["give", "find", "read", "drop"].includes(cue.action) &&
@@ -991,11 +1053,11 @@ export function rooftopScene(canvas, hd, models) {
       const target = focus ? boy.root.position : girl.root.position;
       cam(
         [
-          side * (-1.25 + 1.7 * slide),
+          side * (-0.5 + 0.41 * slide),
           3.53 - 0.44 * slide,
-          reverse ? 6.7 - 0.65 * slide : 7.45 - 1.82 * slide,
+          reverse ? 4.75 - 0.28 * slide : 5.48 - 0.66 * slide,
         ],
-        [target.x * 0.94, 2.84 + 0.16 * slide, target.z],
+        [target.x, 2.88 + 0.08 * slide, target.z],
         47,
         side * 0.018 * (1 - slide),
       );
@@ -1145,7 +1207,8 @@ export function rooftopScene(canvas, hd, models) {
         ctx.fillRect(0, 0, 360, 640);
       }
     }
-    captions(ctx, shot, u, film.captionStyle);
+    // Reserve one caption lane per shot so a moving hand never flips it mid-line.
+    captions(ctx, shot, u, film.captionStyle, Boolean(item));
   }
   return {
     attach,

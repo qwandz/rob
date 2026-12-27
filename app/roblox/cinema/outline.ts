@@ -15,6 +15,19 @@ const objects = [
   ["key", /\bkey\b/i],
 ] as const;
 const moves = [
+  [
+    "kneel",
+    /\b(?:kneels?|(?:falls?|drops?|sinks?) (?:down )?(?:to|on|onto) (?:his |her |their )?knees)\b/i,
+  ],
+  [
+    "stand",
+    /\b(?:stands? (?:back )?up|gets? (?:back )?up|rises? to (?:his|her|their) feet)\b/i,
+  ],
+  ["shutEyes", /\b(?:closes?|shuts?) (?:his |her |their )?eyes\b/i],
+  ["openEyes", /\bopens? (?:his |her |their )?eyes\b/i],
+  ["turn", /\bturns? (?:around|round|back)\b/i],
+  ["clutch", /\b(?:holds?|clutches?|presses?)\b.*\b(?:chest|heart)\b/i],
+  ["smile", /\bsmiles?\b/i],
   ["find", /\b(find|finds|found|discovers?|picks? (?:it )?up)\b/i],
   ["give", /\b(gives?|gave|hands?|passes?|offers?)\b/i],
   ["read", /\b(reads?|checks?|opens?)\b/i],
@@ -252,11 +265,14 @@ export function outline(text: string, names: string[]): Outline {
     if (establishing) action = "look";
     if (!script && /\bphone lights up\b/i.test(direction)) action = "hold";
     const propAction =
-      action && ["find", "give", "read", "drop", "hold"].includes(action);
-    const prop = propAction
-      ? (objects.find(([, re]) => re.test(direction))?.[0] ??
-        (/\bit\b/i.test(direction) ? lastProp : undefined))
-      : undefined;
+      action &&
+      ["find", "give", "read", "drop", "hold", "clutch"].includes(action);
+    const prop =
+      propAction ||
+      (action === "run" && /\b(?:holding|carrying|with)\b/i.test(direction))
+        ? (objects.find(([, re]) => re.test(direction))?.[0] ??
+          (/\bit\b/i.test(direction) ? lastProp : undefined))
+        : undefined;
     if (prop) lastProp = prop;
     if (remote) lastProp = "phone";
     if (propAction && !prop) action = undefined;
@@ -345,6 +361,9 @@ export function outline(text: string, names: string[]): Outline {
         !remote &&
         action &&
         (part.split(/\s+/).length <= 7 ||
+          action === "kneel" ||
+          action === "clutch" ||
+          (action === "run" && prop) ||
           (establishing && /\brooftop\b/.test(direction))) &&
         !/because|until|before|after|without/i.test(part)
           ? { stageOnly: true }

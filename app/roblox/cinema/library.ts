@@ -34,6 +34,8 @@ export type StudioAction = {
 };
 export const defaultSeries = "Last Online";
 export const themePresets: StudioTheme[] = [
+  { id: "school", name: "School · After class", sky: "School", date: 0 },
+  { id: "forest", name: "Forest · Fireflies", sky: "Forest", date: 0 },
   { id: "sunset", name: "Rooftop · Sunset", sky: "Sunset", date: 0 },
   { id: "midnight", name: "Rooftop · Midnight", sky: "Midnight", date: 0 },
 ];

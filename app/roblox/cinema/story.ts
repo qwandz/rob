@@ -9,6 +9,7 @@ export const quiet =
 export function story(text: string, names: string[]) {
   if (quiet.test(text)) return outline(text, names);
   const plan = direct(text, names);
+  if (plan.shots.some((s) => s.place)) return plan;
   if (/["“]|^\s*[^:\n]+:/m.test(text)) return plan;
   const duration = Number(text.match(/\b(\d{1,2})\s*(?:s\b|seconds?\b)/i)?.[1]);
   const beats = plan.shots.filter((s) => s.line || s.blocking?.action);

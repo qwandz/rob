@@ -1,3 +1,4 @@
+import { buildSet } from "./sets";
 import { acting } from "./acting";
 import { captions } from "./captions";
 import { carried, posture, travel } from "./movement";
@@ -187,6 +188,7 @@ export function rooftopScene(canvas, hd, models) {
   const rim = at(S, new T.DirectionalLight(0xff9964, 4), -3, 3, -5);
   const bounce = at(S, new T.PointLight(0xff9351, 4, 6), 0, 2.5, 1.7);
   const scenery = group(S);
+  const built = new Map();
   let wood = ["754040", "7e4a4e", "925358", "764852"];
   for (let i = -13; i < 15; i++)
     box(scenery, wood[(i + 14) % 4], 0, -0.11, i * 0.47, 16, 0.2, 0.461);
@@ -497,6 +499,7 @@ export function rooftopScene(canvas, hd, models) {
     let v = Math.max(0, Math.min(1, (t - a) / (b - a)));
     return v * v * (3 - 2 * v);
   }
+  const forestMist = new T.FogExp2(0x326483, 0.043);
   const flakes = [];
   for (let i = 0; i < 165; i++) {
     let obj = box(S, i % 3 ? "!ffe8be" : "!fffaff", 0, 0, 0, 0.03, 0.03, 0.017);
@@ -613,9 +616,21 @@ export function rooftopScene(canvas, hd, models) {
       beat.reply,
       0.54 * E(u, 0.45, 0.76) * (1 - E(u, 0.9, 1)),
     );
+    const place = shot.place ?? film.sky;
+    const school = place === "School",
+      forest = place === "Forest";
+    const alternate = school || forest;
+    if (alternate && !built.has(place)) {
+      const root = group(S);
+      buildSet(place, root, glow);
+      built.set(place, root);
+    }
+    const custom = assets.set && !shot.place;
+    scenery.visible = !custom && !alternate;
+    for (const [id, root] of built) root.visible = !custom && id === place;
     const cold = ["Alone", "Memorial", "Tears"].includes(mood),
       memory = !cold,
-      night = cold || film.sky === "Midnight";
+      night = cold || forest || place === "Midnight";
     skies[0].visible = !night;
     skies[1].visible = night;
 
@@ -625,9 +640,25 @@ export function rooftopScene(canvas, hd, models) {
     key.intensity = cold ? 1.14 : 1.92;
     rim.color.setHex(cold ? 0x909bff : 0xff9964);
     bounce.intensity = cold ? 1.08 : 3.7;
+    if (!cold && night) {
+      amb.color.setHex(0xaacfff);
+      amb.groundColor.setHex(0x86568d);
+      rim.color.setHex(forest ? 0x52ffce : 0x8aafff);
+      key.color.setHex(0xffe9df);
+      key.intensity = 1.57;
+      bounce.intensity = forest ? 2.3 : 3.1;
+    } else if (!cold && school) {
+      amb.color.setHex(0xffeeee);
+      amb.groundColor.setHex(0x9899dc);
+      rim.color.setHex(0xffc47c);
+    }
+    S.fog = forest && !custom ? forestMist : null;
     bulbs.visible = memory;
-    memorial.visible = cold && !assets.set;
-    assets.set?.draw(t, shot, 0);
+    memorial.visible = cold && scenery.visible;
+    if (assets.set) {
+      assets.set.wrapper.visible = !!custom;
+      if (custom) assets.set.draw(t, shot, 0);
+    }
     const held =
       film.shots[index - 1]?.blocking?.action === "hug" &&
       speaker >= 0 &&
@@ -648,6 +679,16 @@ export function rooftopScene(canvas, hd, models) {
 
     girl.root.visible = girl.shadow.visible = memory;
     flakes.forEach(([o, x, y, z, r]) => {
+      o.visible = !school || r < 0.12;
+      if (forest) {
+        o.position.set(
+          x + 0.9 * sin(t * 0.61 + r * 9),
+          0.73 + y * 0.46 + 0.48 * sin(t * 0.83 + 8 * r),
+          z,
+        );
+        o.scale.setScalar(0.018 + 0.022 * (1 + sin(t * 2 + 9 * r)));
+        return;
+      }
       o.position.set(
         x + 0.46 * sin(1.2 * t + r * 10),
         ((y + 100 - t * (cold ? 1.39 : 0.32) * (r + 0.6)) % 10) - 2,
@@ -1217,6 +1258,7 @@ export function rooftopScene(canvas, hd, models) {
     dispose() {
       Object.values(assets).forEach((asset) => asset.dispose());
       S.traverse((o) => {
+        if (o.isInstancedMesh) o.dispose();
         o.geometry?.dispose();
         o.material?.map?.dispose();
         o.material?.dispose();

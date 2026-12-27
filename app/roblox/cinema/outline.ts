@@ -1,11 +1,8 @@
+import { locationHint, places, type Place } from "./locations";
 import { MAX_SHOTS, filmSchema, type Shot } from "./script";
 export type Outline = { title: string; shots: Shot[] };
 export function lighting(text: string, sky: string) {
-  return /midnight|night|moonlight|dark/i.test(text)
-    ? "Midnight"
-    : /sunset|dusk|golden hour/i.test(text)
-      ? "Sunset"
-      : sky;
+  return locationHint(text) ?? sky;
 }
 const objects = [
   ["phone", /\b(phone|mobile|smartphone|text message)\b/i],
@@ -160,6 +157,9 @@ export function outline(text: string, names: string[]): Outline {
   const scripted = rows.every(
     (r) =>
       !r.trim() ||
+      places.some(
+        (p) => r.trim().toLowerCase() === "[" + p.toLowerCase() + "]",
+      ) ||
       [...names, "caption"].some((n) =>
         r
           .trim()
@@ -200,7 +200,15 @@ export function outline(text: string, names: string[]): Outline {
   let lastProp: NonNullable<Shot["blocking"]>["prop"];
   let actor = 0,
     solo: number | undefined;
+  let place: Place | undefined;
   for (const part of parts) {
+    const heading = places.find(
+      (p) => "[" + p.toLowerCase() + "]" === part.toLowerCase(),
+    );
+    if (heading) {
+      place = heading;
+      continue;
+    }
     if (
       !scripted &&
       !part.includes("\u0001") &&
@@ -348,6 +356,7 @@ export function outline(text: string, names: string[]): Outline {
     for (const [index, chunk] of lines.entries()) {
       const value = chunk.trim();
       shots.push({
+        ...(place ? { place } : {}),
         line: value,
         ...(spoken &&
         /\b(whispers?|whispered|murmurs?|murmured|softly)\b/i.test(direction)
@@ -403,6 +412,7 @@ export function outline(text: string, names: string[]): Outline {
       /\band (?:breaks down )?(?:cries|crying|sobs)\b/i.test(part)
     ) {
       shots.push({
+        ...(place ? { place } : {}),
         line: "",
         speaker: "Text",
         seconds: 2,
@@ -418,6 +428,7 @@ export function outline(text: string, names: string[]): Outline {
   while (shots.length < 2 || shots.length * 8 < Math.min(seconds || 0, 60)) {
     const last = shots.at(-1)!;
     shots.push({
+      ...(place ? { place } : {}),
       mood: "Talk",
       line: "",
       speaker: "Text",

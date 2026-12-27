@@ -1,4 +1,5 @@
 "use client";
+import { places, placeLabel } from "./locations";
 import { useEffect, useState } from "react";
 import type { Character } from "../../model-card";
 import type { Model } from "../../character-template";
@@ -143,16 +144,18 @@ export function ThemeForm({
           />
         </label>
         <label>
-          Lighting
+          Built-in set
           <select value={sky} onChange={(e) => setSky(e.target.value)}>
-            <option>Sunset</option>
-            <option>Midnight</option>
+            {places.map((p) => (
+              <option key={p} value={p}>
+                {placeLabel(p)}
+              </option>
+            ))}
           </select>
         </label>
       </div>
       <p>
-        The cinematic renderer currently supports the rooftop set with two
-        lighting styles.
+        Set a default location here. You can change individual shots in Scenes.
       </p>
       <button className="primary" disabled={!name.trim()}>
         Save theme
@@ -171,7 +174,8 @@ export function ThemeCard({
     <article className="asset-card">
       <div
         className={
-          "theme-preview " + (theme.sky === "Midnight" ? "night" : "sunset")
+          "theme-preview " +
+          (theme.sky === "Midnight" ? "night" : theme.sky.toLowerCase())
         }
       >
         <span>✦</span>
@@ -180,7 +184,7 @@ export function ThemeCard({
         <div />
       </div>
       <h3>{theme.name}</h3>
-      <p>Rooftop · {theme.sky}</p>
+      <p>{theme.set?.file.name ?? placeLabel(theme.sky)}</p>
       {use && <button onClick={use}>Apply theme</button>}
     </article>
   );

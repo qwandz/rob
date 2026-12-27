@@ -89,6 +89,8 @@ export function Finish({
           "s  " +
           who +
           "  ·  " +
+          (s.place ?? item.stage?.set?.file.name ?? f.sky) +
+          "  ·  " +
           s.camera +
           "  ·  " +
           (s.blocking?.action ?? s.mood),

@@ -71,7 +71,9 @@ export function Prompt({
       }
       if (!ai) {
         const writer = browserWriter();
-        const exact = /["“]|^\s*[^:\n]+:/m.test(text);
+        const exact =
+          /^\s*\[(School|Forest|Sunset|Midnight)\]\s*$/im.test(text) ||
+          /["“]|^\s*[^:\n]+:/m.test(text);
         if (
           writer &&
           (mode === "device" ||
@@ -186,8 +188,23 @@ export function Prompt({
               : mode === "device" ||
                   (mode === "auto" && available === "available")
                 ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
-                : "Local directions use your current set. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
+                : "Local directions follow your cast and locations. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
       </p>
+      {(mode === "local" || mode === "auto") && (
+        <details>
+          <summary>Change locations during an episode</summary>
+          <p>
+            Put [School], [Forest], [Sunset] or [Midnight] on its own line. Each
+            location stays until the next heading.
+          </p>
+          <pre style={{ whiteSpace: "pre-wrap" }}>{`[School]
+${names[0]} finds a letter.
+${names[0]} whispers, “You kept it?”
+[Forest]
+${names[1]} nods.
+${names[1]} says, “Every word.”`}</pre>
+        </details>
+      )}
       <button
         className="primary"
         type="button"

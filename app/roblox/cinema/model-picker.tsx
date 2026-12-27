@@ -120,7 +120,7 @@ export function ModelPicker({
       {message && <p role="status">{message}</p>}
       {value && (
         <button type="button" onClick={() => apply()}>
-          Restore {set ? "rooftop" : "studio character"}
+          Restore {set ? "built-in set" : "studio character"}
         </button>
       )}
     </details>

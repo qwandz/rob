@@ -1446,3 +1446,32 @@ body:has(.lo) .club {
 .lo .finished-film audio {
   max-width: 100%;
 }
+.lo .theme-preview.school {
+  background:
+    linear-gradient(#ffdc9e 22%, #464268 22% 27%, transparent 27%),
+    repeating-linear-gradient(90deg, #297490 0 24px, #244065 24px 27px);
+}
+.lo .theme-preview.school div {
+  height: 24%;
+  background: repeating-conic-gradient(#acaace 0 25%, #dfd8ec 0 50%) 0/48px 26px;
+}
+.lo .theme-preview.forest {
+  background: radial-gradient(ellipse at bottom, #288d86, #13243c);
+}
+.lo .theme-preview.forest div {
+  height: 75%;
+  background: #133a40;
+  clip-path: polygon(
+    0 100%,
+    0 12%,
+    15% 72%,
+    24% 3%,
+    40% 82%,
+    50% 32%,
+    66% 84%,
+    81% 0,
+    91% 52%,
+    100% 22%,
+    100% 100%
+  );
+}

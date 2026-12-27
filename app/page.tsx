@@ -1,4 +1,5 @@
 "use client";
+import { places, placeLabel, locationHint } from "./roblox/cinema/locations";
 import { CaptionChoice, Finish } from "./roblox/cinema/finish";
 import { loadCaptions } from "./roblox/cinema/captions";
 import { ModelPicker } from "./roblox/cinema/model-picker";
@@ -919,10 +920,20 @@ export default function Studio() {
       item.fullHD = fullHD;
       item.prompt = text;
       item.reference = reference;
-      const takes = [
-        ...dialogue.map((x) => x.shot),
-        ...pool.map((x) => x.s),
-      ].filter((s) => !neural || !generatedTake(s));
+      // A matching line from an unrelated cast must never override the selected voice.
+      const takes = neural
+        ? []
+        : [pilot, ...films]
+            .filter((x) => x.series === item.series)
+            .flatMap((x) =>
+              x.film.shots.filter((s) => {
+                const slot = Number(s.speaker === "Right");
+                return (
+                  x.film.names[slot] === item.film.names[slot] &&
+                  !generatedTake(s)
+                );
+              }),
+            );
       item.film.captionStyle = captionStyle;
       item.film.voiceCast = voiceCast;
       item.film.volume = 100;
@@ -930,6 +941,12 @@ export default function Studio() {
         speak && (reference || !quiet.test(text)) ? voiceMatch(s, takes) : s,
       );
       item.film.sky = lighting(text, item.film.sky);
+      if (
+        item.stage?.set &&
+        /\b(school|lockers?|forest|woods|rooftop|hallway)\b/i.test(text) &&
+        locationHint(text)
+      )
+        item.stage = { ...item.stage, set: undefined };
       await autoRender(item);
       return;
     }
@@ -1026,7 +1043,8 @@ export default function Studio() {
         category: "Themes",
         id: "theme:" + t.id,
         name: t.name,
-        tags: t.sky + " " + (t.set?.file.name ?? "rooftop") + " setting",
+        tags:
+          t.sky + " " + (t.set?.file.name ?? placeLabel(t.sky)) + " setting",
         date: t.date,
         owned: !!t.date,
         view: () => (
@@ -1552,7 +1570,7 @@ export default function Studio() {
                     </p>
                     {[
                       [f.names.join(" & "), 0],
-                      [d.stage?.set?.file.name ?? f.sky + " rooftop", 1],
+                      [d.stage?.set?.file.name ?? placeLabel(f.sky), 1],
                       [
                         shots.length +
                           " shots · " +
@@ -1720,6 +1738,27 @@ export default function Studio() {
                       </label>
                     ))}
                     <label>
+                      Scene location
+                      <select
+                        value={shot.place ?? ""}
+                        onChange={(e) =>
+                          patch({
+                            place: places.find((p) => p === e.target.value),
+                          })
+                        }
+                      >
+                        <option value="">
+                          Episode default ·{" "}
+                          {d.stage?.set?.file.name ?? placeLabel(f.sky)}
+                        </option>
+                        {places.map((p) => (
+                          <option key={p} value={p}>
+                            {placeLabel(p)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
                       Seconds
                       <input
                         type="number"
@@ -1753,6 +1792,31 @@ export default function Studio() {
                           : "Caption only")}{" "}
                       · Editing text detaches audio.
                     </p>
+                    {neural && (needsVoice(shot) || generatedTake(shot)) && (
+                      <label>
+                        Line delivery
+                        <select
+                          value={shot.pace ?? ""}
+                          onChange={(e) =>
+                            patch({
+                              pace: (e.target.value ||
+                                undefined) as Shot["pace"],
+                            })
+                          }
+                        >
+                          <option value="">Automatic</option>
+                          <option value="hesitant">
+                            Hesitant · pause first
+                          </option>
+                          <option value="measured">Slow and measured</option>
+                          <option value="quick">Quick reply</option>
+                        </select>
+                        <small>
+                          Audition first. Choose “Voice just this line” to apply
+                          a new take.
+                        </small>
+                      </label>
+                    )}
                     {(shots.some(needsVoice) || shots.some(generatedTake)) && (
                       <VoiceChoice
                         key={[
@@ -1761,6 +1825,7 @@ export default function Studio() {
                           shot.speaker,
                           shot.seconds,
                           shot.mood,
+                          shot.pace,
                         ].join("|")}
                         line={
                           shot.speaker !== "Text" && shot.line
@@ -1897,13 +1962,21 @@ export default function Studio() {
                       Soft glow & vignette
                     </label>
                     <label>
-                      Lighting
+                      Built-in set
                       <select
                         value={f.sky}
-                        onChange={(e) => update({ sky: e.target.value })}
+                        onChange={(e) =>
+                          change({
+                            film: { ...f, sky: e.target.value },
+                            stage: { ...d.stage, set: undefined },
+                          })
+                        }
                       >
-                        <option>Sunset</option>
-                        <option>Midnight</option>
+                        {places.map((p) => (
+                          <option key={p} value={p}>
+                            {placeLabel(p)}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     <label>
@@ -1913,7 +1986,7 @@ export default function Studio() {
                         onChange={(e) => setAssetName(e.target.value)}
                         maxLength={45}
                         placeholder={
-                          (d.stage?.set?.file.name ?? "Rooftop") + " · " + f.sky
+                          d.stage?.set?.file.name ?? placeLabel(f.sky)
                         }
                       />
                     </label>
@@ -1921,9 +1994,7 @@ export default function Studio() {
                       onClick={() =>
                         saveTheme(
                           assetName ||
-                            (d.stage?.set?.file.name ?? "Rooftop") +
-                              " · " +
-                              f.sky,
+                            (d.stage?.set?.file.name ?? placeLabel(f.sky)),
                           f.sky,
                         )
                       }

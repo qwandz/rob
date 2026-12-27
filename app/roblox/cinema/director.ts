@@ -103,6 +103,7 @@ export function direct(text: string, names: string[]) {
       if (solo !== undefined && person !== solo) return;
       const side = person === 0 ? "Left" : "Right";
       shots.push({
+        ...(beat.place ? { place: beat.place } : {}),
         seconds: Math.max(2, Math.ceil(line.length / 12)),
         line,
         speaker: side,

@@ -148,7 +148,7 @@ export function FromLink({
       <p>
         {file
           ? "Local mode estimates cuts, lighting and framing from the first 60 seconds. It creates a silent-acting timing template with studio music, without dialogue. Your file stays on this device."
-          : "The studio adapts the timing to its rooftop set with new dialogue. Enable local voices to read new lines."}
+          : "The studio adapts the timing to your episode set with new dialogue. Enable local voices to read new lines."}
       </p>
       <p>Cast · {names.join(" & ")}. Source images and sound are excluded.</p>
       <button

@@ -49,6 +49,10 @@ export function delivery(
   cast: CastVoices = defaults,
   previous?: Shot,
 ) {
+  const voice = cast[s.speaker === "Left" ? 0 : 1];
+  if (s.pace === "measured") return { voice, speed: 0.9, lead: 0.18 };
+  if (s.pace === "quick") return { voice, speed: 1.12, lead: 0.035 };
+  if (s.pace === "hesitant") return { voice, speed: 0.94, lead: 0.46 };
   const catchingBreath =
     previous?.blocking?.action === "cry" &&
     previous.blocking.actor === (s.speaker === "Left" ? 0 : 1);

@@ -1,4 +1,6 @@
 "use client";
+import { CaptionChoice, Finish } from "./roblox/cinema/finish";
+import { loadCaptions } from "./roblox/cinema/captions";
 import { ModelPicker } from "./roblox/cinema/model-picker";
 import type { Stage } from "./roblox/cinema/stage";
 async function loadStage(stage?: Stage) {
@@ -169,11 +171,13 @@ function Listen({ file, clip }: { file?: Blob; clip?: Shot }) {
   );
 }
 function VoiceChoice({
+  line,
   cast,
   setCast,
   neural,
   choose,
 }: {
+  line?: Shot;
   cast: CastVoices;
   setCast: (v: CastVoices) => void;
   neural: boolean;
@@ -194,22 +198,32 @@ function VoiceChoice({
     const ctrl = (job.current = new AbortController());
     start(true);
     try {
-      const shots: Shot[] = [
-        {
-          speaker: "Left",
-          line: "Hey... you still remember me?",
-          camera: "Left",
-          mood: "Shy",
-          seconds: 3.5,
-        },
-        {
-          speaker: "Right",
-          line: "I never stopped waiting.",
-          camera: "Right",
-          mood: "Talk",
-          seconds: 3,
-        },
-      ];
+      const shots: Shot[] = line
+        ? [
+            {
+              ...line,
+              voice: undefined,
+              sample: undefined,
+              cues: undefined,
+              wordTimes: undefined,
+            },
+          ]
+        : [
+            {
+              speaker: "Left",
+              line: "Hey... you still remember me?",
+              camera: "Left",
+              mood: "Shy",
+              seconds: 3.5,
+            },
+            {
+              speaker: "Right",
+              line: "I never stopped waiting.",
+              camera: "Right",
+              mood: "Talk",
+              seconds: 3,
+            },
+          ];
       const missing = await voiceShots(
         shots,
         ctrl.signal,
@@ -226,7 +240,7 @@ function VoiceChoice({
         ctrl.signal.aborted
           ? ""
           : neural
-            ? "Kokoro couldn't load both voices. Check your connection or choose Compact."
+            ? "Check your connection or give the line more time."
             : "Voice preview unavailable.",
       );
     } finally {
@@ -290,7 +304,11 @@ function VoiceChoice({
           type="button"
           onClick={() => (busy ? job.current?.abort() : void audition())}
         >
-          {busy ? "Cancel sample" : "Hear both voices"}
+          {busy
+            ? "Cancel sample"
+            : line
+              ? "Audition this line"
+              : "Hear both voices"}
         </button>
       )}
       {status && <p role="status">{status}</p>}
@@ -334,6 +352,7 @@ export default function Studio() {
     [playing, P] = useState(false),
     [voiceStage, stage] = useState(""),
     [speak, setSpeak] = useState(true),
+    [captionStyle, setCaptionStyle] = useState<Film["captionStyle"]>("pulse"),
     [voiceCast, setVoiceCast] = useState<CastVoices>(defaults),
     [neural, setNeural] = useState(true),
     [fullHD, chooseHD] = useState(false),
@@ -364,6 +383,54 @@ export default function Studio() {
     duration = total(shots),
     { shot, index } = locate(shots, time),
     editing = !!draft && tab === "Edit";
+  const thumbnails = useRef<(HTMLCanvasElement | null)[]>([]);
+  // Reuse the existing WebGL stage. Restore the displayed frame before the next paint.
+  useEffect(() => {
+    const renderer = scene.current,
+      source = canvas.current;
+    if (!editing || playing || saving || !source || !renderer) return;
+    const backup = document.createElement("canvas");
+    backup.width = source.width;
+    backup.height = source.height;
+    const snapshot = backup.getContext("2d"),
+      view = source.getContext("2d");
+    if (!snapshot || !view) return;
+    let i = 0,
+      at = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    function capture() {
+      if (
+        !renderer ||
+        scene.current !== renderer ||
+        !source ||
+        !snapshot ||
+        !view ||
+        i >= f.shots.length
+      )
+        return;
+      const target = thumbnails.current[i];
+      const shot = f.shots[i];
+      if (target) {
+        snapshot.drawImage(source, 0, 0);
+        try {
+          renderer.draw(at + shot.seconds * 0.46, f, audio?.lips);
+          target
+            .getContext("2d")
+            ?.drawImage(source, 0, 0, target.width, target.height);
+        } finally {
+          view.save();
+          view.resetTransform();
+          view.drawImage(backup, 0, 0);
+          view.restore();
+        }
+      }
+      i++;
+      at += shot.seconds;
+      if (i < f.shots.length) timer = setTimeout(capture, 65);
+    }
+    timer = setTimeout(capture, 380);
+    return () => clearTimeout(timer);
+  }, [editing, playing, saving, f, revision, audio, d.cast, d.stage]);
   const cast = [
     ...pilot.cast.map((model, i) => ({
       name: pilot.film.names[i],
@@ -431,6 +498,9 @@ export default function Studio() {
         false,
         d.cast,
       ));
+      void loadCaptions().then(() => {
+        if (scene.current === preview) redraw((n) => n + 1);
+      });
       if (d.stage)
         void loadStage(d.stage)
           .then((assets) => {
@@ -556,9 +626,9 @@ export default function Studio() {
       ...shot,
       ...x,
       ...("line" in x ? { stageOnly: false } : {}),
-      ...("voice" in x ? { cues: undefined } : {}),
+      ...("voice" in x ? { cues: x.cues, wordTimes: x.wordTimes } : {}),
       ...(shot.cues && x.speaker && shot.speaker !== x.speaker
-        ? { voice: undefined, cues: undefined }
+        ? { voice: undefined, wordTimes: undefined, cues: undefined }
         : {}),
     };
     arrange(list, index);
@@ -603,6 +673,7 @@ export default function Studio() {
     track: Awaited<ReturnType<typeof mix>>,
     ctrl: AbortController,
   ) {
+    await loadCaptions();
     const assets = await loadStage(item.stage);
     let attached = false;
     try {
@@ -624,19 +695,19 @@ export default function Studio() {
       if (!attached) Object.values(assets).forEach((a) => a.dispose());
     }
   }
-  async function dub() {
+  async function dub(single = false) {
     const ctrl = (abort.current = new AbortController());
     stop();
     G(0);
     setSaving(true);
     try {
-      const copy = shots.map((s) =>
-        neural && generatedTake(s)
-          ? { ...s, voice: undefined, cues: undefined }
+      const copy = shots.map((s, i) =>
+        (!single || i === index) && neural && generatedTake(s)
+          ? { ...s, voice: undefined, wordTimes: undefined, cues: undefined }
           : { ...s },
       );
       const left = await voiceShots(
-        copy,
+        single ? [copy[index]] : copy,
         ctrl.signal,
         stage,
         neural,
@@ -852,6 +923,7 @@ export default function Studio() {
         ...dialogue.map((x) => x.shot),
         ...pool.map((x) => x.s),
       ].filter((s) => !neural || !generatedTake(s));
+      item.film.captionStyle = captionStyle;
       item.film.voiceCast = voiceCast;
       item.film.volume = 100;
       item.film.shots = plan.shots.map((s) =>
@@ -1038,6 +1110,7 @@ export default function Studio() {
                     ...shot,
                     line: s.line,
                     cues: s.cues,
+                    wordTimes: s.wordTimes,
                     voice: s.voice,
                     sample: s.sample,
                     speaker: s.speaker,
@@ -1342,11 +1415,23 @@ export default function Studio() {
                       setAssetName("");
                     }}
                   >
+                    <canvas
+                      aria-hidden="true"
+                      className="shot-thumb"
+                      ref={(el) => {
+                        thumbnails.current[i] = el;
+                      }}
+                      width={90}
+                      height={160}
+                    />
                     <small>
-                      {String(i + 1).padStart(2, "0")} · {s.mood} · {s.seconds}s
+                      {String(i + 1).padStart(2, "0")} · {s.seconds}s ·{" "}
+                      {s.speaker === "Text"
+                        ? (s.blocking?.action ?? s.mood)
+                        : f.names[s.speaker === "Right" ? 1 : 0]}
                     </small>
                     <br />
-                    {s.line || s.camera}
+                    <span className="shot-copy">{s.line || s.camera}</span>
                   </button>
                 ))}
                 <button onClick={() => insert(blank().shots[0])}>
@@ -1448,6 +1533,11 @@ export default function Studio() {
                 {inspector === "Review" && (
                   <div className="checklist">
                     <h2>{d.title}</h2>
+                    <CaptionChoice
+                      value={f.captionStyle}
+                      change={(captionStyle) => update({ captionStyle })}
+                    />
+                    <Finish item={d} />
                     <label>
                       <input
                         style={{ width: "auto" }}
@@ -1665,6 +1755,18 @@ export default function Studio() {
                     </p>
                     {(shots.some(needsVoice) || shots.some(generatedTake)) && (
                       <VoiceChoice
+                        key={[
+                          index,
+                          shot.line,
+                          shot.speaker,
+                          shot.seconds,
+                          shot.mood,
+                        ].join("|")}
+                        line={
+                          shot.speaker !== "Text" && shot.line
+                            ? shot
+                            : undefined
+                        }
                         cast={voiceCast}
                         setCast={setVoiceCast}
                         neural={neural}
@@ -1673,11 +1775,19 @@ export default function Studio() {
                     )}
                     {(shots.some(needsVoice) ||
                       (neural && shots.some(generatedTake))) && (
-                      <button onClick={dub} disabled={saving}>
-                        {neural
-                          ? "Revoice generated lines and fill gaps"
-                          : "Voice missing lines"}
-                      </button>
+                      <div>
+                        {(needsVoice(shot) ||
+                          (neural && generatedTake(shot))) && (
+                          <button onClick={() => dub(true)} disabled={saving}>
+                            Voice just this line
+                          </button>
+                        )}
+                        <button onClick={() => dub()} disabled={saving}>
+                          {neural
+                            ? "Revoice generated lines and fill gaps"
+                            : "Voice missing lines"}
+                        </button>
+                      </div>
                     )}
                     <RecordLine
                       key={index}
@@ -1998,6 +2108,7 @@ export default function Studio() {
                   >
                     Download video
                   </button>
+                  <Finish item={finished.item} video />
                   <button onClick={() => open(finished.item)}>
                     Edit episode
                   </button>
@@ -2301,6 +2412,10 @@ export default function Studio() {
                       />{" "}
                       Voice new lines locally · English
                     </label>
+                    <CaptionChoice
+                      value={captionStyle}
+                      change={setCaptionStyle}
+                    />
                     {speak && (
                       <VoiceChoice
                         cast={voiceCast}

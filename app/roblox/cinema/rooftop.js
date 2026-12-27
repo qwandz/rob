@@ -1,3 +1,5 @@
+import { captions } from "./captions";
+import { carried, travel } from "./movement";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { locate } from "./script";
@@ -575,7 +577,9 @@ export function rooftopScene(canvas, hd, models) {
     box(items.key, "ffd64c", 0.08, y, 0, 0.18, 0.07, 0.09);
   const hand = (i) =>
     assets[i ? "right" : "left"]
-      ? new T.Vector3(i ? 0.45 : -0.45, 2.18, 1)
+      ? [girl, boy][i].root.position
+          .clone()
+          .add(new T.Vector3(i ? -0.66 : 0.66, 2.18, 1))
       : [girl, boy][i].arms[1 - i].localToWorld(new T.Vector3(0, -1.28, 0.26));
   let assets = {};
   function attach(next) {
@@ -586,6 +590,9 @@ export function rooftopScene(canvas, hd, models) {
   function draw(t, film, envelope) {
     const { shot, index, progress: u } = locate(film.shots, t),
       { mood, camera } = shot;
+    const cue = shot.blocking;
+    const propState = carried(film.shots, index);
+    const atRest = propState?.action === "drop" && !cue?.prop;
     const speaker =
       shot.speaker === "Left" ? 0 : shot.speaker === "Right" ? 1 : -1;
     const loss =
@@ -652,18 +659,18 @@ export function rooftopScene(canvas, hd, models) {
       const visible = solo === undefined ? i !== 0 || memory : solo === i;
       a.shadow.visible = visible;
       const move = actor === i || actor === 2 ? action : undefined;
-      const jump = move === "jump" ? 4 * u * (1 - u) : 0;
+      const motion = travel(move, u, shot.seconds, shot.vanish);
+      const { jump, stride } = motion;
       const dance = move === "dance" ? sin(6 * pi * u) : 0;
-      const stride =
-        move === "run"
-          ? sin(10 * pi * u)
-          : (move === "leave" && !shot.vanish) || move === "arrive"
-            ? 0.6 * sin(6 * pi * u)
-            : 0;
-      const reach = shot.blocking?.prop && (move || action === "give");
+      const reach =
+        propState && !atRest && (propState.actor === i || action === "give");
+      const observe =
+        !move &&
+        (action === "arrive" || action === "run" || action === "leave");
+      const follow = observe ? E(u, 0, 0.3) * (1 - E(u, 0.68, 1)) : 0;
       const accent = sin(pi * u);
       const crying = cold || move === "cry";
-      let walk = mood === "Arrival" ? 1 - E(u, 0, 0.65) : 0,
+      let walk = mood === "Arrival" && !action ? 1 - E(u, 0, 0.65) : 0,
         sad = crying
           ? 0.55 + 0.45 * u
           : loss
@@ -672,9 +679,8 @@ export function rooftopScene(canvas, hd, models) {
         lean = cuddle + 0.76 * hug;
       let x = s * (1.113 - 0.3 * cuddle - 0.083 * hug + (m ? 0.64 * walk : 0)),
         y = m ? -0.085 : 0.045;
-      if (move === "run" || (move === "arrive" && !m))
-        x += s * 2.8 * (1 - E(u, 0, 0.85));
-      if (move === "leave" && !shot.vanish) x += s * 6 * E(u, 0, 1);
+      const tandem = actor === 2 && (move === "run" || move === "arrive");
+      x += s * motion.offset * (tandem ? 0.11 : 1);
       x += dance * 0.18;
       const bend = move === "find" ? E(u, 0, 0.24) * (1 - E(u, 0.31, 0.78)) : 0;
       const flinch = move === "startle" ? sin(pi * u) * Math.exp(-u * 2) : 0;
@@ -685,19 +691,24 @@ export function rooftopScene(canvas, hd, models) {
           0.54 * (1 - embrace) * (shot.blocking?.action === "hug" ? 1 : 0));
       a.root.position.set(
         x,
-        jump * 1.18 + Math.abs(stride) * 0.14 + Math.abs(dance) * 0.11,
-        m ? -0.84 * walk : 0,
+        jump * 1.18 + motion.bob + Math.abs(dance) * 0.11,
+        motion.depth * (tandem ? 1.75 : 1) + (m ? -0.84 * walk : 0),
       );
       a.shadow.position.set(x, 0.017, a.root.position.z);
       a.root.rotation.y = -s * (0.425 + 0.44 * hug + 0.08 * sin(mt * 1.2));
       a.root.rotation.y +=
-        dance * 0.52 + (move === "leave" && !shot.vanish ? s * 1.9 : 0);
+        dance * 0.52 +
+        s * (tandem ? 0.37 * motion.pace : motion.turn) -
+        s * 0.19 * follow;
       a.body.position.y =
         1.186 +
         0.027 * sin(mt * 3.1 + i) +
         y +
         (m ? 0.055 * walk * Math.abs(sin(mt * 6)) : 0);
-      a.body.position.y -= bend * 0.61;
+      a.body.position.y -= bend * 0.61 + 0.21 * motion.crouch;
+      a.body.rotation.y = 0.15 * stride;
+      a.shadow.scale.setScalar(1 - jump * 0.34);
+      a.shadow.material.opacity = 0.86 - jump * 0.35;
       a.root.rotation.y -= s * (embrace * 0.4 + bend * 0.28);
       a.body.rotation.z = -s * bend * 0.2 + s * lean * 0.062 + dance * 0.16;
       a.neck.rotation.set(
@@ -710,7 +721,12 @@ export function rooftopScene(canvas, hd, models) {
       );
       const speaking = shot.speaker === (m ? "Left" : "Right"),
         shy = speaking && mood === "Shy" ? sin(pi * u) : 0;
-      if (reach) a.neck.rotation.x += 0.26;
+      if (reach) a.neck.rotation.x += cue?.prop ? 0.17 + 0.15 * accent : 0.055;
+      a.neck.rotation.y += s * (0.23 * motion.pace - 0.34 * follow);
+      a.neck.rotation.x -= 0.15 * motion.pace + 0.12 * follow;
+      if (move === "leave" && !shot.vanish)
+        a.neck.rotation.y -=
+          s * 0.59 * E(u, 0.04, 0.18) * (1 - E(u, 0.25, 0.54));
       if (loss && !move && !reach) {
         a.body.rotation.z += s * 0.07 * E(u, 0.2, 0.9);
         a.neck.rotation.x += 0.14 * E(u, 0.2, 0.8);
@@ -725,6 +741,7 @@ export function rooftopScene(canvas, hd, models) {
       } else a.body.rotation.x = 0;
       a.body.rotation.x +=
         bend * 0.42 + (loss && !move ? 0.09 * E(u, 0.25, 0.85) : 0);
+      a.body.rotation.x += motion.lean + 0.26 * motion.crouch - 0.05 * follow;
       if (move === "cry") {
         a.body.rotation.x += 0.16 * accent;
         a.neck.rotation.x += 0.13 * accent + 0.045 * sin(16 * u);
@@ -822,6 +839,7 @@ export function rooftopScene(canvas, hd, models) {
               wave * (2.23 + 0.31 * sin(mt * 10)) +
               (inner ? -0.16 * cuddle + 0.16 * hug : 0.21 * hug)),
         );
+        a.arms[j].rotation.x += 0.7 * motion.crouch;
         if (inner && reach) {
           const lift =
             action === "find"
@@ -829,7 +847,14 @@ export function rooftopScene(canvas, hd, models) {
               : action === "drop"
                 ? 1 - E(u, 0.3, 0.78)
                 : 1;
-          a.arms[j].rotation.x = -0.38 - 0.9 * lift;
+          const transfer =
+            action === "give"
+              ? actor === i
+                ? 1 - E(u, 0.52, 0.91)
+                : E(u, 0, 0.47)
+              : 1;
+          const hold = cue?.prop ? 1 : 0.59 + 0.1 * sin(3 * mt);
+          a.arms[j].rotation.x = -0.35 - 0.95 * lift * transfer * hold;
           a.arms[j].rotation.z = -q * 0.51;
         }
         if (embrace) {
@@ -848,7 +873,7 @@ export function rooftopScene(canvas, hd, models) {
           a.arms[j].rotation.x -= 1.18 * response;
           a.arms[j].rotation.z -= q * 0.37 * response;
         }
-        a.arms[j].rotation.x += q * stride * 0.96;
+        a.arms[j].rotation.x += q * stride * (inner && reach ? 0.22 : 0.96);
         a.arms[j].rotation.z +=
           q *
           (jump * 2.1 +
@@ -863,28 +888,39 @@ export function rooftopScene(canvas, hd, models) {
           q * dance * 0.26;
       }
     }
-    const cue = shot.blocking;
-    const item = items[cue?.prop];
+    const item = items[propState?.prop];
     for (const object of Object.values(items)) object.visible = object === item;
     if (item) {
-      const owner = cue.actor === 1 ? 1 : 0;
+      const owner = propState.actor === 1 ? 1 : 0;
       const point = hand(owner);
-      if (cue.action === "give") point.lerp(hand(1 - owner), E(u, 0.21, 0.81));
-      const fall =
-        cue.action === "drop"
-          ? Math.min(1, Math.max(0, (u - 0.18) / 0.6)) ** 2
-          : cue.action === "find"
-            ? 1 - E(u, 0.05, 0.68)
+      if (propState.action === "give") {
+        const exchange = E(u, 0.32, 0.67);
+        point.lerp(hand(1 - owner), exchange);
+        point.y += 0.11 * sin(pi * exchange);
+      }
+      const age = Math.min(1, Math.max(0, ((u - 0.19) * shot.seconds) / 0.58));
+      let fall = atRest
+        ? 1
+        : propState.action === "drop"
+          ? age ** 2
+          : propState.action === "find"
+            ? 1 - E(u, 0.25, 0.63)
             : 0;
+      if (propState.action === "drop" && !atRest && age === 1) {
+        const bounce = Math.min(
+          1,
+          Math.max(0, ((u - 0.19) * shot.seconds - 0.58) / 0.24),
+        );
+        fall -= 0.047 * sin(pi * bounce);
+      }
       point.y += 0.18 + 0.025 * sin(t * 4);
-      point.y = point.y * (1 - fall) + 0.29 * fall;
-      point.x *= 1 - fall;
-      point.z += (1.1 - point.z) * fall;
-      point.z += 0.2;
+      const floor = propState.prop === "gift" ? 0.33 : 0.088;
+      point.lerp(new T.Vector3(0, floor, 1.1), fall);
+      point.z += 0.16;
       item.position.copy(point);
       item.rotation.set(
-        -0.13 - fall * 0.8,
-        0.27 * sin(u * pi * 2),
+        -0.13 - (propState.prop === "gift" ? 0 : 1.44) * fall,
+        0.21 * sin(t * 2) * (1 - fall),
         -0.09 + fall * 0.65,
       );
     }
@@ -899,7 +935,27 @@ export function rooftopScene(canvas, hd, models) {
     const push = E(u, 0, 1);
     const reverse =
       shot.seconds >= 2.8 && u > 0.69 && cue?.solo === undefined && !cold;
-    if (shot.vanish || held) {
+    if (
+      item &&
+      cue?.prop &&
+      ["give", "find", "read", "drop"].includes(cue.action) &&
+      u > 0.15 &&
+      u < 0.73
+    ) {
+      const focus = item.position;
+      const drift = E(u, 0.15, 0.73);
+      const h = cue.action === "drop" || cue.action === "find" ? 1.57 : 0.67;
+      cam(
+        [
+          focus.x + 0.63 - 1.26 * drift,
+          focus.y + h,
+          focus.z + 3.9 - 0.78 * drift,
+        ],
+        [focus.x, focus.y + 0.23, focus.z],
+        43,
+        -0.032 * sin(pi * drift),
+      );
+    } else if (shot.vanish || held) {
       cam(
         [-0.94 + 1.9 * push, 3.31, held ? 6.6 + 1.4 * push : 8.1 - 0.85 * push],
         [0, 2.7, 0],
@@ -943,6 +999,21 @@ export function rooftopScene(canvas, hd, models) {
         51,
         run ? 0.038 * sin(pi * u) : 0,
       );
+    } else if (cue?.action === "jump") {
+      const height = Math.max(girl.root.position.y, boy.root.position.y);
+      const focus = cue.actor === 2 ? 0 : cue.actor === 0 ? -1.1 : 1.1;
+      const impact = E(u, 0.77, 0.82) * (1 - E(u, 0.82, 0.9));
+      const distance = cue.actor === 2 ? 12 : 9.45;
+      cam(
+        [
+          focus - 1.7 + 3.4 * push,
+          1.8 + 0.93 * height - 0.15 * impact,
+          distance - 0.75 * height,
+        ],
+        [focus, 2.21 + height * 0.87 - 0.21 * impact, 0],
+        54,
+        0.028 * sin(pi * u),
+      );
     } else if (cue?.action === "cry" || cue?.action === "startle") {
       const target = cue.actor === 1 ? boy.root.position : girl.root.position;
       const snap = cue.action === "startle" ? E(u, 0, 0.32) : push;
@@ -970,7 +1041,7 @@ export function rooftopScene(canvas, hd, models) {
         53,
         -0.026 * sin(pi * u),
       );
-    } else if (item && camera === "Two shot") {
+    } else if (item && cue?.prop && camera === "Two shot") {
       const h = item.position.y;
       const close = cue.action === "give" ? sin(pi * u) : 1 - E(u, 0.3, 0.94);
       cam(
@@ -1056,56 +1127,7 @@ export function rooftopScene(canvas, hd, models) {
         ctx.fillRect(0, 0, 360, 640);
       }
     }
-    if (shot.stageOnly && shot.speaker === "Text") return;
-    if (
-      shot.speaker === "Text" &&
-      /^(?:last online |.{1,25} (?:is|came) (?:back )?online\b)/i.test(
-        shot.line,
-      )
-    ) {
-      const offline = /^last online/i.test(shot.line);
-      ctx.save();
-      ctx.translate(180, 432 + 22 * (1 - E(u, 0, 0.2)));
-      ctx.fillStyle = "rgba(13,12,32,.92)";
-      ctx.beginPath();
-      ctx.roundRect(-153, 0, 306, 57, 15);
-      ctx.fill();
-      ctx.fillStyle = offline ? "#ff97ae" : "#63f9b7";
-      ctx.beginPath();
-      ctx.arc(-132, 28, 5, 0, 2 * pi);
-      ctx.fill();
-      ctx.font = "bold 16px Arial";
-      ctx.fillText(shot.line.replace(/\.$/, ""), -117, 34, 255);
-      ctx.restore();
-      return;
-    }
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.lineJoin = "round";
-    ctx.font = "900 19px Arial";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#180f26";
-    ctx.fillStyle =
-      shot.speaker === "Left"
-        ? "#ffd4ea"
-        : shot.speaker === "Right"
-          ? "#ffe4af"
-          : "white";
-    const lines = [""];
-    for (const word of shot.line.split(" ")) {
-      const i = lines.length - 1,
-        next = (lines[i] + " " + word).trim();
-      if (lines[i] && ctx.measureText(next).width > 278) lines.push(word);
-      else lines[i] = next;
-    }
-    ctx.translate(169, mood === "Title" ? 320 : 468);
-    ctx.scale(1, 0.87 + 0.13 * E(u, 0, 0.08));
-    lines.forEach((line, i) => {
-      const y = 23 * (i - (lines.length - 1) / 2);
-      ctx.strokeText(line, 0, y, 278);
-      ctx.fillText(line, 0, y, 278);
-    });
-    ctx.restore();
+    captions(ctx, shot, u, film.captionStyle);
   }
   return {
     attach,

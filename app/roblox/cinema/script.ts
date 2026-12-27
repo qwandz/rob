@@ -62,6 +62,7 @@ export const filmSchema = z
   .object({ title: line.min(1), shots: z.array(beat).min(2).max(MAX_SHOTS) })
   .refine((v) => total(v.shots) <= 60);
 export type Shot = z.infer<typeof beat> & {
+  wordTimes?: number[];
   clips?: string[];
 
   cues?: { at: number; shape: string }[];
@@ -69,6 +70,7 @@ export type Shot = z.infer<typeof beat> & {
   sample?: number;
 };
 export type Film = {
+  captionStyle?: "pulse" | "classic" | "clean";
   voiceCast?: [string, string];
   shots: Shot[];
   names: string[];

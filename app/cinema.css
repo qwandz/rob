@@ -1423,3 +1423,26 @@ body:has(.lo) .club {
     text-align: center;
   }
 }
+.lo .strip .shot-thumb {
+  float: left;
+  width: 36px;
+  height: 64px;
+  margin-right: 8px;
+  border-radius: 5px;
+  background: #161521;
+}
+.lo .strip .shot-copy {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.lo .strip button:has(.shot-thumb) {
+  padding: 7px;
+  min-height: 80px;
+}
+.lo .finished-film audio {
+  max-width: 100%;
+}

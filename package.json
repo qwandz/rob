@@ -14,6 +14,7 @@
   "dependencies": {
     "@bjorn3/browser_wasi_shim": "0.4.2",
     "@echogarden/flite-wasi": "0.1.1",
+    "@fontsource/nunito": "6.0.0",
     "@met4citizen/headaudio": "1.1.0",
     "@met4citizen/headtts": "2.0.0",
     "@mlc-ai/web-llm": "0.2.89",
@@ -21,6 +22,7 @@
     "@pixiv/three-vrm-animation": "3.7.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tesseract.js-data/eng": "^1.0.0",
+    "@tweenjs/tween.js": "25.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

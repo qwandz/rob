@@ -30,7 +30,10 @@ const moves = [
   ["wave", /\b(?:wav(?:e|es|ing)|goodbye|bye)\b/i],
   ["cry", /\b(?:cry|cries|crying|tears|sobs?|weeps?)\b/i],
   ["hug", /\b(?:hug\w*|embrac\w*|cuddl\w*)\b/i],
-  ["arrive", /\b(?:return\w*|arriv\w*|comes? back|reunit\w*|walk\w* in)\b/i],
+  [
+    "arrive",
+    /\b(?:return\w*|arriv\w*|appears?|shows? up|comes? back|reunit\w*|walk\w* in)\b/i,
+  ],
   ["leave", /\b(?:leav\w*|walk\w* away|disappear\w*|vanish\w*)\b/i],
 ] as const;
 export class PromptLimit extends Error {}
@@ -80,9 +83,65 @@ function timeShots(shots: Shot[], seconds: number) {
   }
   shots.forEach((s, i) => (s.seconds = duration[i]));
 }
+// Convert trailing speech tags before sentence splitting. Only consume a complete
+// attribution so an action following a quotation remains a separate shot.
+function attributeQuotes(text: string, escapedNames: string[]) {
+  const cast = escapedNames.join("|");
+  const tag = String.raw`(?:whispers?|whispered|murmurs?|murmured|says?|said|replies|replied|asks?|asked|shouts?|shouted|cries|cried|yells?|yelled)`;
+  const subject = `(?:${cast}|she|he)`;
+  const trailing = new RegExp(
+    String.raw`(^|[.!?\n]\s*)(\u0001\d+\u0002)[, ]+((?:${subject}\s+(?:softly\s+)?${tag}|${tag}\s+${subject})(?:\s+softly)?)(?=\s*(?:[.!?\n]|$))`,
+    "giu",
+  );
+  // Shield initials in names such as "Max J." from the sentence splitter.
+  return text.replace(
+    trailing,
+    (_match, before, quote, byline) =>
+      before + byline.replaceAll(".", "\u0003") + " " + quote,
+  );
+}
+
+function directLines(shots: Shot[]) {
+  for (const [i, shot] of shots.entries()) {
+    if (shot.speaker === "Text" || !shot.line || shot.blocking?.action)
+      continue;
+    const actor = shot.speaker === "Right" ? 1 : 0;
+    // Preserve the end of an embrace instead of breaking into a new gesture.
+    if (shots[i - 1]?.blocking?.action === "hug") continue;
+    const line = shot.line.replace(/’/g, "'");
+    const gesture =
+      /^(?:no way|what|wait|stop|run|watch out|look out|help)\b.*[!?]$/i.test(
+        line,
+      )
+        ? "startle"
+        : /^(?:no|nope|don't|i can't|never|please don't)\b/i.test(line)
+          ? "shake"
+          : /^(?:yes|yeah|okay|ok|i will|i promise|of course|i know)\b/i.test(
+                line,
+              )
+            ? "nod"
+            : shot.soft || /\?$/.test(line)
+              ? "look"
+              : undefined;
+    if (gesture) shot.blocking = { ...shot.blocking, actor, action: gesture };
+    if (
+      shot.soft &&
+      shot.mood === "Talk" &&
+      /\b(?:love|like you|crush|date)\b/i.test(line)
+    )
+      shot.mood = "Shy";
+  }
+}
 export function outline(text: string, names: string[]): Outline {
   const shots: Shot[] = [];
   let seconds = Number(text.match(/\b(\d{1,2})\s*(?:s\b|seconds?\b)/i)?.[1]);
+  const escapedNames = names.map((n) =>
+    n.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+  );
+  const castPatterns = escapedNames.map(
+    (n) =>
+      new RegExp(String.raw`(?:^|[^\p{L}\p{N}_])${n}(?![\p{L}\p{N}_])`, "iu"),
+  );
   const quotes: string[] = [];
   const rows = text.trim().split(/\r?\n/);
   const scripted = rows.every(
@@ -106,7 +165,7 @@ export function outline(text: string, names: string[]): Outline {
     .replace(/\b\d{1,2}\s*(?:s\b|seconds?\b)/gi, "");
   const parts = scripted
     ? rows.map((r) => r.trim()).filter(Boolean)
-    : story
+    : attributeQuotes(story, escapedNames)
         .split(
           /\r?\n|(?<=[.!?\u0002])\s+|\s*[,;]?\s*\b(?:and then|then|after that)\b\s*|(?:,\s*|\s+and\s+)(?=(?:he |she |they |\w+ )?(?:jumps?|waves?|runs?|dances?|hugs?|cries|returns?|leaves?|gives?|reads?|finds?|hands?|drops?|nods?|says?|whispers?)\b)/i,
         )
@@ -123,7 +182,7 @@ export function outline(text: string, names: string[]): Outline {
           else out.push(part);
           return out;
         }, [])
-        .map((x) => x.trim())
+        .map((x) => x.replaceAll("\u0003", ".").trim())
         .filter((x) => x && !/^[.,!?]+$/.test(x));
   let lastProp: NonNullable<Shot["blocking"]>["prop"];
   let actor = 0,
@@ -139,14 +198,20 @@ export function outline(text: string, names: string[]): Outline {
       continue;
     const label = part.match(/^([^:]+):\s*(.+)$/);
     const quote = part.match(/\u0001(\d+)\u0002/);
-    const direction = part.split("\u0001")[0].toLowerCase();
+    const direction = (
+      label && scripted ? label[1] : part.split("\u0001")[0]
+    ).toLowerCase();
+    const remote =
+      !!quote &&
+      /\b(?:texts|texted|messages|messaged|dms)\b/.test(direction) &&
+      !/\b(?:reads?|checks?|opens?)\b/.test(direction);
     const online = /\b(?:is|comes?|came|goes?) (?:back )?online\b/i.test(
       direction,
     );
     const who = online
       ? undefined
-      : names
-          .map((n) => direction.split(/[^\p{L}\d]+/u).indexOf(n.toLowerCase()))
+      : castPatterns
+          .map((pattern) => direction.search(pattern))
           .map((pos, i) => ({ pos, i }))
           .filter((v) => v.pos >= 0)
           .sort((a, b) => a.pos - b.pos)[0]?.i;
@@ -169,14 +234,22 @@ export function outline(text: string, names: string[]): Outline {
                 : /\bshe\b/.test(direction)
                   ? 0
                   : actor));
-    const side = actor === 0 ? "Left" : "Right";
+
     const both =
-      /\b(they|both|together)\b/.test(direction) ||
-      (names.every((n) => direction.includes(n.toLowerCase())) &&
-        /\band\b/.test(direction));
+      !online &&
+      !remote &&
+      (/\b(they|both|together)\b/.test(direction) ||
+        (castPatterns.every((pattern) => pattern.test(direction)) &&
+          /\band\b/.test(direction)));
     let action = script
       ? undefined
       : moves.find(([, re]) => re.test(direction))?.[0];
+    const establishing =
+      !script &&
+      !quote &&
+      !action &&
+      /\b(?:stands?|sits?|waits?) (?:all )?alone\b/i.test(direction);
+    if (establishing) action = "look";
     if (!script && /\bphone lights up\b/i.test(direction)) action = "hold";
     const propAction =
       action && ["find", "give", "read", "drop", "hold"].includes(action);
@@ -185,7 +258,10 @@ export function outline(text: string, names: string[]): Outline {
         (/\bit\b/i.test(direction) ? lastProp : undefined))
       : undefined;
     if (prop) lastProp = prop;
+    if (remote) lastProp = "phone";
     if (propAction && !prop) action = undefined;
+    if (online && solo !== undefined) actor = solo;
+
     if (/\b(alone|solo|by (?:him|her)self|misses)\b/.test(direction))
       solo = actor;
     if (
@@ -193,10 +269,14 @@ export function outline(text: string, names: string[]): Outline {
       action === "arrive" ||
       action === "hug" ||
       action === "give" ||
-      (solo !== actor && who !== undefined)
+      (!remote &&
+        !online &&
+        solo !== actor &&
+        (who !== undefined || /^\s*(?:she|he)\b/i.test(direction)))
     )
       solo = undefined;
     if (/\b(alone|solo|by (?:him|her)self)\b/.test(direction)) solo = actor;
+    if (remote) solo = 1 - actor;
     const request =
       !script &&
       !quote &&
@@ -210,7 +290,7 @@ export function outline(text: string, names: string[]): Outline {
           )
         ? "Are you breaking up with me?"
         : "";
-    const spoken = script ? named >= 0 : !!quote || !!indirect;
+    const spoken = !remote && (script ? named >= 0 : !!quote || !!indirect);
     const line =
       indirect ||
       (script && scripted
@@ -231,11 +311,13 @@ export function outline(text: string, names: string[]): Outline {
             : /goodbye|see you|bye/i.test(part) && script
               ? "Goodbye"
               : "Talk";
-    const camera: Shot["camera"] =
-      action === "jump" ||
-      action === "run" ||
-      action === "wave" ||
-      action === "dance"
+    const side = (solo ?? actor) === 0 ? "Left" : "Right";
+    const camera: Shot["camera"] = establishing
+      ? "Wide"
+      : action === "jump" ||
+          action === "run" ||
+          action === "wave" ||
+          action === "dance"
         ? "Wide"
         : action === "hug" || both
           ? "Two shot"
@@ -251,7 +333,8 @@ export function outline(text: string, names: string[]): Outline {
       const value = chunk.trim();
       shots.push({
         line: value,
-        ...(spoken && /\b(whispers?|murmurs?|softly)\b/i.test(direction)
+        ...(spoken &&
+        /\b(whispers?|whispered|murmurs?|murmured|softly)\b/i.test(direction)
           ? { soft: true }
           : {}),
         ...(action === "leave" && /disappear|vanish/i.test(direction)
@@ -259,8 +342,10 @@ export function outline(text: string, names: string[]): Outline {
           : {}),
         ...(!spoken &&
         !script &&
+        !remote &&
         action &&
-        part.split(/\s+/).length <= 7 &&
+        (part.split(/\s+/).length <= 7 ||
+          (establishing && /\brooftop\b/.test(direction))) &&
         !/because|until|before|after|without/i.test(part)
           ? { stageOnly: true }
           : {}),
@@ -271,16 +356,25 @@ export function outline(text: string, names: string[]): Outline {
           6,
           Math.max(spoken ? 3 : 2, Math.ceil(value.length / 11)),
         ),
-        ...(action || solo !== undefined
+        ...(remote
           ? {
               blocking: {
-                action: index ? undefined : action,
-                prop: index ? undefined : prop,
-                actor: both ? 2 : actor,
+                action: "read" as const,
+                actor: 1 - actor,
                 solo,
+                prop: "phone" as const,
               },
             }
-          : {}),
+          : action || solo !== undefined
+            ? {
+                blocking: {
+                  action: index ? undefined : action,
+                  prop: index ? undefined : prop,
+                  actor: both ? 2 : actor,
+                  solo,
+                },
+              }
+            : {}),
       });
     }
     if (
@@ -299,6 +393,7 @@ export function outline(text: string, names: string[]): Outline {
       });
     }
     if (action === "leave") solo = 1 - actor;
+    if (remote) actor = 1 - actor;
   }
   if (!shots.length) throw new PromptLimit("Empty prompt");
   while (shots.length < 2 || shots.length * 8 < Math.min(seconds || 0, 60)) {
@@ -329,6 +424,7 @@ export function outline(text: string, names: string[]): Outline {
     );
   if (seconds || shots.reduce((n, s) => n + s.seconds, 0) > 60)
     timeShots(shots, seconds);
+  directLines(shots);
   const title = shots[0].line.slice(0, 62);
   filmSchema.parse({ title, shots });
   return { title, shots };

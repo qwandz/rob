@@ -17,6 +17,7 @@ export function voiceMatch(shot: Shot, library: Shot[]) {
     ? {
         ...shot,
         ...(take.cues ? { cues: take.cues } : {}),
+        wordTimes: take.wordTimes,
         voice: take.voice,
         sample: take.sample,
       }

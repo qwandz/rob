@@ -67,3 +67,11 @@ writeFileSync(
       "setTimeout(rejectedTimeout, 120000)",
     ),
 );
+copyFileSync(
+  "node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff2",
+  "public/ocr/nunito.woff2",
+);
+copyFileSync(
+  "node_modules/@fontsource/nunito/LICENSE",
+  "public/ocr/nunito-LICENSE.txt",
+);

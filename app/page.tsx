@@ -1,4 +1,5 @@
 "use client";
+import { voiceWarnings } from "./roblox/cinema/preflight";
 import { places, placeLabel, locationHint } from "./roblox/cinema/locations";
 import { CaptionChoice, Finish } from "./roblox/cinema/finish";
 import { loadCaptions } from "./roblox/cinema/captions";
@@ -338,7 +339,11 @@ export default function Studio() {
     }
   }
 
-  const [finished, showFilm] = useState<{ blob: Blob; item: Draft }>();
+  const [finished, showFilm] = useState<{
+    blob: Blob;
+    item: Draft;
+    saved: boolean;
+  }>();
   const [linkMode, link] = useState(false);
   const [guided, guide] = useState(false);
   const [draft, D] = useState<Draft>(),
@@ -544,9 +549,13 @@ export default function Studio() {
               A(a);
             }
           })
-          .catch(() => {
+          .catch((e) => {
             if (active)
-              M("Audio unavailable. Check the recording or music file.");
+              M(
+                e instanceof Error && e.message.startsWith("Shot ")
+                  ? e.message
+                  : "Audio unavailable. Check the recording or music file.",
+              );
           }),
       180,
     );
@@ -582,7 +591,7 @@ export default function Studio() {
     }
     M("");
   }
-  function open(x: Draft, copy = false) {
+  function open(x: Draft, copy = false, unsaved = false) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
     setVoiceCast(x.film.voiceCast ?? defaults);
     D({
@@ -594,7 +603,7 @@ export default function Studio() {
     selectSeries(x.series);
     setInspector(x.film.shots.some((s) => s.line) ? "Shot" : "Cast");
     setAssetName("");
-    B(copy || !x.id);
+    B(unsaved || copy || !x.id);
     go("Edit");
   }
   function change(x: Partial<Draft>) {
@@ -628,8 +637,13 @@ export default function Studio() {
       ...x,
       ...("line" in x ? { stageOnly: false } : {}),
       ...("voice" in x ? { cues: x.cues, wordTimes: x.wordTimes } : {}),
-      ...(shot.cues && x.speaker && shot.speaker !== x.speaker
-        ? { voice: undefined, wordTimes: undefined, cues: undefined }
+      ...(x.speaker && shot.speaker !== x.speaker
+        ? {
+            voice: undefined,
+            sample: undefined,
+            wordTimes: undefined,
+            cues: undefined,
+          }
         : {}),
     };
     arrange(list, index);
@@ -643,6 +657,44 @@ export default function Studio() {
     ) {
       go("Edit");
       setInspector("Shot");
+    }
+  }
+  async function restoreProject(file: File) {
+    setSaving(true);
+    try {
+      const restored = await (
+        await import("./roblox/cinema/backup")
+      ).restore(file);
+      if (
+        dirty &&
+        !confirm("Discard unsaved changes and open the restored copy?")
+      )
+        return;
+      let stored = false;
+      try {
+        await put("films", restored);
+        stored = true;
+        F((old) => [restored, ...old]);
+      } catch {}
+      stop();
+      setVoiceCast(restored.film.voiceCast ?? defaults);
+      D(restored);
+      H(0);
+      B(!stored);
+      selectSeries(restored.series);
+      setInspector("Shot");
+      go("Edit");
+      M(
+        stored
+          ? "Project restored as a new draft ✓"
+          : "Opened without saving. Free browser storage before closing.",
+      );
+    } catch {
+      M(
+        "Unable to restore. Choose an intact .rob file from Editing files. Your drafts are unchanged.",
+      );
+    } finally {
+      setSaving(false);
     }
   }
   async function save() {
@@ -735,7 +787,19 @@ export default function Studio() {
     G(0);
     M("");
     let saved = false;
+    async function checkpoint() {
+      try {
+        await put("films", item);
+        const snapshot = structuredClone(item);
+        F((old) => [snapshot, ...old.filter((x) => x.id !== item.id)]);
+        return true;
+      } catch {
+        return false;
+      }
+    }
     try {
+      await checkpoint();
+      ctrl.signal.throwIfAborted();
       const missing =
         speak && (item.reference || !quiet.test(item.prompt || ""))
           ? await voiceShots(
@@ -748,13 +812,7 @@ export default function Studio() {
           : 0;
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
-      try {
-        await put("films", item);
-        saved = true;
-        F((old) => [item, ...old]);
-      } catch {
-        /* A full library should not prevent a download. */
-      }
+      saved = await checkpoint();
       const noSpeech =
         speak &&
         !item.reference &&
@@ -792,7 +850,7 @@ export default function Studio() {
         V((old) => [video, ...old]);
         stored = true;
       } catch {}
-      showFilm({ blob, item });
+      showFilm({ blob, item, saved });
       go("Preview");
       M(
         saved && stored
@@ -800,17 +858,27 @@ export default function Studio() {
           : "Storage incomplete. Download the video before leaving.",
       );
     } catch (e) {
+      if (!saved) saved = await checkpoint();
+      D(item);
+      B(!saved);
+      H(0);
+      setInspector("Shot");
+      go("Edit");
       M(
         (ctrl.signal.aborted
           ? "Render cancelled."
           : "Render failed. " + String(e)) +
-          (saved ? " Draft saved in Series." : ""),
+          (saved
+            ? " Draft saved in Series."
+            : " Unsaved. Download a project backup before leaving."),
       );
     } finally {
       G(undefined);
       setSaving(false);
     }
   }
+  const warningDialog = useRef<HTMLDialogElement>(null);
+  const warnings = voiceWarnings(f);
   async function render() {
     stop();
     G(0);
@@ -899,8 +967,8 @@ export default function Studio() {
   const previous = films.find((x) => x.series === selectedSeries);
   async function begin(plan?: Outline, text = "", reference?: string) {
     if (
-      !plan &&
-      (!episodeName.trim() || (dirty && !confirm("Discard unsaved changes?")))
+      (!plan && !episodeName.trim()) ||
+      (dirty && !confirm("Discard unsaved changes?"))
     )
       return;
     const item = createDraft(
@@ -912,6 +980,7 @@ export default function Studio() {
       previous,
     );
     if (plan) {
+      B(false);
       if (
         item.level === 18 &&
         (!item.song || item.song.id.startsWith("studio-score-"))
@@ -1345,7 +1414,12 @@ export default function Studio() {
                 <button
                   className="primary"
                   disabled={!audio || busy !== undefined || saving}
-                  onClick={render}
+                  onClick={() => {
+                    if (warnings.length) {
+                      stop();
+                      warningDialog.current?.showModal();
+                    } else void render();
+                  }}
                 >
                   Export video
                 </button>
@@ -1385,6 +1459,48 @@ export default function Studio() {
             </>
           )}
         </div>
+        {editing && (
+          <dialog
+            ref={warningDialog}
+            className="voice-check"
+            aria-labelledby="voice-check-title"
+          >
+            <h2 id="voice-check-title">Check dialogue before export</h2>
+            <p>
+              These lines will be silent.
+              {f.captionStyle === "clean"
+                ? " Dialogue captions are also hidden."
+                : ""}
+            </p>
+            {warnings.map((w) => (
+              <button
+                key={w.index}
+                onClick={() => {
+                  warningDialog.current?.close();
+                  jump(total(shots.slice(0, w.index)));
+                  navigate(f.volume === 0 ? 3 : 2);
+                }}
+              >
+                Shot {w.index + 1} · {w.who} · {w.reason}
+                <br />
+                {w.line} →
+              </button>
+            ))}
+            <button onClick={() => warningDialog.current?.close()}>
+              Back to editor
+            </button>
+            <button
+              className="primary"
+              disabled={!audio || saving || busy !== undefined}
+              onClick={() => {
+                warningDialog.current?.close();
+                void render();
+              }}
+            >
+              Export anyway
+            </button>
+          </dialog>
+        )}
         {(msg || issue) && <p role="status">{msg || issue}</p>}
         {editing ? (
           <>
@@ -2187,7 +2303,9 @@ export default function Studio() {
                     Download video
                   </button>
                   <Finish item={finished.item} video />
-                  <button onClick={() => open(finished.item)}>
+                  <button
+                    onClick={() => open(finished.item, false, !finished.saved)}
+                  >
                     Edit episode
                   </button>
                   <button onClick={() => go("Videos")}>All exports</button>
@@ -2286,6 +2404,24 @@ export default function Studio() {
             )}
             {tab === "Series" && (
               <>
+                <details className="assetform">
+                  <summary>Restore a project backup</summary>
+                  <p>
+                    Choose a trusted .rob file from Editing files. Restoring
+                    creates a copy and keeps your original.
+                  </p>
+                  <input
+                    type="file"
+                    aria-label="Restore ROB project"
+                    accept=".rob"
+                    disabled={saving}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (file) void restoreProject(file);
+                    }}
+                  />
+                </details>
                 <form
                   className="assetform inline-form"
                   onSubmit={(e) => {

@@ -57,7 +57,7 @@ const blocking = z.object({
   action: z.enum(actions).optional(),
   prop: z.enum(props).optional(),
 });
-const beat = z.object({
+export const beat = z.object({
   seconds: z.number().min(1).max(8),
   mood: z.enum(moods),
   camera: z.enum(cameras),

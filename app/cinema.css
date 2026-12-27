@@ -1475,3 +1475,24 @@ body:has(.lo) .club {
     100% 100%
   );
 }
+.lo dialog.voice-check {
+  background: #181927;
+  color: #f9f6ff;
+  width: min(92vw, 32rem);
+  max-height: 80dvh;
+  border: 1px solid #66506d;
+  border-radius: 18px;
+  padding: 22px;
+  margin: auto;
+}
+.lo .voice-check::backdrop {
+  background: #070814cb;
+}
+.lo .voice-check button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 10px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

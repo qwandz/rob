@@ -116,7 +116,11 @@ export function posture(
     const shot = shots[i],
       cue = shot.blocking;
     if (shot.mood === "Title" || shot.mood === "Memorial") down = eyes = false;
-    if (!cue || (cue.actor !== actor && cue.actor !== 2)) continue;
+    if (
+      !cue ||
+      (cue.actor !== actor && cue.actor !== 2 && cue.action !== "hug")
+    )
+      continue;
     const action = cue.action;
     const nextDown: boolean =
       action === "kneel" ||
@@ -146,4 +150,56 @@ export function posture(
     eyes = nextEyes;
   }
   return { down: +down, eyes: +eyes };
+}
+
+// Differentiate initiating a hug from accepting one. Drive each pose from
+// timeline time so thumbnail rendering and random seeks need no simulation.
+export function embracePose(
+  shots: Shot[],
+  index: number,
+  actor: number,
+  u: number,
+) {
+  const shot = shots[index],
+    prev = shots[index - 1];
+  const pair = (s?: Shot) =>
+    s &&
+    s.blocking?.solo === undefined &&
+    !["Title", "Alone", "Tears", "Memorial"].includes(s.mood);
+  const entering = pair(shot) && shot.blocking?.action === "hug";
+  const follows =
+    pair(prev) &&
+    prev?.blocking?.action === "hug" &&
+    pair(shot) &&
+    prev.place === shot.place;
+  const holding = !!(
+    follows &&
+    !entering &&
+    shot.speaker !== "Text" &&
+    !shot.blocking?.action
+  );
+  if (!entering && !holding) return;
+  let start = index;
+  while (
+    start > 0 &&
+    pair(shots[start - 1]) &&
+    shots[start - 1].blocking?.action === "hug" &&
+    shots[start - 1].place === shot.place
+  )
+    start--;
+  const initiator = shots[start].blocking?.actor;
+  const first = initiator === actor || (initiator === 2 && actor === 0);
+  const delay = first ? 0 : 0.13;
+  const phase = holding
+    ? 1 - ease(u, 0.32, 0.98)
+    : follows
+      ? 1
+      : Math.min(1, u * Math.max(1, shot.seconds / 2.4));
+  const approach = ease(phase, 0.06 + delay, 0.57);
+  const weight = 4 * approach * (1 - approach);
+  const reach = ease(phase, 0.02 + delay, 0.41 + delay);
+  const wrap = ease(phase, 0.3 + delay, 0.68);
+  const squeeze = ease(phase, 0.5, 0.7) * (1 - ease(phase, 0.73, 0.97));
+  const rest = ease(phase, 0.4 + delay, 0.72 + delay);
+  return { holding, first, approach, weight, reach, wrap, squeeze, rest };
 }

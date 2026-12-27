@@ -30,6 +30,76 @@ export function measuredLevel(
     active.reduce((a, b) => a + b, 0) / Math.max(active.length, 1),
   );
 }
+// Phone recordings can be one-sided or have polarity-inverted microphones.
+// Centre the dialogue before metering, lip analysis and playback, taking only
+// the louder channel if summing would cancel the performance.
+export function centerDialogue(planes: Float32Array[]) {
+  const mono = new Float32Array(planes[0].length);
+  let strongest = planes[0],
+    maxEnergy = 0;
+  for (const channel of planes) {
+    let energy = 0;
+    for (let i = 0; i < mono.length; i++) {
+      mono[i] += channel[i] / planes.length;
+      energy += channel[i] * channel[i];
+    }
+    if (energy > maxEnergy) {
+      maxEnergy = energy;
+      strongest = channel;
+    }
+  }
+  let mixEnergy = 0;
+  for (const sample of mono) mixEnergy += sample * sample;
+  if (mixEnergy < maxEnergy * 0.26) mono.set(strongest);
+  return mono;
+}
+
+// Trim only excess quiet padding. An edit shortening a recorded line must
+// never quietly cut off a word or shift existing word/viseme timestamps.
+export function fitDialogue(
+  data: Float32Array,
+  hz: number,
+  seconds: number,
+  shotNumber: number,
+  canShift: boolean,
+) {
+  const frames = Math.round(seconds * hz);
+  let peak = 0,
+    min = Infinity,
+    max = -Infinity;
+  for (const sample of data) {
+    min = Math.min(sample, min);
+    max = Math.max(sample, max);
+    peak = Math.max(peak, Math.abs(sample));
+  }
+  if (!(max - min > 0.0002) || !Number.isFinite(peak))
+    throw Error(
+      "Shot " +
+        shotNumber +
+        " has silent audio. Replace or regenerate the voice.",
+    );
+  if (data.length <= frames) return data;
+  const gate = Math.max(0.0001, peak * 0.002);
+  let end = data.length;
+  while (end && Math.abs(data[end - 1]) < gate) end--;
+  if (end <= frames) return data.subarray(0, frames);
+  let first = 0;
+  if (canShift) while (first < end && Math.abs(data[first]) < gate) first++;
+  const earliest = Math.max(0, first - Math.round(hz * 0.025));
+  const padded = Math.min(data.length, end + Math.round(hz * 0.045));
+  const needed = Math.max(0, padded - frames);
+  if (needed <= earliest) return data.subarray(needed, needed + frames);
+  const duration = Math.ceil(((padded - earliest) * 100) / hz) / 100;
+  throw Error(
+    "Shot " +
+      shotNumber +
+      " would cut off speech. " +
+      (duration <= 8
+        ? "Extend it to " + duration + " seconds or shorten the take."
+        : "Split or shorten this recording."),
+  );
+}
+
 // Stay linear up to -2.5 dBFS; round off only exceptional peaks.
 export function ceiling(sample: number) {
   const magnitude = Math.abs(sample);
@@ -54,8 +124,9 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     offset: number,
     length: number,
     volume: number,
-    musicBed = false,
+    shotNumber?: number,
   ) {
+    const musicBed = shotNumber === undefined;
     const src = ctx.createBufferSource(),
       gain = ctx.createGain();
     src.buffer = buffer;
@@ -65,19 +136,27 @@ export async function mix(f: Film, music?: Blob, level = 18) {
       plane.length,
       Math.floor((offset + length) * buffer.sampleRate),
     );
-    const rms = measuredLevel(
-      plane,
-      Math.floor(offset * buffer.sampleRate),
-      end,
-      buffer.sampleRate,
-      !musicBed,
+    const rms = Math.max(
+      ...Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+        measuredLevel(
+          buffer.getChannelData(channel),
+          Math.floor(offset * buffer.sampleRate),
+          end,
+          buffer.sampleRate,
+          !musicBed,
+        ),
+      ),
     );
     if (!musicBed && volume > 0 && !(rms > 0.0001))
-      throw Error("Silent voice clip. Regenerate dialogue before export.");
+      throw Error(
+        "Shot " +
+          shotNumber +
+          " is too quiet. Replace or regenerate the voice.",
+      );
     const target =
       (volume / 100) *
       Math.min(
-        musicBed ? 4 : 6,
+        musicBed ? 4 : 18,
         (musicBed ? 0.078 : 0.176) / Math.max(0.001, rms),
       );
     src.loop = musicBed;
@@ -97,13 +176,20 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     }
     gain.connect(ctx.destination);
     src.start(start, offset, length);
+    return target;
   }
   let start = 0;
-  for (const shot of f.shots) {
+  for (const [index, shot] of f.shots.entries()) {
     if (shot.voice || shot.sample !== undefined) {
-      const offset = shot.sample ?? 0;
+      const offset = shot.voice ? 0 : (shot.sample ?? 0);
       const buffer = shot.voice
-        ? await decode(shot.voice)
+        ? await decode(shot.voice).catch(() => {
+            throw Error(
+              "Shot " +
+                (index + 1) +
+                " could not be decoded. Replace the recording with a WAV or MP3 file.",
+            );
+          })
         : await (clips ??= fetch("/rooftop-voices.txt")
             .then((r) => r.text())
             .then((s) =>
@@ -115,22 +201,40 @@ export async function mix(f: Film, music?: Blob, level = 18) {
               clips = undefined;
               throw e;
             }));
-      const length = Math.min(
-        shot.seconds,
-        shot.voice
-          ? buffer.duration
-          : rooftop().shots.find((s) => s.sample === offset)!.seconds,
+      const hz = buffer.sampleRate;
+      const first = Math.round(offset * hz);
+      const span = shot.voice
+        ? buffer.length
+        : Math.round(
+            (rooftop().shots.find((s) => s.sample === offset)?.seconds ?? 0) *
+              hz,
+          );
+      const mono = centerDialogue(
+        Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+          buffer.getChannelData(channel).subarray(first, first + span),
+        ),
       );
-      play(buffer, start, offset, length, f.volume);
-      const data = buffer.getChannelData(0);
+      const data =
+        f.volume > 0
+          ? fitDialogue(
+              mono,
+              hz,
+              shot.seconds,
+              index + 1,
+              !shot.cues?.length && !shot.wordTimes?.length,
+            )
+          : mono.subarray(0, Math.round(shot.seconds * hz));
+      if (!data.length) {
+        start += shot.seconds;
+        continue;
+      }
+      const centered = ctx.createBuffer(1, data.length, hz);
+      centered.getChannelData(0).set(data);
+      const length = centered.duration;
+      const gain = play(centered, start, 0, length, f.volume, index + 1);
       const cues = shot.cues?.length
         ? shot.cues
-        : await classify(
-            data.subarray(
-              Math.round(offset * 48000),
-              Math.round((offset + length) * 48000),
-            ),
-          ).catch(() => []);
+        : await classify(data).catch(() => []);
       let point = -1;
       for (let i = 0; i < length * 30; i++) {
         while (point + 1 < cues.length && cues[point + 1].at <= i / 30) point++;
@@ -138,16 +242,16 @@ export async function mix(f: Film, music?: Blob, level = 18) {
           lips.shapes[Math.floor(start * 30) + i] = cues[point].shape;
         let peak = 0;
         for (let j = 0; j < 1600; j += 8)
-          peak = Math.max(
-            peak,
-            Math.abs(data[Math.floor(offset * 48000) + 1600 * i + j] || 0),
-          );
-        lips[Math.floor(start * 30) + i] = Math.min(1, peak * 2);
+          peak = Math.max(peak, Math.abs(data[1600 * i + j] || 0));
+        lips[Math.floor(start * 30) + i] = Math.min(
+          1,
+          peak * 2 * Math.min(6, Math.max(1, gain)),
+        );
       }
     }
     start += shot.seconds;
   }
-  if (music) play(await decode(music), 0, 0, start, level, true);
+  if (music) play(await decode(music), 0, 0, start, level);
   const out = await ctx.startRendering();
   for (let i = 0; i < 2; i++) {
     const a = out.getChannelData(i);

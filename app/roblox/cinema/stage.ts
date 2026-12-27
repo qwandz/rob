@@ -63,7 +63,13 @@ export function chooseClip(names: string[], shot: Shot, index: number) {
     const active =
       cue.actor === index || cue.actor === 2 || cue.action === "hug";
     const motion =
-      active && names.find((n) => n.toLowerCase().includes(cue.action!));
+      active &&
+      names.find((n) =>
+        n
+          .toLowerCase()
+          .replace(/[ _-]/g, "")
+          .includes(cue.action!.toLowerCase()),
+      );
     return motion || names.find((n) => /idle/i.test(n)) || "";
   }
   const pattern = {

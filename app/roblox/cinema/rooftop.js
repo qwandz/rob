@@ -1,7 +1,7 @@
 import { buildSet } from "./sets";
 import { acting } from "./acting";
 import { captions } from "./captions";
-import { carried, posture, travel } from "./movement";
+import { carried, posture, travel, embracePose } from "./movement";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { locate } from "./script";
@@ -659,19 +659,12 @@ export function rooftopScene(canvas, hd, models) {
       assets.set.wrapper.visible = !!custom;
       if (custom) assets.set.draw(t, shot, 0);
     }
-    const held =
-      film.shots[index - 1]?.blocking?.action === "hug" &&
-      speaker >= 0 &&
-      shot.blocking?.solo === undefined &&
-      !shot.blocking?.action;
-    const embrace = held
-      ? 1 - E(u, 0.36, 0.98)
-      : shot.blocking?.action === "hug"
-        ? E(u, 0, 0.54)
-        : 0;
-    const cuddle = held
+    const pair = [0, 1].map((i) => embracePose(film.shots, index, i, u));
+    const held = pair[0]?.holding;
+    const embrace = pair[0] ? (pair[0].approach + pair[1].approach) / 2 : 0;
+    const cuddle = pair[0]
         ? embrace
-        : mood === "Lean in" || shot.blocking?.action === "hug"
+        : mood === "Lean in" && shot.blocking?.action !== "hug"
           ? E(u, 0, 0.44)
           : 0,
       hug = mood === "Goodbye" ? 0.58 * (1 - E(u, 0, 0.4)) : 0,
@@ -701,6 +694,7 @@ export function rooftopScene(canvas, hd, models) {
       const m = i === 0,
         a = m ? girl : boy,
         s = m ? -1 : 1;
+      const contact = pair[i];
       const { actor, action, solo } = shot.blocking ?? {};
       const visible = solo === undefined ? i !== 0 || memory : solo === i;
       a.shadow.visible = visible;
@@ -730,18 +724,19 @@ export function rooftopScene(canvas, hd, models) {
             ? 0.48 + 0.32 * E(u, 0.25, 0.9)
             : 0,
         lean = cuddle + 0.76 * hug;
-      let x = s * (1.113 - 0.3 * cuddle - 0.083 * hug + (m ? 0.64 * walk : 0)),
+      let x =
+          s *
+          (1.113 -
+            (contact ? 0.24 * contact.approach : 0.3 * cuddle) -
+            0.083 * hug +
+            (m ? 0.64 * walk : 0)),
         y = m ? -0.085 : 0.045;
       const tandem = actor === 2 && (move === "run" || move === "arrive");
       x += s * motion.offset * (tandem ? 0.11 : 1);
       x += dance * 0.18;
       const bend = move === "find" ? E(u, 0, 0.24) * (1 - E(u, 0.31, 0.78)) : 0;
       const flinch = move === "startle" ? sin(pi * u) * Math.exp(-u * 2) : 0;
-      x +=
-        s *
-        (0.46 * flinch -
-          0.23 * bend +
-          0.54 * (1 - embrace) * (shot.blocking?.action === "hug" ? 1 : 0));
+      x += s * (0.46 * flinch - 0.23 * bend);
       a.root.position.set(
         x,
         jump * 1.18 + motion.bob + Math.abs(dance) * 0.11,
@@ -844,6 +839,16 @@ export function rooftopScene(canvas, hd, models) {
       a.neck.rotation.z += s * 0.24 * shrug;
       a.neck.rotation.y -= s * 0.31 * pointArm;
       a.neck.rotation.x -= 0.14 * shrug;
+      if (contact) {
+        const { approach, weight, rest, squeeze } = contact;
+        a.root.rotation.y += (-s * 1.31 - a.root.rotation.y) * approach;
+        a.body.position.y -= 0.115 * weight + 0.05 * squeeze;
+        a.body.rotation.z +=
+          (s * (0.018 + 0.016 * squeeze) - a.body.rotation.z) * approach;
+        a.neck.rotation.y += (s * 1.11 - a.neck.rotation.y) * approach;
+        a.neck.rotation.z += (s * 0.06 - a.neck.rotation.z) * approach;
+        a.neck.rotation.x += 0.088 * rest + 0.036 * squeeze;
+      }
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -904,7 +909,7 @@ export function rooftopScene(canvas, hd, models) {
               ),
               eyes,
               speaking ? beat.blink : 0,
-              0.96 * cuddle,
+              0.96 * (contact?.rest ?? cuddle),
               0.76 * shy,
               0.88 * hug,
             );
@@ -946,11 +951,6 @@ export function rooftopScene(canvas, hd, models) {
           a.arms[j].rotation.x = -0.35 - 0.95 * lift * transfer * hold;
           a.arms[j].rotation.z = -q * 0.51;
         }
-        if (embrace) {
-          const arm = a.arms[j].rotation;
-          arm.x += (-1.36 - arm.x) * embrace;
-          arm.z += (q * (inner ? -0.72 : 0.3) - arm.z) * embrace;
-        }
         if (move === "cry" && !inner) {
           a.arms[j].rotation.x -= 2.27 * accent;
           a.arms[j].rotation.z -= q * 0.32 * accent;
@@ -987,9 +987,22 @@ export function rooftopScene(canvas, hd, models) {
           arm.rotation.x += (-1.64 - arm.rotation.x) * pointArm;
           arm.rotation.z += (q * 0.39 - arm.rotation.z) * pointArm;
         }
+        if (contact) {
+          const { reach, wrap, squeeze, first } = contact;
+          const high = first === inner;
+          arm.rotation.x +=
+            (-1.11 - (high ? 0.24 : 0) - arm.rotation.x) * reach;
+          arm.rotation.z +=
+            (q * 0.48 * (1 - wrap) -
+              s * (0.16 + 0.08 * squeeze) * wrap -
+              arm.rotation.z) *
+            reach;
+          arm.position.y += reach * (high ? 0.02 : -0.155);
+        }
         a.legs[j].position.y = 1.21 - 0.84 * down;
         a.legs[j].rotation.x =
           1.55 * down +
+          q * 0.21 * (contact?.weight ?? 0) * (1 - down) +
           (m ? -q * 0.44 * walk * sin(mt * 6) : 0) -
           q * stride * 0.88 +
           q * jump * 0.42 +
@@ -1193,7 +1206,11 @@ export function rooftopScene(canvas, hd, models) {
       cam([-side * 0.8, 3.28, 6.95 - E(u, 0.6, 1)], [side * 1.04, 2.9, 0], 48);
     } else if (cue?.action === "hug") {
       cam(
-        [1.8 - 3.1 * u, 3.82 - 0.54 * u, 8.75 - 2.6 * embrace],
+        [
+          1.4 - 2.66 * push,
+          3.61 - 0.53 * push,
+          9.5 - 2.35 * embrace - 0.3 * push,
+        ],
         [0, 2.48 + 0.37 * embrace, 0],
         53,
         -0.026 * sin(pi * u),

@@ -21,3 +21,11 @@ Download the video and Editing ZIP. Run `python qa/check_cut.py film.webm editin
 - Verify commercial rights for all shipped assets, music and voices. Keep private episodes isolated and check backup and restore before accepting customer work.
 
 Log the device, version, failed checks and fixes. Never infer launch readiness from a passing build alone.
+
+## Recovery and dialogue regression checks
+
+1. Create an episode with qa/director.json via ChatGPT import. Cancel while voices are loading. Refresh and verify the incomplete episode can be opened from the library.
+2. Render a fresh copy. In Editing files select Download project backup. Keep this unencrypted .rob file private. It contains the episode, prompt, voice takes, song and imported stage assets. The video download and unrelated library items are separate. Built-in pilot takes reference studio resources.
+3. In Series choose Restore a project backup. Verify the original remains and the new copy survives refresh. Reopen and verify all three shots and their music and voices. A truncated file should be rejected.
+4. Reassign the first line to the other speaker. Export should flag the missing take. Choose the flagged shot and record or generate its new line. Verify no stale lip cues remain.
+5. Test a right-only recording and a recording longer than its shot. Expect centred speech and a shot-specific warning respectively. Check both actors initiating an embrace and releasing into a spoken shot.

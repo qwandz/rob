@@ -134,6 +134,23 @@ export function Finish({
     <details>
       <summary>Editing files</summary>
       <p>
+        Keep an editable copy with your cast, scenes, recordings, music and
+        imported models. Restore it from Series. The file includes your prompt
+        and is unencrypted.
+      </p>
+      <button
+        type="button"
+        disabled={!!busy}
+        onClick={() =>
+          deliver("Packing project…", async () => {
+            const { backup } = await import("./backup");
+            save(await backup(item), name + ".rob");
+          })
+        }
+      >
+        Download project backup
+      </button>
+      <p>
         Separate 48 kHz WAV tracks start at the same time as the video. Includes
         the shot list and subtitles. Music and voices use independent levels.
       </p>

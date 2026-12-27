@@ -743,7 +743,7 @@ export default function Studio() {
               ctrl.signal,
               stage,
               neural,
-              voiceCast,
+              item.film.voiceCast ?? voiceCast,
             )
           : 0;
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
@@ -921,21 +921,28 @@ export default function Studio() {
       item.prompt = text;
       item.reference = reference;
       // A matching line from an unrelated cast must never override the selected voice.
-      const takes = neural
-        ? []
-        : [pilot, ...films]
-            .filter((x) => x.series === item.series)
-            .flatMap((x) =>
-              x.film.shots.filter((s) => {
-                const slot = Number(s.speaker === "Right");
-                return (
-                  x.film.names[slot] === item.film.names[slot] &&
-                  !generatedTake(s)
-                );
-              }),
-            );
+      const takes =
+        plan.design || neural
+          ? []
+          : [pilot, ...films]
+              .filter((x) => x.series === item.series)
+              .flatMap((x) =>
+                x.film.shots.filter((s) => {
+                  const slot = Number(s.speaker === "Right");
+                  return (
+                    x.film.names[slot] === item.film.names[slot] &&
+                    !generatedTake(s)
+                  );
+                }),
+              );
       item.film.captionStyle = captionStyle;
-      item.film.voiceCast = voiceCast;
+      if (plan.design) {
+        item.cast = plan.design.models;
+        item.film.names = plan.design.names;
+        item.stage = { set: item.stage?.set };
+        setVoiceCast(plan.design.voices);
+      }
+      item.film.voiceCast = plan.design?.voices ?? voiceCast;
       item.film.volume = 100;
       item.film.shots = plan.shots.map((s) =>
         speak && (reference || !quiet.test(text)) ? voiceMatch(s, takes) : s,

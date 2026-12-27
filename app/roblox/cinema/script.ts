@@ -47,6 +47,8 @@ export const actions = [
   "turn",
   "smile",
   "clutch",
+  "point",
+  "shrug",
 ] as const;
 export const props = ["letter", "phone", "gift", "star", "key"] as const;
 const blocking = z.object({

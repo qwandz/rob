@@ -1,3 +1,4 @@
+import { directorPrompt, parseProduction } from "./production";
 import { useEffect, useState } from "react";
 import { story, quiet } from "./story";
 import { direct, writeEpisode, browserWriter } from "./director";
@@ -33,8 +34,21 @@ export function Prompt({
       .then((r) => enable(r.enabled === true))
       .catch(() => {});
   }, []);
+  const [raw, paste] = useState(""),
+    [manual, show] = useState(false),
+    [copied, mark] = useState(false);
+  let imported: Outline | undefined,
+    problem = "";
+  if (mode === "director" && raw.trim())
+    try {
+      imported = parseProduction(raw);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : "Invalid plan";
+    }
+  const request = directorPrompt(text, names);
   function change(value: string) {
     type(value);
+    mark(false);
 
     fail("");
   }
@@ -43,6 +57,10 @@ export function Prompt({
     fail("");
     wait(true);
     try {
+      if (mode === "director") {
+        if (imported) await accept(imported, text.trim() || imported.title);
+        return;
+      }
       if (mode === "web") {
         const ctrl = new AbortController();
         setJob(ctrl);
@@ -167,6 +185,7 @@ export function Prompt({
         >
           <option value="auto">Auto · free on this device</option>
           {gpu && <option value="web">Qwen · WebGPU · large download</option>}
+          <option value="director">ChatGPT · import a director plan</option>
           <option value="local">Local directions · follow my beats</option>
           {["available", "downloadable", "downloading"].includes(available) && (
             <option value="device">
@@ -178,18 +197,98 @@ export function Prompt({
           )}
         </select>
       </label>
-      <p>
-        {mode === "web"
-          ? "Create video downloads around 1 GB on first use. Needs a capable GPU and several GB of free memory. Writing runs locally."
-          : mode === "auto" && available !== "available"
-            ? "Offline story beats for mysteries, escapes, school, love and loss. Use Local directions for an exact sequence."
-            : mode === "cloud"
-              ? "Sends this brief and cast names to Gemini."
-              : mode === "device" ||
-                  (mode === "auto" && available === "available")
-                ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
-                : "Local directions follow your cast and locations. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
-      </p>
+      {mode === "director" ? (
+        <div>
+          <p>
+            Write your idea above. Copy the brief into ChatGPT, then paste the
+            reply here. The brief includes your idea, cast names and formatting
+            instructions. No automatic account connection.
+          </p>
+          <button
+            type="button"
+            disabled={!text.trim() || busy}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(request);
+                mark(true);
+              } catch {
+                show(true);
+              }
+            }}
+          >
+            {copied ? "Brief copied ✓" : "Copy director brief"}
+          </button>
+          {manual && (
+            <textarea
+              aria-label="Director brief"
+              readOnly
+              onFocus={(e) => e.target.select()}
+              value={request}
+            />
+          )}
+          <label>
+            ChatGPT reply
+            <textarea
+              value={raw}
+              maxLength={48000}
+              placeholder="Paste the episode JSON here"
+              disabled={busy}
+              onChange={(e) => {
+                paste(e.target.value);
+                fail("");
+              }}
+            />
+          </label>
+          {problem && <p role="alert">{problem}</p>}
+          {imported && (
+            <details open>
+              <summary>
+                {imported.title} · {imported.shots.length} shots ·{" "}
+                {Number(
+                  imported.shots.reduce((t, s) => t + s.seconds, 0).toFixed(2),
+                )}
+                s
+              </summary>
+              <p>
+                {(imported.design?.names ?? names).join(" & ")}
+                {imported.design ? " · New cast for this episode" : ""}
+              </p>
+              <ol>
+                {imported.shots.map((s, i) => (
+                  <li key={i}>
+                    {s.place} ·{" "}
+                    {(imported?.design?.names ?? names)[s.blocking?.actor ?? 0]}{" "}
+                    · {s.blocking?.action} {s.blocking?.prop}{" "}
+                    {s.line && (
+                      <strong>
+                        {s.speaker === "Text"
+                          ? "Caption"
+                          : (imported?.design?.names ?? names)[
+                              Number(s.speaker === "Right")
+                            ]}{" "}
+                        — {s.line}
+                      </strong>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          )}
+        </div>
+      ) : (
+        <p>
+          {mode === "web"
+            ? "Create video downloads around 1 GB on first use. Needs a capable GPU and several GB of free memory. Writing runs locally."
+            : mode === "auto" && available !== "available"
+              ? "Offline story beats for mysteries, escapes, school, love and loss. Use Local directions for an exact sequence."
+              : mode === "cloud"
+                ? "Sends this brief and cast names to Gemini."
+                : mode === "device" ||
+                    (mode === "auto" && available === "available")
+                  ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
+                  : "Local directions follow your cast and locations. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
+        </p>
+      )}
       {(mode === "local" || mode === "auto") && (
         <details>
           <summary>Change locations during an episode</summary>
@@ -208,7 +307,9 @@ ${names[1]} says, “Every word.”`}</pre>
       <button
         className="primary"
         type="button"
-        disabled={disabled || busy || !text.trim()}
+        disabled={
+          disabled || busy || (mode === "director" ? !imported : !text.trim())
+        }
         onClick={() => generate()}
       >
         {writing

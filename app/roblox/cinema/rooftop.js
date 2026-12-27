@@ -836,6 +836,14 @@ export function rooftopScene(canvas, hd, models) {
           (0.14 + 0.05 * sin(4 * mt) - a.neck.rotation.x) * down;
         a.neck.rotation.y += (-s * 0.19 - a.neck.rotation.y) * down;
       }
+      const pointArm =
+        move === "point" ? E(u, 0.1, 0.32) * (1 - E(u, 0.64, 0.93)) : 0;
+      const shrug =
+        move === "shrug" ? E(u, 0.06, 0.31) * (1 - E(u, 0.59, 0.94)) : 0;
+      a.body.rotation.y -= s * 0.23 * pointArm;
+      a.neck.rotation.z += s * 0.24 * shrug;
+      a.neck.rotation.y -= s * 0.31 * pointArm;
+      a.neck.rotation.x -= 0.14 * shrug;
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -966,6 +974,18 @@ export function rooftopScene(canvas, hd, models) {
           const arm = a.arms[j].rotation;
           arm.x += (-0.84 - arm.x) * clutch;
           arm.z += (-q * 0.78 - arm.z) * clutch;
+        }
+        const arm = a.arms[j];
+        arm.position.y = 1.28 + shrug * 0.16;
+        if (shrug && !(inner && reach)) {
+          arm.rotation.z +=
+            (q * (inner ? 0.38 : 1.05) - arm.rotation.z) * shrug;
+          arm.rotation.x += (-1.3 - arm.rotation.x) * shrug;
+          a.brows[j].position.y += 0.06 * shrug;
+        }
+        if (pointArm && (reach ? !inner : inner)) {
+          arm.rotation.x += (-1.64 - arm.rotation.x) * pointArm;
+          arm.rotation.z += (q * 0.39 - arm.rotation.z) * pointArm;
         }
         a.legs[j].position.y = 1.21 - 0.84 * down;
         a.legs[j].rotation.x =
@@ -1134,6 +1154,22 @@ export function rooftopScene(canvas, hd, models) {
         [focus, 2.21 + height * 0.87 - 0.21 * impact, 0],
         54,
         0.028 * sin(pi * u),
+      );
+    } else if (
+      (cue?.action === "point" || cue?.action === "shrug") &&
+      cue.actor !== 2
+    ) {
+      const x = subject.root.position.x;
+      const pair =
+        cue.solo === undefined && camera !== "Left" && camera !== "Right";
+      cam(
+        [
+          x * 0.45,
+          3.05 - 0.46 * push,
+          pair ? 9.55 - 0.6 * push : 7.9 - 0.55 * push,
+        ],
+        [pair ? 0 : x, 2.55, 0],
+        49,
       );
     } else if (cue?.action === "cry" || cue?.action === "startle") {
       const target = cue.actor === 1 ? boy.root.position : girl.root.position;

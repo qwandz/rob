@@ -1,6 +1,14 @@
 import { locationHint, places, type Place } from "./locations";
 import { MAX_SHOTS, filmSchema, type Shot } from "./script";
-export type Outline = { title: string; shots: Shot[] };
+export type Outline = {
+  title: string;
+  shots: Shot[];
+  design?: {
+    names: string[];
+    models: import("../../character-template").Model[];
+    voices: [string, string];
+  };
+};
 export function lighting(text: string, sky: string) {
   return locationHint(text) ?? sky;
 }
@@ -12,6 +20,8 @@ const objects = [
   ["key", /\bkey\b/i],
 ] as const;
 const moves = [
+  ["point", /\bpoints?(?:\s+(?:to|at|towards?|out|up|down|away)|[.!?]|$)/i],
+  ["shrug", /\bshrug(?:s|ged|ging)?\b/i],
   [
     "kneel",
     /\b(?:kneels?|(?:falls?|drops?|sinks?) (?:down )?(?:to|on|onto) (?:his |her |their )?knees)\b/i,

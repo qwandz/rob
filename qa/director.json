@@ -1,0 +1,55 @@
+{
+  "rob": 1,
+  "title": "Keep It",
+  "cast": [
+    {
+      "name": "June",
+      "kind": "Girl",
+      "hair": "#432232",
+      "skin": "#c57650",
+      "hoodie": "#099f91",
+      "trim": "#ffcc27",
+      "voice": "af_sky"
+    },
+    {
+      "name": "Finn",
+      "kind": "Boy",
+      "hair": "#a84315",
+      "skin": "#ffe1b7",
+      "hoodie": "#6723ab",
+      "trim": "#f291be",
+      "voice": "am_echo"
+    }
+  ],
+  "shots": [
+    {
+      "seconds": 3,
+      "actor": "Left",
+      "action": "hold",
+      "prop": "star",
+      "place": "School",
+      "camera": "Left",
+      "speaker": "Left",
+      "line": "Did you keep it?",
+      "pace": "hesitant"
+    },
+    {
+      "seconds": 2,
+      "actor": "Left",
+      "action": "give",
+      "prop": "star",
+      "place": "School",
+      "camera": "Two shot"
+    },
+    {
+      "seconds": 3,
+      "actor": "Right",
+      "action": "clutch",
+      "prop": "star",
+      "place": "Forest",
+      "camera": "Right",
+      "speaker": "Right",
+      "line": "Every single day."
+    }
+  ]
+}

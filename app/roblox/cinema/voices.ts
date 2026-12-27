@@ -17,15 +17,37 @@ type Engine = {
 export function compactTake(shot: Shot) {
   return /^(Left|Right)-studio\.wav$/.test(shot.voice?.name || "");
 }
-export function delivery(s: Shot) {
+export const voices = [
+  "af_heart",
+  "af_sky",
+  "af_bella",
+  "af_nicole",
+  "am_puck",
+  "am_liam",
+  "am_fenrir",
+  "am_echo",
+] as const;
+export type CastVoices = [string, string];
+export const defaults: CastVoices = ["af_heart", "am_puck"];
+export function generatedTake(s: Shot) {
+  return (
+    compactTake(s) ||
+    voices.some(
+      (id) =>
+        s.voice?.name === id + ".wav" || s.voice?.name === "rob-" + id + ".wav",
+    )
+  );
+}
+export function delivery(s: Shot, cast: CastVoices = defaults) {
   const tender =
+    s.soft ||
     s.mood === "Shy" ||
     /sorry|goodbye|miss you|never|whisper|wait for/i.test(s.line);
   const urgent = /!$/.test(s.line) || s.blocking?.action === "run";
   return {
-    voice: s.speaker === "Left" ? "af_bella" : "am_fenrir",
+    voice: cast[s.speaker === "Left" ? 0 : 1],
     speed: urgent ? 1.08 : tender ? 0.94 : 1,
-    pitch: s.speaker === "Left" ? 1.035 : 1.075,
+    lead: urgent ? 0.035 : tender ? 0.23 : 0.1,
   };
 }
 export function needsVoice(s: Shot) {
@@ -40,6 +62,7 @@ async function neural(
   shots: Shot[],
   signal: AbortSignal,
   report: (msg: string) => void,
+  cast: CastVoices,
 ) {
   const pending = shots.filter(needsVoice);
   if (!pending.length) return 0;
@@ -89,43 +112,50 @@ async function neural(
     for (const [i, s] of pending.entries()) {
       signal.throwIfAborted();
       report("Voicing line " + (i + 1) + " of " + pending.length);
-      const { voice, speed, pitch } = delivery(s);
-      await wait(
-        engine.setup({
-          voice,
-          speed,
-          audioEncoding: "wav",
-        }),
-      );
-      const messages = await wait(engine.synthesize({ input: s.line }));
-      if (messages.some((m) => m.type === "error")) continue;
-      const parts = messages
-        .filter((m) => m.type === "audio")
-        .map((m) => m.data);
-      const duration = parts.reduce((t, p) => t + p.audio.duration, 0);
-      if (!duration || duration > s.seconds * 1.22) continue;
-      const rate = Math.max(pitch, duration / s.seconds);
+      const { voice, speed, lead } = delivery(s, cast);
+      // Let the model adjust tempo instead of pitching up rendered audio.
+      let parts: Part[] = [],
+        duration = 0,
+        tempo = speed;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await wait(engine.setup({ voice, speed: tempo, audioEncoding: "wav" }));
+        const messages = await wait(
+          engine.synthesize({ input: s.line.replace(/…/g, "... ") }),
+        );
+        if (messages.some((m) => m.type === "error")) {
+          duration = 0;
+          break;
+        }
+        parts = messages.filter((m) => m.type === "audio").map((m) => m.data);
+        duration = parts.reduce((n, p) => n + p.audio.duration, 0);
+        if (duration <= s.seconds) break;
+        tempo = Math.min(1.24, (tempo * (duration + 0.08)) / s.seconds);
+      }
+      if (!duration || duration > s.seconds) continue;
+      const delay = Math.min(lead, Math.max(0, s.seconds - duration - 0.06));
       const ctx = new OfflineAudioContext(
         2,
-        Math.ceil((duration * 24000) / rate),
+        Math.ceil((duration + delay) * 24000),
         24000,
       );
       const cues: NonNullable<Shot["cues"]> = [];
-      let t = 0;
+      let t = delay;
       for (const part of parts) {
         const source = ctx.createBufferSource();
         source.buffer = part.audio;
-        source.playbackRate.value = rate;
+
         source.connect(ctx.destination);
-        source.start(t / rate);
+        source.start(t);
         part.visemes?.forEach((shape, j) =>
-          cues.push({ shape, at: (t + part.vtimes[j] / 1000) / rate }),
+          cues.push({ shape, at: t + part.vtimes[j] / 1000 }),
         );
         t += part.audio.duration;
       }
       const audio = await wait(ctx.startRendering());
       if (!audio.getChannelData(0).some((v) => Math.abs(v) > 0.001)) continue;
-      s.voice = new File([wave(audio)], voice + ".wav", { type: "audio/wav" });
+      s.voice = new File([wave(audio)], "rob-" + voice + ".wav", {
+        type: "audio/wav",
+      });
       s.cues = cues;
     }
   } catch {
@@ -144,10 +174,11 @@ export async function voiceShots(
   signal: AbortSignal,
   report: (msg: string) => void,
   preferNeural = false,
+  cast: CastVoices = defaults,
 ) {
   if (!shots.some(needsVoice)) return 0;
   try {
-    if (preferNeural) return await neural(shots, signal, report);
+    if (preferNeural) return await neural(shots, signal, report, cast);
     signal.throwIfAborted();
     const pending = shots.filter(needsVoice);
     if (pending.length)

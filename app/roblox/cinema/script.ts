@@ -54,6 +54,9 @@ const beat = z.object({
   speaker: z.enum(["Left", "Right", "Text"]),
   line,
   blocking: blocking.optional(),
+  soft: z.boolean().optional(),
+  vanish: z.boolean().optional(),
+  stageOnly: z.boolean().optional(),
 });
 export const filmSchema = z
   .object({ title: line.min(1), shots: z.array(beat).min(2).max(MAX_SHOTS) })
@@ -66,6 +69,7 @@ export type Shot = z.infer<typeof beat> & {
   sample?: number;
 };
 export type Film = {
+  voiceCast?: [string, string];
   shots: Shot[];
   names: string[];
   volume: number;

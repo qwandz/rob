@@ -588,7 +588,13 @@ export function rooftopScene(canvas, hd, models) {
       { mood, camera } = shot;
     const speaker =
       shot.speaker === "Left" ? 0 : shot.speaker === "Right" ? 1 : -1;
+    const loss =
+      !!shot.vanish ||
+      /^last online/i.test(shot.line) ||
+      (shot.blocking?.solo !== undefined &&
+        film.shots.slice(Math.max(0, index - 3), index).some((s) => s.vanish));
     const worried =
+      loss ||
       /goodbye|wait|miss|sorry|never|alone|lost|scared|leave|please|cry|gone/i.test(
         shot.line,
       );
@@ -610,9 +616,19 @@ export function rooftopScene(canvas, hd, models) {
     bulbs.visible = memory;
     memorial.visible = cold && !assets.set;
     assets.set?.draw(t, shot, 0);
-    const embrace = shot.blocking?.action === "hug" ? E(u, 0, 0.54) : 0;
-    const cuddle =
-        mood === "Lean in" || shot.blocking?.action === "hug"
+    const held =
+      film.shots[index - 1]?.blocking?.action === "hug" &&
+      speaker >= 0 &&
+      shot.blocking?.solo === undefined &&
+      !shot.blocking?.action;
+    const embrace = held
+      ? 1 - E(u, 0.36, 0.98)
+      : shot.blocking?.action === "hug"
+        ? E(u, 0, 0.54)
+        : 0;
+    const cuddle = held
+        ? embrace
+        : mood === "Lean in" || shot.blocking?.action === "hug"
           ? E(u, 0, 0.44)
           : 0,
       hug = mood === "Goodbye" ? 0.58 * (1 - E(u, 0, 0.4)) : 0,
@@ -641,20 +657,24 @@ export function rooftopScene(canvas, hd, models) {
       const stride =
         move === "run"
           ? sin(10 * pi * u)
-          : move === "leave" || move === "arrive"
+          : (move === "leave" && !shot.vanish) || move === "arrive"
             ? 0.6 * sin(6 * pi * u)
             : 0;
       const reach = shot.blocking?.prop && (move || action === "give");
       const accent = sin(pi * u);
       const crying = cold || move === "cry";
       let walk = mood === "Arrival" ? 1 - E(u, 0, 0.65) : 0,
-        sad = crying ? 0.55 + 0.45 * u : 0,
+        sad = crying
+          ? 0.55 + 0.45 * u
+          : loss
+            ? 0.48 + 0.32 * E(u, 0.25, 0.9)
+            : 0,
         lean = cuddle + 0.76 * hug;
       let x = s * (1.113 - 0.3 * cuddle - 0.083 * hug + (m ? 0.64 * walk : 0)),
         y = m ? -0.085 : 0.045;
       if (move === "run" || (move === "arrive" && !m))
         x += s * 2.8 * (1 - E(u, 0, 0.85));
-      if (move === "leave") x += s * 6 * E(u, 0, 1);
+      if (move === "leave" && !shot.vanish) x += s * 6 * E(u, 0, 1);
       x += dance * 0.18;
       const bend = move === "find" ? E(u, 0, 0.24) * (1 - E(u, 0.31, 0.78)) : 0;
       const flinch = move === "startle" ? sin(pi * u) * Math.exp(-u * 2) : 0;
@@ -670,7 +690,8 @@ export function rooftopScene(canvas, hd, models) {
       );
       a.shadow.position.set(x, 0.017, a.root.position.z);
       a.root.rotation.y = -s * (0.425 + 0.44 * hug + 0.08 * sin(mt * 1.2));
-      a.root.rotation.y += dance * 0.52 + (move === "leave" ? s * 1.9 : 0);
+      a.root.rotation.y +=
+        dance * 0.52 + (move === "leave" && !shot.vanish ? s * 1.9 : 0);
       a.body.position.y =
         1.186 +
         0.027 * sin(mt * 3.1 + i) +
@@ -690,6 +711,10 @@ export function rooftopScene(canvas, hd, models) {
       const speaking = shot.speaker === (m ? "Left" : "Right"),
         shy = speaking && mood === "Shy" ? sin(pi * u) : 0;
       if (reach) a.neck.rotation.x += 0.26;
+      if (loss && !move && !reach) {
+        a.body.rotation.z += s * 0.07 * E(u, 0.2, 0.9);
+        a.neck.rotation.x += 0.14 * E(u, 0.2, 0.8);
+      }
       if (move === "nod") a.neck.rotation.x += 0.31 * sin(4 * pi * u) * accent;
       if (move === "shake")
         a.neck.rotation.y += 0.44 * sin(5 * pi * u) * accent;
@@ -698,7 +723,8 @@ export function rooftopScene(canvas, hd, models) {
         a.neck.rotation.x -= 0.26 * accent;
         a.body.rotation.x = -0.13 * accent;
       } else a.body.rotation.x = 0;
-      a.body.rotation.x += bend * 0.42;
+      a.body.rotation.x +=
+        bend * 0.42 + (loss && !move ? 0.09 * E(u, 0.25, 0.85) : 0);
       if (move === "cry") {
         a.body.rotation.x += 0.16 * accent;
         a.neck.rotation.x += 0.13 * accent + 0.045 * sin(16 * u);
@@ -761,7 +787,7 @@ export function rooftopScene(canvas, hd, models) {
           (question && j ? 0.085 * turn : 0) +
           (!speaking ? 0.05 * response : 0);
         let v =
-          mood === "Tears" || move === "cry"
+          mood === "Tears" || move === "cry" || (loss && !move && j === 0)
             ? E(u, 0.05 + j * 0.14, 0.79 + j * 0.14)
             : 0;
         a.eyes[j].scale.y =
@@ -776,7 +802,7 @@ export function rooftopScene(canvas, hd, models) {
               0.76 * shy,
               0.88 * hug,
             );
-        a.tears[j].visible = crying && v > 0.01;
+        a.tears[j].visible = (crying || loss) && v > 0.01;
         a.tears[j].position.y = -0.137 - v * 0.353;
         a.tears[j].scale.setScalar(v ** 0.34);
         const inner = q === -s,
@@ -873,7 +899,13 @@ export function rooftopScene(canvas, hd, models) {
     const push = E(u, 0, 1);
     const reverse =
       shot.seconds >= 2.8 && u > 0.69 && cue?.solo === undefined && !cold;
-    if (
+    if (shot.vanish || held) {
+      cam(
+        [-0.94 + 1.9 * push, 3.31, held ? 6.6 + 1.4 * push : 8.1 - 0.85 * push],
+        [0, 2.7, 0],
+        54,
+      );
+    } else if (
       speaker >= 0 &&
       (!cue?.action || ["nod", "look", "shake"].includes(cue.action)) &&
       !cold &&
@@ -980,6 +1012,38 @@ export function rooftopScene(canvas, hd, models) {
     } else {
       R.render(S, C);
       ctx.drawImage(R.domElement, 0, 0, 360, 640);
+      if (shot.vanish && cue && u > 0.13) {
+        const fade = E(u, 0.13, 0.84);
+        const actor = cue.actor === 1 ? boy : girl;
+        const nodes = [
+          actor.root,
+          actor.shadow,
+          (cue.actor === 1 ? assets.right : assets.left)?.wrapper,
+        ].filter(Boolean);
+        const visibility = nodes.map((node) => node.visible);
+        nodes.forEach((node) => (node.visible = false));
+        R.render(S, C);
+        nodes.forEach((node, i) => (node.visible = visibility[i]));
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.drawImage(R.domElement, 0, 0, 360, 640);
+        const center = actor.root.position.clone();
+        center.y = 2.3;
+        center.project(C);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.fillStyle = "#ffd891";
+        for (let j = 0; j < 54; j++) {
+          const phase = (j * 0.618) % 1;
+          const x =
+            (1 + center.x) * 180 + sin(j * 37 + u * 3) * (28 + 58 * fade);
+          const y = (1 - center.y) * 320 + phase * 246 - 80 - 170 * fade;
+          ctx.globalAlpha = Math.max(0, sin(pi * fade)) * (0.42 + 0.43 * phase);
+          ctx.beginPath();
+          ctx.arc(x, y, 1 + 2 * phase, 0, 2 * pi);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
       if (film.glow !== false) {
         light.filter = "contrast(180%) brightness(85%) blur(2px)";
         light.drawImage(canvas, 0, 0, 90, 160);
@@ -991,6 +1055,29 @@ export function rooftopScene(canvas, hd, models) {
         ctx.fillStyle = edge;
         ctx.fillRect(0, 0, 360, 640);
       }
+    }
+    if (shot.stageOnly && shot.speaker === "Text") return;
+    if (
+      shot.speaker === "Text" &&
+      /^(?:last online |.{1,25} (?:is|came) (?:back )?online\b)/i.test(
+        shot.line,
+      )
+    ) {
+      const offline = /^last online/i.test(shot.line);
+      ctx.save();
+      ctx.translate(180, 432 + 22 * (1 - E(u, 0, 0.2)));
+      ctx.fillStyle = "rgba(13,12,32,.92)";
+      ctx.beginPath();
+      ctx.roundRect(-153, 0, 306, 57, 15);
+      ctx.fill();
+      ctx.fillStyle = offline ? "#ff97ae" : "#63f9b7";
+      ctx.beginPath();
+      ctx.arc(-132, 28, 5, 0, 2 * pi);
+      ctx.fill();
+      ctx.font = "bold 16px Arial";
+      ctx.fillText(shot.line.replace(/\.$/, ""), -117, 34, 255);
+      ctx.restore();
+      return;
     }
     ctx.save();
     ctx.textAlign = "center";

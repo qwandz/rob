@@ -35,3 +35,9 @@ test("Unavailable neural engine never attempts a compact fallback", async () => 
   assert.equal(shot.voice, undefined);
   assert.ok(!messages.some((m) => m.includes("compact")));
 });
+test("casting and quiet delivery preserve the voice without playback pitch changes", () => {
+  const chosen = delivery({ ...line, soft: true }, ["af_sky", "am_echo"]);
+  assert.equal(chosen.voice, "af_sky");
+  assert.ok(chosen.lead > delivery(line).lead);
+  assert.ok(!("pitch" in chosen));
+});

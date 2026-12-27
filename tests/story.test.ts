@@ -109,3 +109,18 @@ test("40 shots fit but 41 are rejected", () => {
   assert.equal(story(line.repeat(40), cast).shots.length, 40);
   assert.throws(() => story(line.repeat(41), cast), /41 shots/);
 });
+test("Online notifications don't bring back a missing actor. A disappearance is distinct from a walk.", () => {
+  const { shots } = story(
+    `Eli stands alone on the rooftop at midnight. He checks his phone. Mia is online after three years. Eli whispers, “No way… Mia?” Mia returns. Eli runs towards her. They hug. Mia gives Eli a golden star. Mia whispers, “You can stop waiting for me now.” Eli shakes his head. Eli cries. He says, “But I never got to say goodbye.” Mia hugs him. She whispers, “You just did.” Mia disappears. Eli holds the star alone. He checks his phone. LAST ONLINE THREE YEARS AGO. 40 seconds.`,
+    cast,
+  );
+  assert.equal(total(shots), 40);
+  assert.equal(shots[2].blocking?.solo, 1);
+  assert.equal(shots[3].blocking?.solo, 1);
+  assert.ok(shots[3].soft);
+  assert.equal(shots[4].blocking?.solo, undefined);
+  assert.ok(shots.find((s) => s.vanish)?.stageOnly);
+  assert.equal(shots.at(-1)?.blocking?.solo, 1);
+  assert.equal(shots.filter((s) => s.soft).length, 3);
+  assert.ok(!shots.at(-1)?.stageOnly);
+});

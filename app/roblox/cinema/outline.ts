@@ -31,7 +31,7 @@ const moves = [
   ["cry", /\b(?:cry|cries|crying|tears|sobs?|weeps?)\b/i],
   ["hug", /\b(?:hug\w*|embrac\w*|cuddl\w*)\b/i],
   ["arrive", /\b(?:return\w*|arriv\w*|comes? back|reunit\w*|walk\w* in)\b/i],
-  ["leave", /\b(?:leav\w*|walk\w* away|disappear\w*)\b/i],
+  ["leave", /\b(?:leav\w*|walk\w* away|disappear\w*|vanish\w*)\b/i],
 ] as const;
 export class PromptLimit extends Error {}
 function dialogueLines(line: string) {
@@ -140,11 +140,16 @@ export function outline(text: string, names: string[]): Outline {
     const label = part.match(/^([^:]+):\s*(.+)$/);
     const quote = part.match(/\u0001(\d+)\u0002/);
     const direction = part.split("\u0001")[0].toLowerCase();
-    const who = names
-      .map((n) => direction.split(/[^\p{L}\d]+/u).indexOf(n.toLowerCase()))
-      .map((pos, i) => ({ pos, i }))
-      .filter((v) => v.pos >= 0)
-      .sort((a, b) => a.pos - b.pos)[0]?.i;
+    const online = /\b(?:is|comes?|came|goes?) (?:back )?online\b/i.test(
+      direction,
+    );
+    const who = online
+      ? undefined
+      : names
+          .map((n) => direction.split(/[^\p{L}\d]+/u).indexOf(n.toLowerCase()))
+          .map((pos, i) => ({ pos, i }))
+          .filter((v) => v.pos >= 0)
+          .sort((a, b) => a.pos - b.pos)[0]?.i;
     const named = label
       ? names.findIndex(
           (n) => n.toLowerCase() === label[1].trim().toLowerCase(),
@@ -246,6 +251,19 @@ export function outline(text: string, names: string[]): Outline {
       const value = chunk.trim();
       shots.push({
         line: value,
+        ...(spoken && /\b(whispers?|murmurs?|softly)\b/i.test(direction)
+          ? { soft: true }
+          : {}),
+        ...(action === "leave" && /disappear|vanish/i.test(direction)
+          ? { vanish: true }
+          : {}),
+        ...(!spoken &&
+        !script &&
+        action &&
+        part.split(/\s+/).length <= 7 &&
+        !/because|until|before|after|without/i.test(part)
+          ? { stageOnly: true }
+          : {}),
         speaker: spoken ? side : "Text",
         mood,
         camera: close && spoken ? side : camera,

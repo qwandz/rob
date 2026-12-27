@@ -6,7 +6,14 @@ async function loadStage(stage?: Stage) {
   return (await import("./roblox/cinema/stage")).prepareStage(stage);
 }
 import { FromLink } from "./roblox/cinema/from-link";
-import { compactTake, needsVoice, voiceShots } from "./roblox/cinema/voices";
+import {
+  generatedTake,
+  needsVoice,
+  voiceShots,
+  defaults,
+  voices,
+  type CastVoices,
+} from "./roblox/cinema/voices";
 import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
 import { quiet } from "./roblox/cinema/story";
 import { Finished, Prompt } from "./roblox/cinema/prompt";
@@ -162,9 +169,13 @@ function Listen({ file, clip }: { file?: Blob; clip?: Shot }) {
   );
 }
 function VoiceChoice({
+  cast,
+  setCast,
   neural,
   choose,
 }: {
+  cast: CastVoices;
+  setCast: (v: CastVoices) => void;
   neural: boolean;
   choose: (n: boolean) => void;
 }) {
@@ -199,7 +210,13 @@ function VoiceChoice({
           seconds: 3,
         },
       ];
-      const missing = await voiceShots(shots, ctrl.signal, report, neural);
+      const missing = await voiceShots(
+        shots,
+        ctrl.signal,
+        report,
+        neural,
+        cast,
+      );
       if (missing) throw Error();
       const file = (await mix({ ...blank(), shots, volume: 100 })).file;
       ctrl.signal.throwIfAborted();
@@ -233,6 +250,34 @@ function VoiceChoice({
           <option value="compact">Compact · synthetic English</option>
         </select>
       </label>
+      {neural && (
+        <div
+          style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}
+        >
+          {cast.map((voice, i) => (
+            <label key={i}>
+              {i ? "Right actor" : "Left actor"}
+              <select
+                value={voice}
+                disabled={busy}
+                onChange={(e) => {
+                  const updated: CastVoices = [...cast];
+                  updated[i] = e.target.value;
+                  setCast(updated);
+                  setUrl("");
+                  report("");
+                }}
+              >
+                {voices.map((v) => (
+                  <option key={v} value={v}>
+                    {v[3].toUpperCase() + v.slice(4)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+      )}
       <p>
         {neural
           ? "Large first download over Wi-Fi recommended. Speech runs on your device."
@@ -289,6 +334,7 @@ export default function Studio() {
     [playing, P] = useState(false),
     [voiceStage, stage] = useState(""),
     [speak, setSpeak] = useState(true),
+    [voiceCast, setVoiceCast] = useState<CastVoices>(defaults),
     [neural, setNeural] = useState(true),
     [fullHD, chooseHD] = useState(false),
     [busy, G] = useState<number>(),
@@ -467,6 +513,7 @@ export default function Studio() {
   }
   function open(x: Draft, copy = false) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
+    setVoiceCast(x.film.voiceCast ?? defaults);
     D({
       ...x,
       id: copy || !x.id ? uid() : x.id,
@@ -508,6 +555,7 @@ export default function Studio() {
     list[index] = {
       ...shot,
       ...x,
+      ...("line" in x ? { stageOnly: false } : {}),
       ...("voice" in x ? { cues: undefined } : {}),
       ...(shot.cues && x.speaker && shot.speaker !== x.speaker
         ? { voice: undefined, cues: undefined }
@@ -583,13 +631,19 @@ export default function Studio() {
     setSaving(true);
     try {
       const copy = shots.map((s) =>
-        neural && compactTake(s)
+        neural && generatedTake(s)
           ? { ...s, voice: undefined, cues: undefined }
           : { ...s },
       );
-      const left = await voiceShots(copy, ctrl.signal, stage, neural);
+      const left = await voiceShots(
+        copy,
+        ctrl.signal,
+        stage,
+        neural,
+        voiceCast,
+      );
       ctrl.signal.throwIfAborted();
-      if (!left) arrange(copy, index);
+      if (!left) update({ shots: copy, voiceCast });
       M(
         left
           ? left +
@@ -612,7 +666,13 @@ export default function Studio() {
     try {
       const missing =
         speak && (item.reference || !quiet.test(item.prompt || ""))
-          ? await voiceShots(item.film.shots, ctrl.signal, stage, neural)
+          ? await voiceShots(
+              item.film.shots,
+              ctrl.signal,
+              stage,
+              neural,
+              voiceCast,
+            )
           : 0;
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
@@ -791,7 +851,8 @@ export default function Studio() {
       const takes = [
         ...dialogue.map((x) => x.shot),
         ...pool.map((x) => x.s),
-      ].filter((s) => !neural || !compactTake(s));
+      ].filter((s) => !neural || !generatedTake(s));
+      item.film.voiceCast = voiceCast;
       item.film.volume = 100;
       item.film.shots = plan.shots.map((s) =>
         speak && (reference || !quiet.test(text)) ? voiceMatch(s, takes) : s,
@@ -1602,14 +1663,19 @@ export default function Studio() {
                           : "Caption only")}{" "}
                       · Editing text detaches audio.
                     </p>
-                    {(shots.some(needsVoice) || shots.some(compactTake)) && (
-                      <VoiceChoice neural={neural} choose={setNeural} />
+                    {(shots.some(needsVoice) || shots.some(generatedTake)) && (
+                      <VoiceChoice
+                        cast={voiceCast}
+                        setCast={setVoiceCast}
+                        neural={neural}
+                        choose={setNeural}
+                      />
                     )}
                     {(shots.some(needsVoice) ||
-                      (neural && shots.some(compactTake))) && (
+                      (neural && shots.some(generatedTake))) && (
                       <button onClick={dub} disabled={saving}>
                         {neural
-                          ? "Voice missing lines and upgrade compact takes"
+                          ? "Revoice generated lines and fill gaps"
                           : "Voice missing lines"}
                       </button>
                     )}
@@ -2236,7 +2302,12 @@ export default function Studio() {
                       Voice new lines locally · English
                     </label>
                     {speak && (
-                      <VoiceChoice neural={neural} choose={setNeural} />
+                      <VoiceChoice
+                        cast={voiceCast}
+                        setCast={setVoiceCast}
+                        neural={neural}
+                        choose={setNeural}
+                      />
                     )}
                     <label>
                       <input

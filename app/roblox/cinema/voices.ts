@@ -63,14 +63,18 @@ export function delivery(
     catchingBreath ||
     s.soft ||
     s.mood === "Shy" ||
+    /\b(love you|missed you|please stay|promise me)\b/i.test(s.line) ||
     /sorry|goodbye|miss you|never|whisper|wait for/i.test(s.line);
-  const urgent = /!$/.test(s.line) || s.blocking?.action === "run";
+  const urgent =
+    (!s.soft && /!$/.test(s.line.trim())) || s.blocking?.action === "run";
+  const hesitant = /…|\.{3}|—/.test(s.line);
+  const reflective = answer && (tender || hesitant);
   return {
     voice: cast[s.speaker === "Left" ? 0 : 1],
-    speed: urgent ? 1.08 : tender ? 0.94 : 1,
+    speed: urgent ? 1.08 : tender ? 0.94 : hesitant ? 0.97 : 1,
     lead: urgent
       ? 0.035
-      : catchingBreath
+      : catchingBreath || reflective
         ? 0.34
         : carry
           ? 0.045

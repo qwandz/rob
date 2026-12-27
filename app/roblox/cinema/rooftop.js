@@ -1,3 +1,4 @@
+import { acting } from "./acting";
 import { captions } from "./captions";
 import { carried, travel } from "./movement";
 import * as T from "three";
@@ -607,7 +608,11 @@ export function rooftopScene(canvas, hd, models) {
       );
     const question = shot.line.includes("?");
     const turn = E(u, 0.06, 0.38) * (1 - E(u, 0.72, 1));
-    const response = E(u, 0.45, 0.76) * (1 - E(u, 0.9, 1));
+    const beat = acting(shot, u * shot.seconds);
+    const response = Math.max(
+      beat.reply,
+      0.54 * E(u, 0.45, 0.76) * (1 - E(u, 0.9, 1)),
+    );
     const cold = ["Alone", "Memorial", "Tears"].includes(mood),
       memory = !cold,
       night = cold || film.sky === "Midnight";
@@ -764,6 +769,13 @@ export function rooftopScene(canvas, hd, models) {
         a.body.rotation.z -= s * 0.08 * weight;
         a.root.rotation.y -= s * 0.19 * weight;
       }
+      const emphasis = speaking ? beat.stress : beat.reply;
+      const glance = speaking ? beat.glance : 0;
+      if (!move && !embrace && !reach) {
+        a.neck.rotation.x +=
+          0.115 * glance + (question && speaking ? -0.08 : 0.085) * emphasis;
+        a.neck.rotation.y += s * (0.14 * glance - 0.075 * emphasis);
+      }
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -800,13 +812,18 @@ export function rooftopScene(canvas, hd, models) {
         a.brows[j].position.y =
           0.181 +
           0.035 * shy +
-          mouth * 0.038 +
+          mouth * 0.018 +
+          emphasis * (j === i ? 0.052 : 0.034) -
+          0.023 * glance +
           (question && j ? 0.085 * turn : 0) +
           (!speaking ? 0.05 * response : 0);
         let v =
           mood === "Tears" || move === "cry" || (loss && !move && j === 0)
             ? E(u, 0.05 + j * 0.14, 0.79 + j * 0.14)
             : 0;
+        a.eyes[j].position.x =
+          q * 0.303 + s * (0.029 * glance - 0.021 * emphasis);
+        a.eyes[j].position.y = -0.03 - 0.036 * glance;
         a.eyes[j].scale.y =
           1 -
           0.92 *
@@ -815,6 +832,7 @@ export function rooftopScene(canvas, hd, models) {
                 0,
                 1 - Math.abs(((mt + i * 1.28) % 3.91) - 2.08) / 0.119,
               ),
+              speaking ? beat.blink : 0,
               0.96 * cuddle,
               0.76 * shy,
               0.88 * hug,

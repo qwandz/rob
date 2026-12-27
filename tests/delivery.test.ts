@@ -41,3 +41,29 @@ test("casting and quiet delivery preserve the voice without playback pitch chang
   assert.ok(chosen.lead > delivery(line).lead);
   assert.ok(!("pitch" in chosen));
 });
+
+import { acting } from "../app/roblox/cinema/acting";
+test("A delayed confession moves the glance, accent and listener reaction", () => {
+  const confession = {
+    ...line,
+    line: "I… love you.",
+    wordTimes: [0.1, 1.4, 1.8],
+  };
+  const early = { ...confession, wordTimes: [0.1, 0.6, 1] };
+  assert.ok(acting(confession, 1.11).glance > 0.95);
+  assert.ok(acting(confession, 1.48).stress > 0.95);
+  assert.equal(acting(early, 1.48).stress, 0);
+  assert.ok(acting(confession, 1.72).reply > 0.95);
+  assert.equal(acting({ ...confession, speaker: "Text" }, 1.72).reply, 0);
+  assert.deepEqual(acting(confession, 3), acting(confession, 0));
+});
+test("Quiet confessions hold a beat after a question", () => {
+  const question: Shot = { ...line, speaker: "Right", line: "What is it?" };
+  const soft = delivery(
+    { ...line, soft: true, line: "I love you!" },
+    undefined,
+    question,
+  );
+  assert.ok(soft.speed < 1);
+  assert.ok(soft.lead > delivery(line, undefined, question).lead);
+});

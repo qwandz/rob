@@ -346,13 +346,14 @@ export default function Studio() {
     item: Draft;
     saved: boolean;
   }>();
+  const [ideas, setIdeas] = useState<Record<string,string>>({});
   const [linkMode, link] = useState(false);
   const [guided, guide] = useState(true);
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
     [videos, V] = useState<Video[]>([]),
     [songs, S] = useState<Song[]>([]),
-    [tab, T] = useState("Home"),
+    [tab, T] = useState("New episode"),
     [query, Q] = useState(""),
     [msg, M] = useState(""),
     [dirty, B] = useState(false),
@@ -505,7 +506,8 @@ export default function Studio() {
       setDialogue(di.sort(newest));
       setReady(true);
     } catch {
-      M("Library unavailable. Enable browser storage.");
+      setReady(true);
+      M("Storage unavailable. Download your video before leaving.");
     }
   }
   useEffect(() => {
@@ -831,6 +833,7 @@ export default function Studio() {
       }
     }
     try {
+      stage("Preparing your scenes…");
       await checkpoint();
       ctrl.signal.throwIfAborted();
       let missing =
@@ -848,6 +851,7 @@ export default function Studio() {
         ctrl.signal.throwIfAborted();
         missing = await voiceShots(item.film.shots, ctrl.signal, stage, false);
       }
+      stage("Adding sound…");
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
       saved = await checkpoint();
@@ -856,6 +860,11 @@ export default function Studio() {
         !quiet.test(item.prompt || "") &&
         !/^\s*caption:/im.test(item.prompt || "") &&
         !item.film.shots.some((s) => s.voice || s.sample !== undefined);
+      if ((missing || noSpeech) && saved && guided && !linkMode) {
+        M(missing ? "Voice recording failed. Check your connection and tap Create video to retry. The draft is in Series." :
+          "Add one spoken line or include “no dialogue” in your idea, then try again.");
+        return;
+      }
       if (missing || noSpeech) {
         D(item);
         B(!saved);
@@ -872,6 +881,7 @@ export default function Studio() {
       }
       const track = await mix(item.film, item.song?.file, item.level);
       ctrl.signal.throwIfAborted();
+      stage("");
       const blob = await makeVideo(item, track, ctrl);
       ctrl.signal.throwIfAborted();
       const video: Video = {
@@ -887,6 +897,7 @@ export default function Studio() {
         V((old) => [video, ...old]);
         stored = true;
       } catch {}
+      setIdeas(old => ({...old, [item.series]:""}));
       showFilm({ blob, item, saved });
       go("Preview");
       M(
@@ -896,6 +907,11 @@ export default function Studio() {
       );
     } catch (e) {
       if (!saved) saved = await checkpoint();
+      if (saved && guided && !linkMode) {
+        M(ctrl.signal.aborted ? "Stopped. Your idea is still here and the draft is saved in Series." :
+          "Could not finish this video. The draft is in Series. Try again here. " + String(e));
+        return;
+      }
       D(item);
       B(!saved);
       H(0);
@@ -910,6 +926,7 @@ export default function Studio() {
             : " Unsaved. Download a project backup before leaving."),
       );
     } finally {
+      stage("");
       G(undefined);
       setSaving(false);
     }
@@ -1055,7 +1072,7 @@ export default function Studio() {
         item.stage = { set: item.stage?.set };
         setVoiceCast(plan.design.voices);
       }
-      item.film.voiceCast = plan.design?.voices ?? voiceCast;
+      item.film.voiceCast = plan.design?.voices ?? previous?.film.voiceCast ?? defaults;
       item.film.volume = 100;
       item.film.shots = plan.shots.map((s) =>
         reference || !quiet.test(text) ? voiceMatch(s, takes) : s,
@@ -1302,10 +1319,10 @@ export default function Studio() {
     (
       {
         Preview: finished?.item.title || "Preview",
-        Home: "Episode studio",
+        Home: "Studio",
         Series: "Series",
         Episodes: selectedSeries,
-        "New episode": "New episode",
+        "New episode": linkMode ? "Start from a video" : guided ? "Create a video" : "Build an episode",
         Videos: "Video library",
       } as Record<string, string>
     )[tab] || "Asset library";
@@ -1348,10 +1365,12 @@ export default function Studio() {
     );
   }
   return (
-    <div className="lo">
+    <div className={tab === "New episode" || tab === "Preview" ? "lo creation" : "lo"}>
       {busy !== undefined && (
-        <div className="curtain">
-          <h2>{voiceStage || "Rendering · " + busy + "%"}</h2>
+        <div className="curtain" role="status">
+          <h2>{voiceStage || "Making your video · " + busy + "%"}</h2>
+          <progress aria-label="Video progress" max={100} value={voiceStage ? undefined : busy} />
+          <p>Keep this screen open. Your preview will appear here.</p>
           <button onClick={() => abort.current?.abort()}>Cancel</button>
         </div>
       )}
@@ -1360,35 +1379,10 @@ export default function Studio() {
           <img src={artwork} alt="Last Online" width="156" />
         </div>
         <div className="nav-group">
-          <small>WORKSPACE</small>
-          <button
-            aria-current={tab === "Home" ? "page" : undefined}
-            onClick={() => go("Home")}
-          >
-            ⌂ <span>Overview</span>
-          </button>
-          <button
-            aria-current={
-              ["Series", "Episodes", "New episode"].includes(tab)
-                ? "page"
-                : undefined
-            }
-            onClick={() => go("Series")}
-          >
-            ▤ <span>Series</span>
-          </button>
-          <button
-            aria-current={library ? "page" : undefined}
-            onClick={() => go("All")}
-          >
-            ◈ <span>Library</span>
-          </button>
-          <button
-            aria-current={tab === "Videos" ? "page" : undefined}
-            onClick={() => go("Videos")}
-          >
-            ▷ <span>Exports</span>
-          </button>
+          <button aria-current={tab==="New episode" ? "page":undefined} onClick={()=>fresh()}>Create</button>
+          <button aria-current={tab==="Videos" ? "page":undefined} onClick={()=>go("Videos")}>My videos</button>
+          <button aria-current={["Series","Episodes"].includes(tab) ? "page":undefined} onClick={()=>go("Series")}>Series</button>
+          <button aria-current={library || tab==="Home" ? "page":undefined} onClick={()=>go("Home")}>Studio</button>
         </div>
         {draft && (
           <div className="nav-group">
@@ -1406,6 +1400,7 @@ export default function Studio() {
           </div>
         )}
         <div className="nav-bottom">
+          <button onClick={()=>go("All")}>Asset library</button>
           <small>OTHER TOOLS</small>
           <a href="/roblox">Action studio ↗</a>
           <a href="/roblox/series">Action series ↗</a>
@@ -1511,13 +1506,13 @@ export default function Studio() {
                                 : "Set up your episode."}
                 </p>
               </div>
-              {tab !== "New episode" && (
+              {tab !== "New episode" && tab !== "Preview" && (
                 <button
                   className="primary"
                   disabled={!ready}
                   onClick={() => fresh()}
                 >
-                  ＋ New episode
+                  ＋ Create video
                 </button>
               )}
             </>
@@ -2492,7 +2487,26 @@ export default function Studio() {
                   <small>
                     {finished.item.series} · {total(finished.item.film.shots)}s
                   </small>
-                  <h2>{finished.item.title}</h2>
+                  <h2>Ready to save</h2>
+                  <button
+                    className="primary"
+                    onClick={() => download(finished.blob, finished.item.title)}
+                  >
+                    Download video
+                  </button>
+                  <button onClick={()=>fresh(finished.item.series)}>Create another video</button>
+                  {finished.item.prompt && !finished.item.reference && <button onClick={()=>{
+                    setIdeas(old=>({...old,[finished.item.series]:finished.item.prompt || ""}));
+                    fresh(finished.item.series);
+                  }}>Change idea and try again</button>}
+                  <details className="episode-tools">
+                    <summary>Edit and export options</summary>
+                  <Finish item={finished.item} video />
+                  <button
+                    onClick={() => open(finished.item, false, !finished.saved)}
+                  >
+                    Edit episode
+                  </button>
                   <p>{finished.item.prompt}</p>
                   <Dialogue key={finished.item.id} film={finished.item.film} />
                   <small>
@@ -2515,19 +2529,7 @@ export default function Studio() {
                       View reference ↗
                     </a>
                   )}
-                  <button
-                    className="primary"
-                    onClick={() => download(finished.blob, finished.item.title)}
-                  >
-                    Download video
-                  </button>
-                  <Finish item={finished.item} video />
-                  <button
-                    onClick={() => open(finished.item, false, !finished.saved)}
-                  >
-                    Edit episode
-                  </button>
-                  <button onClick={() => go("Videos")}>All exports</button>
+                  </details>
                 </div>
               </div>
             )}
@@ -2782,6 +2784,8 @@ export default function Studio() {
                       ) : (
                         <Prompt
                           key={selectedSeries}
+                          text={ideas[selectedSeries] ?? ""}
+                          type={value=>setIdeas(old=>({...old,[selectedSeries]:value}))}
                           names={(previous ?? pilot).film.names}
                           disabled={!ready || saving}
                           accept={begin}
@@ -2794,7 +2798,7 @@ export default function Studio() {
                     key={String(guided) + String(linkMode)}
                     open={!guided || linkMode}
                   >
-                    <summary>More ways to create</summary>{" "}
+                    <summary>Import a video or build manually</summary>{" "}
                     <div className="source-options modes">
                       <button
                         type="button"
@@ -2903,12 +2907,7 @@ export default function Studio() {
                     </>
                   )}
                   <div className="card-actions">
-                    <button
-                      type="button"
-                      onClick={() => go(draft ? "Edit" : "Home")}
-                    >
-                      Cancel
-                    </button>
+                    {(!guided || linkMode) && <button type="button" onClick={()=>fresh()}>Back to Create</button>}
                     {!guided && (
                       <button
                         className="primary"

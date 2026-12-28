@@ -1525,3 +1525,40 @@ body:has(.lo) .club {
 .lo .new-episode .briefbox {
   margin-top: 0;
 }
+
+
+/* Keep the first visit and the finished video focused on one task. */
+.lo.creation .nav-bottom,
+.lo.creation .card-actions:empty { display: none; }
+.lo.creation .desk { max-width: 920px; }
+.lo.creation .studio-heading,
+.lo.creation .new-episode { max-width: 740px; margin-inline: auto; }
+.lo.creation .new-episode { align-items: stretch; gap: 4px; padding: clamp(16px,3vw,30px); }
+.lo.creation .new-episode .briefbox { gap: 13px; grid-template-columns: minmax(0,1fr); }
+.lo.creation .new-episode .briefbox > label:first-child textarea {
+  min-height: 110px; margin-top: 9px; resize: vertical;
+}
+.lo.creation .idea-picks { display:flex; gap:7px; flex-wrap:wrap; }
+.lo.creation .idea-picks button {
+  font-size:14px; padding:9px 13px; min-height:40px; border-radius:22px;
+  background:#242536; border:1px solid #43445d; color:#f0edff;
+}
+.lo.creation .idea-picks button[aria-pressed="true"] { background:#462536; color:#ffbed4; border-color:var(--accent); }
+.lo.creation .episode-tools { width:100%; min-width:0; }
+.lo.creation .episode-tools > summary { min-height:42px; font-size:15px; }
+.lo.creation .episode-tools[open] > :not(summary) { margin-block:10px; }
+.lo.creation .finished-film > div:not(.watch-player) { width:100%; min-width:0; }
+.lo.creation .finished-film .primary { min-height:52px; font-size:18px; }
+.lo .curtain { padding:24px; text-align:center; justify-items:center; }
+.lo .curtain progress { width:min(310px,80vw); accent-color:var(--accent); }
+.lo .curtain p { max-width:34ch; }
+@media(max-width:760px) {
+  .lo.creation .studio-brand, .lo.creation .nav-group + .nav-group { display:none; }
+  .lo.creation .studio-nav .nav-group { width:100%; justify-content:space-between; gap:2px; }
+  .lo.creation .studio-nav .nav-group button { font-size:14px; padding:10px 7px; min-height:44px; }
+  .lo.creation .finished-film { flex-direction:column; }
+  .lo.creation .finished-film .watch-player { width:min(100%,26dvh); }
+  .lo.creation .finished-film > div:not(.watch-player) {gap:9px;}
+  .lo.creation .finished-film h2, .lo.creation .finished-film > div > small {display:none;}
+  .lo.creation .idea-picks button { font-size:13px; padding:8px 10px; }
+}

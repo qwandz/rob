@@ -7,16 +7,18 @@ import { direct, writeEpisode, browserWriter } from "./director";
 import { PromptLimit, type Outline } from "./outline";
 import { MAX_SHOTS, filmSchema } from "./script";
 export function Prompt({
+  text, type,
   names,
   accept,
   disabled,
 }: {
+  text: string;
+  type: (value:string)=>void;
   names: string[];
   accept: (plan: Outline, text: string) => Promise<void>;
   disabled: boolean;
 }) {
-  const [text, type] = useState(""),
-    [mode, setMode] = useState("auto"),
+  const [mode, setMode] = useState("auto"),
     [available, availability] = useState(""),
     [writing, setWriting] = useState(false),
     [enabled, enable] = useState(false),
@@ -49,16 +51,29 @@ export function Prompt({
     }
   const request = directorPrompt(text, names);
   function change(value: string) {
-    type(value);
+    type(value.slice(0,1200));
     mark(false);
 
     fail("");
+  }
+  function pick(name: string) {
+    const [head,...rest] = text.split("\n");
+    const body = levels.some(l=>l.name===head) ? rest.join("\n") : text;
+    const next = head===name ? body : name + (body ? "\n"+body : "");
+    if(next.length>1200){fail("Shorten your idea before adding a world.");return;}
+    change(next);
   }
   async function generate() {
     const ai = mode === "cloud";
     fail("");
     wait(true);
     try {
+      if (mode === "auto" && !text.trim()) {
+        const level = levels[Math.floor(Math.random()*levels.length)];
+        change(level.name);
+        await accept(round(level),level.name);
+        return;
+      }
       if (mode === "director") {
         if (imported) await accept(imported, text.trim() || imported.title);
         return;
@@ -186,27 +201,27 @@ export function Prompt({
   return (
     <div className="briefbox">
       <label>
-        What happens next?
+        {mode==="auto" ? "Your idea (optional)" : "Your idea"}
         <textarea
-          rows={6}
+          rows={3}
           disabled={busy}
           maxLength={1200}
           value={text}
           onChange={(e) => change(e.target.value)}
-          placeholder={names.join(" and ") + " race through an obby. Or type Surprise me."}
+          placeholder={names.join(" and ") + " race through an obby."}
         />
       </label>
-      {mode === "auto" && (
-        <small>
-          Voices, music and captions included. Use Wi-Fi the first time for the
-          voice download.
-        </small>
-      )}
+      {mode==="auto" && <div className="idea-picks">
+        {Object.entries({"Sky Sprint":"Obby race","Hatch Plaza":"Pet hatch","Room Zero":"Escape"}).map(([name,label])=>(
+          <button key={name} type="button" disabled={busy} aria-pressed={text.split("\n")[0]===name}
+            onClick={()=>pick(name)}>{label}</button>
+        ))}
+      </div>}
       <button
         className="primary"
         type="button"
         disabled={
-          disabled || busy || (mode === "director" ? !imported : !text.trim())
+          disabled || busy || (mode === "director" ? !imported : mode!=="auto" && !text.trim())
         }
         onClick={() => generate()}
       >
@@ -214,19 +229,21 @@ export function Prompt({
           ? "Writing episode…"
           : busy
             ? "Creating video…"
-            : "Create video →"}
+            : mode==="auto" && !text.trim() ? "Make a surprise video →" : "Create video →"}
       </button>
+      {error && <p role="alert">{error}</p>}
+      {mode==="auto" && <small>Voices, captions and music are automatic. Use Wi-Fi for the first voice download.</small>}
       {mode === "auto" && (
         <details className="episode-tools">
-          <summary>12 game worlds</summary>
+          <summary>Browse all 12 game worlds</summary>
           <p>Tap a world to set the first line. Add your script below it or leave it to play the challenge.</p>
           <div className="source-options">
             {levels.map(level => (
-              <button key={level.id} type="button" disabled={busy} onClick={()=>{
-                const current = text.trim();
-                const [head,...rest] = current.split("\n");
-                const body = levels.some(l=>l.name===head) ? rest.join("\n") : current;
-                change(level.name + (body ? "\n"+body : ""));
+              <button key={level.id} type="button" disabled={busy} onClick={e=>{
+                pick(level.name);
+                const panel=e.currentTarget.closest("details");
+                if(panel) panel.open=false;
+                e.currentTarget.closest("form")?.querySelector("textarea")?.scrollIntoView({block:"center"});
               }}>
                 <b>{level.name}</b><span>{level.goal}</span>
               </button>
@@ -242,7 +259,7 @@ export function Prompt({
           </button>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+
       <details className="episode-tools">
         <summary>
           {mode === "auto" ? "Writing tools" : "Writing tools · " + mode}

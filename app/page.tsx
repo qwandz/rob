@@ -1,4 +1,6 @@
 "use client";
+import { reaction, fitCut, withAction } from "./roblox/cinema/edit";
+import { expressions, moves } from "./roblox/cinema/script";
 import { voiceWarnings } from "./roblox/cinema/preflight";
 import { places, placeLabel, locationHint } from "./roblox/cinema/locations";
 import { CaptionChoice, Finish } from "./roblox/cinema/finish";
@@ -389,6 +391,30 @@ export default function Studio() {
     duration = total(shots),
     { shot, index } = locate(shots, time),
     editing = !!draft && tab === "Edit";
+  type Snapshot = { item: Draft; at: number };
+  const before = useRef<Snapshot[]>([]),
+    after = useRef<Snapshot[]>([]);
+  const [loop, setLoop] = useState(false);
+  const [target, setTarget] = useState("");
+  const range = useRef<{ start: number; end: number } | undefined>(undefined);
+  function resetHistory() {
+    before.current = [];
+    after.current = [];
+    setLoop(false);
+    range.current = undefined;
+    setTarget("");
+  }
+  function rewind(redo = false) {
+    const next = (redo ? after : before).current.pop();
+    if (!next) return;
+    stop();
+    (redo ? before : after).current.push({ item: d, at: time });
+    D(next.item);
+    H(next.at);
+    B(true);
+    M("");
+    setVoiceCast(next.item.film.voiceCast ?? defaults);
+  }
   const thumbnails = useRef<(HTMLCanvasElement | null)[]>([]);
   // Reuse the existing WebGL stage. Restore the displayed frame before the next paint.
   useEffect(() => {
@@ -570,6 +596,11 @@ export default function Studio() {
     let id = 0;
     function tick() {
       if (player.current) {
+        if (
+          range.current &&
+          player.current.currentTime >= range.current.end - 0.012
+        )
+          player.current.currentTime = range.current.start;
         H(player.current.currentTime);
         id = requestAnimationFrame(tick);
       }
@@ -578,6 +609,7 @@ export default function Studio() {
     return () => cancelAnimationFrame(id);
   }, [playing]);
   function stop() {
+    range.current = undefined;
     player.current?.pause();
     P(false);
   }
@@ -593,6 +625,7 @@ export default function Studio() {
   }
   function open(x: Draft, copy = false, unsaved = false) {
     if (dirty && !confirm("Discard unsaved changes?")) return;
+    resetHistory();
     setVoiceCast(x.film.voiceCast ?? defaults);
     D({
       ...x,
@@ -608,6 +641,8 @@ export default function Studio() {
   }
   function change(x: Partial<Draft>) {
     stop();
+    before.current = [...before.current.slice(-29), { item: d, at: time }];
+    after.current = [];
     D({ ...d, ...x });
     B(true);
     M("");
@@ -677,6 +712,7 @@ export default function Studio() {
         F((old) => [restored, ...old]);
       } catch {}
       stop();
+      resetHistory();
       setVoiceCast(restored.film.voiceCast ?? defaults);
       D(restored);
       H(0);
@@ -971,6 +1007,7 @@ export default function Studio() {
       (dirty && !confirm("Discard unsaved changes?"))
     )
       return;
+    resetHistory();
     const item = createDraft(
       uid(),
       episodeName.trim() || plan?.title || "",
@@ -1405,6 +1442,22 @@ export default function Studio() {
                 />
               </div>
               <div className="header-actions">
+                <button
+                  disabled={
+                    saving || busy !== undefined || !before.current.length
+                  }
+                  onClick={() => rewind()}
+                >
+                  Undo
+                </button>
+                <button
+                  disabled={
+                    saving || busy !== undefined || !after.current.length
+                  }
+                  onClick={() => rewind(true)}
+                >
+                  Redo
+                </button>
                 <span className="save-state">
                   {dirty ? "Unsaved changes" : "Saved draft"}
                 </span>
@@ -1611,6 +1664,11 @@ export default function Studio() {
                 <audio
                   ref={player}
                   onEnded={() => {
+                    if (range.current && player.current) {
+                      player.current.currentTime = range.current.start;
+                      void player.current.play().catch(() => stop());
+                      return;
+                    }
                     P(false);
                     H(duration);
                   }}
@@ -1621,7 +1679,15 @@ export default function Studio() {
                     onClick={() => {
                       if (playing) return stop();
                       const a = player.current!;
-                      a.currentTime = time >= duration - 0.02 ? 0 : time;
+                      const start = total(shots.slice(0, index));
+                      range.current = loop
+                        ? { start, end: start + shot.seconds }
+                        : undefined;
+                      a.currentTime = loop
+                        ? start
+                        : time >= duration - 0.02
+                          ? 0
+                          : time;
                       a.play()
                         .then(() => P(true))
                         .catch(() => M("Playback unavailable"));
@@ -1639,6 +1705,18 @@ export default function Studio() {
                     onChange={(e) => jump(+e.target.value)}
                   />
                   {time.toFixed(1)}s / {duration}s
+                  <label style={{ gridColumn: "1 / -1" }}>
+                    <input
+                      type="checkbox"
+                      style={{ width: "auto" }}
+                      checked={loop}
+                      onChange={(e) => {
+                        stop();
+                        setLoop(e.target.checked);
+                      }}
+                    />{" "}
+                    Loop this shot in preview
+                  </label>
                 </div>
               </div>
               <div className="props">
@@ -1679,6 +1757,39 @@ export default function Studio() {
                       change={(captionStyle) => update({ captionStyle })}
                     />
                     <Finish item={d} />
+                    <details>
+                      <summary>Fit to duration</summary>
+                      <p>
+                        Keep dialogue timing intact. Spread the change across
+                        silent shots.
+                      </p>
+                      <label>
+                        Target seconds
+                        <input
+                          type="number"
+                          min="1"
+                          max="60"
+                          step=".01"
+                          value={target}
+                          placeholder={String(duration)}
+                          onChange={(e) => setTarget(e.target.value)}
+                        />
+                      </label>
+                      <button
+                        disabled={!target}
+                        onClick={() => {
+                          try {
+                            const list = fitCut(shots, Number(target));
+                            if (list !== shots) arrange(list, index);
+                            M("Episode length · " + total(list) + "s");
+                          } catch (e) {
+                            M(String(e));
+                          }
+                        }}
+                      >
+                        Fit episode
+                      </button>
+                    </details>
                     <label>
                       <input
                         style={{ width: "auto" }}
@@ -1735,6 +1846,43 @@ export default function Studio() {
                       </details>
                     )}
                     <h2>Shot {index + 1}</h2>
+                    <button onClick={() => insert(reaction(shot))}>
+                      ＋ Reaction shot
+                    </button>
+                    <label>
+                      Camera movement
+                      <select
+                        value={shot.move ?? ""}
+                        onChange={(e) =>
+                          patch({
+                            move: moves.find((m) => m === e.target.value),
+                          })
+                        }
+                      >
+                        <option value="">Auto</option>
+                        {moves.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Expression
+                      <select
+                        value={shot.expression ?? ""}
+                        onChange={(e) =>
+                          patch({
+                            expression: expressions.find(
+                              (m) => m === e.target.value,
+                            ),
+                          })
+                        }
+                      >
+                        <option value="">Auto</option>
+                        {expressions.map((m) => (
+                          <option key={m}>{m}</option>
+                        ))}
+                      </select>
+                    </label>
                     <details>
                       <summary>
                         Performance · {shot.blocking?.action ?? "Auto"}{" "}
@@ -1743,19 +1891,46 @@ export default function Studio() {
                       <label>
                         Actor
                         <select
-                          value={shot.blocking?.actor ?? 0}
+                          value={
+                            shot.blocking?.actor ??
+                            (shot.speaker === "Right" ? 1 : 0)
+                          }
                           onChange={(e) =>
                             patch({
+                              ...(shot.blocking?.solo !== undefined
+                                ? {
+                                    camera:
+                                      Number(e.target.value) === 2
+                                        ? "Two shot"
+                                        : Number(e.target.value) === 1
+                                          ? "Right"
+                                          : "Left",
+                                  }
+                                : {}),
                               blocking: {
                                 ...shot.blocking,
                                 actor: Number(e.target.value),
-                                solo: undefined,
+                                solo:
+                                  shot.blocking?.solo !== undefined &&
+                                  Number(e.target.value) !== 2
+                                    ? Number(e.target.value)
+                                    : undefined,
                               },
                             })
                           }
                         >
                           {[...f.names, "Both"].map((n, i) => (
-                            <option key={i} value={i}>
+                            <option
+                              key={i}
+                              value={i}
+                              disabled={
+                                i === 2 &&
+                                !!(
+                                  shot.blocking?.prop ||
+                                  shot.blocking?.action === "leave"
+                                )
+                              }
+                            >
                               {n}
                             </option>
                           ))}
@@ -1769,23 +1944,7 @@ export default function Studio() {
                             const action = stageActions.find(
                               (x) => x === e.target.value,
                             );
-                            patch({
-                              blocking: action
-                                ? {
-                                    actor: shot.blocking?.actor ?? 0,
-                                    action,
-                                    prop: [
-                                      "give",
-                                      "hold",
-                                      "find",
-                                      "drop",
-                                      "read",
-                                    ].includes(action)
-                                      ? (shot.blocking?.prop ?? "letter")
-                                      : undefined,
-                                  }
-                                : undefined,
-                            });
+                            patch(withAction(shot, action));
                           }}
                         >
                           <option value="">Auto</option>
@@ -1794,11 +1953,57 @@ export default function Studio() {
                           ))}
                         </select>
                       </label>
-                      {shot.blocking?.prop && (
+                      {shot.blocking?.actor !== 2 &&
+                        !["give", "hug"].includes(
+                          shot.blocking?.action ?? "",
+                        ) && (
+                          <label>
+                            <input
+                              style={{ width: "auto" }}
+                              type="checkbox"
+                              checked={shot.blocking?.solo !== undefined}
+                              onChange={(e) => {
+                                const actor =
+                                  shot.blocking?.actor ??
+                                  (shot.speaker === "Right" ? 1 : 0);
+                                patch({
+                                  blocking: {
+                                    ...shot.blocking,
+                                    actor,
+                                    solo: e.target.checked ? actor : undefined,
+                                  },
+                                  camera: e.target.checked
+                                    ? actor === 1
+                                      ? "Right"
+                                      : "Left"
+                                    : "Two shot",
+                                });
+                              }}
+                            />{" "}
+                            Show only this actor
+                          </label>
+                        )}
+                      {shot.blocking?.action === "leave" &&
+                        shot.blocking.actor !== 2 && (
+                          <label>
+                            <input
+                              type="checkbox"
+                              style={{ width: "auto" }}
+                              checked={!!shot.vanish}
+                              onChange={(e) =>
+                                patch({ vanish: e.target.checked })
+                              }
+                            />{" "}
+                            Disappear into sparks
+                          </label>
+                        )}
+                      {(shot.blocking?.prop ||
+                        (shot.blocking?.action === "run" &&
+                          shot.blocking.actor !== 2)) && (
                         <label>
                           Prop
                           <select
-                            value={shot.blocking.prop}
+                            value={shot.blocking.prop ?? ""}
                             onChange={(e) =>
                               patch({
                                 blocking: {
@@ -1810,6 +2015,9 @@ export default function Studio() {
                               })
                             }
                           >
+                            {shot.blocking.action === "run" && (
+                              <option value="">Empty hands</option>
+                            )}
                             {stageProps.map((x) => (
                               <option key={x}>{x}</option>
                             ))}

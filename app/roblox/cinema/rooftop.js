@@ -849,6 +849,20 @@ export function rooftopScene(canvas, hd, models) {
         a.neck.rotation.z += (s * 0.06 - a.neck.rotation.z) * approach;
         a.neck.rotation.x += 0.088 * rest + 0.036 * squeeze;
       }
+      const feeling =
+        (actor ?? (speaker < 0 ? 0 : speaker)) === i || actor === 2
+          ? shot.expression
+          : undefined;
+      const intensity = feeling ? E(u, 0, 0.21) * (1 - 0.3 * E(u, 0.75, 1)) : 0;
+      const shock = feeling === "Shock" ? intensity : 0;
+      const relief = feeling === "Relief" ? intensity : 0;
+      const concern = feeling === "Concern" ? intensity : 0;
+      const angry = feeling === "Anger" ? intensity : 0;
+      const joy = feeling === "Joy" ? intensity : 0;
+      a.neck.rotation.x +=
+        0.14 * angry - 0.16 * shock + 0.14 * relief * sin(pi * u);
+      a.neck.rotation.z += s * (0.13 * concern - 0.095 * joy);
+      a.body.rotation.x += 0.095 * angry - 0.12 * shock;
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -866,15 +880,25 @@ export function rooftopScene(canvas, hd, models) {
             : 0.85 - 0.68 * shy;
       if (move === "smile") smile = 0.08 + 1.16 * E(u, 0.12, 0.57);
       if (down) smile -= down * (smile + 0.43);
+      if (feeling)
+        smile +=
+          ((joy || relief ? 1.06 : shock ? 0 : -0.58) - smile) * intensity;
       const sound = speaking && envelope?.shapes?.[Math.floor(t * 30)];
       const rounded = sound === "U" || sound === "O";
       const closed = sound === "PP" || sound === "sil";
       const wide = sound === "E" || sound === "I" || sound === "SS";
       a.mouth.scale.set(
-        rounded ? 0.62 : wide ? 1.23 : 1 + 0.23 * mouth,
+        shock && !mouth
+          ? 0.56
+          : rounded
+            ? 0.62
+            : wide
+              ? 1.23
+              : 1 + 0.23 * mouth,
         closed
           ? 0.25
           : 0.34 +
+              (!mouth ? shock * 0.82 : 0) +
               mouth * (wide ? 1.1 : rounded || sound === "aa" ? 2.65 : 2.17),
         1,
       );
@@ -883,9 +907,17 @@ export function rooftopScene(canvas, hd, models) {
         a.corners[j].rotation.z = q * 0.52 * smile;
         a.corners[j].position.y = -0.293 + smile * 0.02;
         a.brows[j].rotation.z =
-          q * (0.1 - 0.39 * sad - (worried ? 0.31 * accent : 0));
+          q *
+          (0.1 +
+            0.46 * angry -
+            0.45 * concern -
+            0.39 * sad -
+            (worried ? 0.31 * accent : 0));
         a.brows[j].position.y =
           0.181 +
+          0.09 * shock -
+          0.045 * angry +
+          0.045 * concern +
           0.035 * shy +
           mouth * 0.018 +
           emphasis * (j === i ? 0.052 : 0.034) -
@@ -913,6 +945,12 @@ export function rooftopScene(canvas, hd, models) {
               0.76 * shy,
               0.88 * hug,
             );
+        a.eyes[j].scale.y *=
+          1 +
+          0.17 * shock -
+          0.34 * angry -
+          0.29 * joy -
+          0.91 * relief * sin(pi * u);
         a.tears[j].visible = (crying || loss) && v > 0.01;
         a.tears[j].position.y = -0.137 - v * 0.353;
         a.tears[j].scale.setScalar(v ** 0.34);
@@ -1251,6 +1289,52 @@ export function rooftopScene(canvas, hd, models) {
     else if (camera === "Wide" && shot.blocking?.action === "wave")
       cam([0, 3.45, 12 - 1.1 * u], [0, 2.6, 0], 54);
     else cam([0.46, 3.15 + u, 8.6 + 2 * u], [0, 2.44, 0], 54);
+    if (shot.move) {
+      const single =
+        cue?.solo ??
+        (cold ? 1 : camera === "Left" ? 0 : camera === "Right" ? 1 : undefined);
+      const a = single === 1 ? boy : girl;
+      const center =
+        single === undefined
+          ? (girl.root.position.x + boy.root.position.x) / 2
+          : a.root.position.x;
+      const focus =
+        shot.move === "Still"
+          ? single === undefined
+            ? 0
+            : single
+              ? 1.11
+              : -1.11
+          : center;
+      const angle = shot.move === "Orbit" ? (push - 0.5) * 0.85 : 0;
+      const zoom =
+        shot.move === "Push"
+          ? push
+          : shot.move === "Pull back"
+            ? 1 - push
+            : 0.35;
+      const span =
+        single === undefined && shot.move !== "Still"
+          ? Math.abs(girl.root.position.x - boy.root.position.x)
+          : 0;
+      const dist =
+        single === undefined
+          ? Math.max(9.9 - 2 * zoom, span * 2 + 4)
+          : 7.8 - 2.65 * zoom;
+      const height =
+        single === undefined
+          ? 2.35
+          : 2.58 +
+            0.36 * zoom -
+            0.8 *
+              posture(film.shots, index, single, shot.move === "Still" ? 0 : u)
+                .down;
+      cam(
+        [focus + sin(angle) * dist, height + 0.65, cos(angle) * dist],
+        [focus, height, 0],
+        single === undefined ? 54 : 46,
+      );
+    }
     if (mood === "Title") {
       ctx.fillStyle = "#09081b";
       ctx.fillRect(0, 0, 360, 640);

@@ -87,6 +87,9 @@ export function actionFromShot(shot: Shot): Shot {
   return {
     ...(shot.blocking ? { blocking: shot.blocking } : {}),
     ...(shot.clips ? { clips: shot.clips } : {}),
+    ...(shot.expression ? { expression: shot.expression } : {}),
+    ...(shot.move ? { move: shot.move } : {}),
+    ...(shot.vanish ? { vanish: shot.vanish } : {}),
     mood: shot.mood,
     camera: shot.camera,
     seconds: shot.seconds,

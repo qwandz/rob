@@ -57,6 +57,14 @@ const blocking = z.object({
   action: z.enum(actions).optional(),
   prop: z.enum(props).optional(),
 });
+export const expressions = [
+  "Joy",
+  "Shock",
+  "Concern",
+  "Anger",
+  "Relief",
+] as const;
+export const moves = ["Push", "Pull back", "Orbit", "Still"] as const;
 export const beat = z.object({
   seconds: z.number().min(1).max(8),
   mood: z.enum(moods),
@@ -68,6 +76,8 @@ export const beat = z.object({
   soft: z.boolean().optional(),
   vanish: z.boolean().optional(),
   place: z.enum(places).optional(),
+  expression: z.enum(expressions).optional(),
+  move: z.enum(moves).optional(),
   stageOnly: z.boolean().optional(),
 });
 export const filmSchema = z

@@ -1,3 +1,4 @@
+import { perform, missedCall, reunion } from "./performance";
 import { directorPrompt, parseProduction } from "./production";
 import { useEffect, useState } from "react";
 import { story, quiet } from "./story";
@@ -88,6 +89,12 @@ export function Prompt({
         return;
       }
       if (!ai) {
+        const episode = mode === "auto" && !quiet.test(text) &&
+          (missedCall(text.trim(), names) ?? reunion(text.trim(), names));
+        if (episode) {
+          await accept(episode, text.trim());
+          return;
+        }
         const writer = browserWriter();
         const exact =
           /^\s*\[(School|Forest|Sunset|Midnight)\]\s*$/im.test(text) ||
@@ -116,11 +123,11 @@ export function Prompt({
             }
           }
           setWriting(false);
-          await accept(plan, text.trim());
+          await accept(mode === "auto" ? perform(plan, text) : plan, text.trim());
           return;
         }
         await accept(
-          (mode === "auto" ? story : direct)(text.trim(), names),
+          mode === "auto" ? perform(story(text.trim(), names), text) : direct(text.trim(), names),
           text.trim(),
         );
         return;

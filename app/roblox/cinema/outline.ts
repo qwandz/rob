@@ -1,6 +1,7 @@
 import { locationHint, places, type Place } from "./locations";
 import { MAX_SHOTS, filmSchema, type Shot } from "./script";
 export type Outline = {
+  fitSpeech?: boolean;
   title: string;
   shots: Shot[];
   design?: {
@@ -42,7 +43,7 @@ const moves = [
   ["hold", /\bholds?\b/i],
   ["nod", /\bnods?\b/i],
   ["shake", /\bshakes?\b/i],
-  ["look", /\b(looks?|glances?|stares?)\b/i],
+  ["look", /\b(looks?|looking|glances?|stares?)\b/i],
   ["startle", /\b(gasps?|startled|shocked|flinches)\b/i],
   ["jump", /\b(?:jump\w*|leap\w*|hop|hops)\b/i],
   ["dance", /\b(?:danc\w*|twirl\w*)\b/i],
@@ -275,6 +276,10 @@ export function outline(text: string, names: string[]): Outline {
     let action = script
       ? undefined
       : moves.find(([, re]) => re.test(direction))?.[0];
+    if (!script && action === "look") {
+      if (/\b(shocked|terrified|stunned|startled)\b/i.test(direction)) action = "startle";
+      else if (/\b(?:at|down at) (?:his |her |the |their )?(?:phone|letter|note)\b/i.test(direction)) action = "read";
+    }
     const establishing =
       !script &&
       !quote &&
@@ -380,6 +385,7 @@ export function outline(text: string, names: string[]): Outline {
         !remote &&
         action &&
         (part.split(/\s+/).length <= 7 ||
+          (action === "read" && /\b(?:looks?|looking|stares?)\b/i.test(direction)) ||
           action === "kneel" ||
           action === "clutch" ||
           (action === "run" && prop) ||

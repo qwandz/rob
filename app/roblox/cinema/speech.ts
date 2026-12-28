@@ -5,6 +5,7 @@ import {
   WASI,
 } from "@bjorn3/browser_wasi_shim";
 import { get, set } from "idb-keyval";
+import { delivery } from "./voices";
 import type { Shot } from "./script";
 import { wave } from "../../mixer";
 let binary: Promise<WebAssembly.Module> | undefined;
@@ -86,22 +87,24 @@ export async function builtin(
       const left = s.speaker === "Left";
       const read = async (speed: number) =>
         decoder.decodeAudioData(await synth(module, s.line, left, speed));
-      let clip = await read(1);
-      const window = Math.max(0.7, s.seconds - 0.12);
+      const { speed, lead } = delivery(s);
+      const delay = Math.min(lead, s.seconds * 0.2);
+      let clip = await read(speed);
+      const window = Math.max(0.7, s.seconds - delay - 0.05);
       if (clip.duration > window * 1.08)
-        clip = await read(Math.min(1.35, clip.duration / window));
-      const rate = Math.max(left ? 1.06 : 1.035, clip.duration / window);
+        clip = await read(Math.min(1.30, speed * clip.duration / window));
+      const rate = Math.max(1, clip.duration / window);
       if (rate > 1.27) continue;
       const ctx = new OfflineAudioContext(
         2,
-        Math.ceil(24000 * (clip.duration / rate + 0.08)),
+        Math.ceil(24000 * (clip.duration / rate + delay + 0.02)),
         24000,
       );
       const src = ctx.createBufferSource();
       src.buffer = clip;
       src.playbackRate.value = rate;
       src.connect(ctx.destination);
-      src.start(0.07);
+      src.start(delay);
       const buffer = await ctx.startRendering();
       const samples = buffer.getChannelData(0);
       if (!samples.some((x) => Math.abs(x) > 0.001)) continue;
@@ -111,6 +114,7 @@ export async function builtin(
         { type: "audio/wav" },
       );
       s.cues = undefined;
+      s.wordTimes = undefined;
     } catch {
       signal.throwIfAborted();
     }

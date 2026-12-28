@@ -166,11 +166,21 @@ export function needsVoice(s: Shot) {
     s.sample === undefined
   );
 }
+// Spend spare timeline time before asking Kokoro to rush a line.
+// The editor and explicitly timed cuts never opt into this.
+export function roomForTake(shots: Shot[], shot: Shot, duration: number, lead: number) {
+  const used = shots.reduce((sum, s) => sum + s.seconds, 0);
+  const ceiling = Math.min(8, Math.floor((60 - used + shot.seconds) * 100) / 100);
+  const tail = shot.soft || shot.pace === "hesitant" ? 0.38 : 0.16;
+  return Math.max(shot.seconds, Math.min(ceiling, Math.ceil((duration + lead + tail) * 100) / 100));
+}
+
 async function neural(
   shots: Shot[],
   signal: AbortSignal,
   report: (msg: string) => void,
   cast: CastVoices,
+  fitSpeech: boolean,
 ) {
   const pending = shots.filter(needsVoice);
   if (!pending.length) return 0;
@@ -229,6 +239,7 @@ async function neural(
       let parts: (Part & { offset: number; duration: number })[] = [],
         duration = 0,
         tempo = speed;
+      let windowSeconds = s.seconds;
       for (let attempt = 0; attempt < 2; attempt++) {
         await wait(engine.setup({ voice, speed: tempo, audioEncoding: "wav" }));
         const messages = await wait(
@@ -253,11 +264,13 @@ async function neural(
           break;
         }
         duration = parts.reduce((n, p) => n + p.duration, 0);
-        if (duration <= s.seconds) break;
-        tempo = Math.min(1.24, (tempo * (duration + 0.08)) / s.seconds);
+        if (fitSpeech && duration > 0)
+          windowSeconds = roomForTake(shots, s, duration, lead);
+        if (duration <= windowSeconds) break;
+        tempo = Math.min(1.24, (tempo * (duration + 0.08)) / windowSeconds);
       }
-      if (!duration || duration > s.seconds) continue;
-      const delay = Math.min(lead, Math.max(0, s.seconds - duration - 0.06));
+      if (!duration || duration > windowSeconds) continue;
+      const delay = Math.min(lead, Math.max(0, windowSeconds - duration - 0.06));
       const ctx = new OfflineAudioContext(
         2,
         Math.ceil((duration + delay) * 24000),
@@ -290,6 +303,7 @@ async function neural(
       s.voice = new File([wave(audio)], "rob-" + voice + ".wav", {
         type: "audio/wav",
       });
+      s.seconds = windowSeconds;
       s.cues = cues;
       s.wordTimes = alignedStarts(s.line, spoken, t);
     }
@@ -310,10 +324,11 @@ export async function voiceShots(
   report: (msg: string) => void,
   preferNeural = false,
   cast: CastVoices = defaults,
+  fitSpeech = false,
 ) {
   if (!shots.some(needsVoice)) return 0;
   try {
-    if (preferNeural) return await neural(shots, signal, report, cast);
+    if (preferNeural) return await neural(shots, signal, report, cast, fitSpeech);
     signal.throwIfAborted();
     const pending = shots.filter(needsVoice);
     if (pending.length)

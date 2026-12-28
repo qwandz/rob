@@ -1,3 +1,4 @@
+import { Easing } from "@tweenjs/tween.js";
 import { wordStarts } from "./captions";
 import type { Shot } from "./script";
 
@@ -25,10 +26,16 @@ export function acting(shot: Shot, time: number) {
   );
   const hesitant = shot.soft || shot.mood === "Shy" || key >= 0;
   const look = pause > 0 ? starts[pause] - 0.29 : beat - 0.22;
-  const reaction = Math.min(shot.seconds - 0.18, beat + 0.32);
+  const startled = shot.expression === "Shock" || shot.pace === "quick";
+  const reaction = Math.min(shot.seconds - 0.18, beat + (startled ? 0.14 : 0.32));
+  // A second impulse on longer lines keeps the face alive between stresses.
+  const second = starts.find((v, i) => v > beat + 0.65 &&
+    (i === starts.length - 1 || /[!?.,]$/.test(words[i])));
+  const accent = second === undefined ? 0 : 0.48 * pulse(second, 0.12, 0.31);
+  const reply = pulse(reaction, startled ? 0.10 : 0.19, startled ? 0.35 : 0.52);
   return {
-    stress: pulse(beat + 0.08, 0.18, 0.33),
-    reply: shot.blocking?.solo === undefined ? pulse(reaction, 0.19, 0.52) : 0,
+    stress: Math.max(accent, pulse(beat + 0.08, startled ? 0.09 : 0.18, 0.33)),
+    reply: shot.blocking?.solo === undefined ? Easing.Sinusoidal.Out(reply) : 0,
     glance: hesitant || pause > 0 ? pulse(look, 0.23, 0.32) : 0,
     blink: hesitant || pause > 0 ? pulse(look - 0.06, 0.07, 0.115) : 0,
   };

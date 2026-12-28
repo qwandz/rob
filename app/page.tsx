@@ -814,7 +814,7 @@ export default function Studio() {
       setSaving(false);
     }
   }
-  async function autoRender(item: Draft) {
+  async function autoRender(item: Draft, fitSpeech = false) {
     const ctrl = (abort.current = new AbortController());
     setSaving(true);
     G(0);
@@ -841,6 +841,7 @@ export default function Studio() {
               stage,
               neural,
               item.film.voiceCast ?? voiceCast,
+              fitSpeech,
             )
           : 0;
       if (missing && neural) {
@@ -1066,7 +1067,7 @@ export default function Studio() {
         locationHint(text)
       )
         item.stage = { ...item.stage, set: undefined };
-      await autoRender(item);
+      await autoRender(item, plan.fitSpeech);
       return;
     }
     setSaving(true);

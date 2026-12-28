@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { placeScene, type Placement } from "./timeline";
 import { directScene, patterns, type Direction } from "./scene";
 import { places, placeLabel } from "./locations";
 import { blank, expressions, props, total, MAX_SHOTS, type Shot } from "./script";
@@ -14,14 +15,11 @@ export function SceneBuilder({ names, shots, index, sky, apply }: {
     pace: "Natural", prop: "letter",
   }));
   const pristine = JSON.stringify(shots) === JSON.stringify(blank().shots);
-  const [mode, choose] = useState(pristine ? "blank" : "insert");
+  const [mode, choose] = useState<Placement>(pristine ? "blank" : "after");
   const placement = mode === "blank" && !pristine ? "insert" : mode;
   const replace = placement === "replace";
   const scene = directScene(d);
-  const start = placement === "blank" ? 0 : replace ? index : index + 1;
-  const tail = placement === "blank" ? [] : shots.slice(index + 1);
-  if (tail.length) tail[0] = { ...tail[0], sceneStart: true };
-  const list = [...shots.slice(0, start), ...scene, ...tail];
+  const { next, start, list } = placeScene(shots, index, scene, placement);
   const over = list.length > MAX_SHOTS || total(list) > 60;
   const solo = d.pattern === "Discovery" || d.pattern === "Mishap";
   function select<K extends keyof Direction>(label: string, key: K, options: readonly Direction[K][],
@@ -47,17 +45,19 @@ export function SceneBuilder({ names, shots, index, sky, apply }: {
       </label>)}
       <strong>Shot list · {total(scene)}s</strong>
       {scene.map((s, i) => <div key={i}>
-        {i + 1}. {names[s.blocking!.actor] ?? "Both"} · {s.blocking!.action} · {s.camera} · {s.seconds}s
+        {i + 1}. {s.blocking!.actor === 2 ? "Both" : names[s.blocking!.actor]} · {s.blocking!.action} · {s.camera} · {s.seconds}s
       </div>)}
-      <label>Placement<select value={placement} onChange={e => choose(e.target.value)}>
+      <label>Placement<select value={placement} onChange={e => choose(e.target.value as Placement)}>
         {pristine && <option value="blank">Use as opening scene</option>}
+        <option value="after">After current scene · shot {next}</option>
         <option value="insert">After shot {index + 1}</option>
         <option value="replace">Replace shot {index + 1}</option>
       </select></label>
       <small aria-live="polite">Episode · {list.length}/{MAX_SHOTS} shots · {total(list)}/60s
         {over && " · Shorten the episode or remove shots first."}</small>
       <button className="primary" disabled={over} onClick={() => {
-        if (apply(list, start)) choose("insert");
+        if (replace && !confirm("Replace shot " + (index + 1) + " and its audio with this scene?")) return;
+        if (apply(list, start)) choose("after");
       }}>{replace ? "Replace shot with scene" : "Insert scene"}</button>
     </div>
   </details>;

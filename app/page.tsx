@@ -1,4 +1,6 @@
 "use client";
+import { SceneList } from "./roblox/cinema/scene-list";
+import { moveShot, removeShot } from "./roblox/cinema/timeline";
 import { SceneBuilder } from "./roblox/cinema/scene-builder";
 import { reaction, fitCut, withAction } from "./roblox/cinema/edit";
 import { expressions, moves } from "./roblox/cinema/script";
@@ -1626,9 +1628,7 @@ export default function Studio() {
                       const from = Number(data);
                       if (!Number.isInteger(from) || !shots[from] || from === i)
                         return;
-                      const list = shots.slice();
-                      list.splice(i, 0, list.splice(from, 1)[0]);
-                      arrange(list, i);
+                      arrange(moveShot(shots, from, i), i);
                     }}
                     aria-pressed={index === i}
                     onClick={() => {
@@ -1647,7 +1647,7 @@ export default function Studio() {
                       height={160}
                     />
                     <small>
-                      {String(i + 1).padStart(2, "0")} · {s.seconds}s ·{" "}
+                      {i === 0 || s.sceneStart ? "◆ " : ""}{String(i + 1).padStart(2, "0")} · {s.seconds}s ·{" "}
                       {s.speaker === "Text"
                         ? (s.blocking?.action ?? s.mood)
                         : f.names[s.speaker === "Right" ? 1 : 0]}
@@ -1874,6 +1874,9 @@ export default function Studio() {
                       </details>
                     )}
                     <h2>Shot {index + 1}</h2>
+                    <SceneList shots={shots} index={index} sky={f.sky}
+                      locked={saving || busy !== undefined} apply={arrange}
+                      select={i => { jump(total(shots.slice(0, i))); setAssetName(""); }} />
                     <SceneBuilder key={d.id + ":" + index} names={f.names} shots={shots}
                       index={index} sky={f.sky} apply={arrange} />
                     <label>
@@ -2245,12 +2248,12 @@ export default function Studio() {
                       Dialogue library
                     </button>
                     <div>
-                      <button onClick={() => insert(shot)}>Duplicate</button>
+                      <button onClick={() => insert({ ...shot, sceneStart: false })}>Duplicate</button>
                       <button
                         disabled={shots.length === 1}
                         onClick={() =>
                           arrange(
-                            shots.filter((_, i) => i !== index),
+                            removeShot(shots, index),
                             Math.min(index, shots.length - 2),
                           )
                         }
@@ -2262,10 +2265,7 @@ export default function Studio() {
                           key={n}
                           disabled={!shots[index + n]}
                           onClick={() => {
-                            const a = shots.slice();
-                            a.splice(index, 1);
-                            a.splice(index + n, 0, shot);
-                            arrange(a, index + n);
+                            arrange(moveShot(shots, index, index + n), index + n);
                           }}
                         >
                           {n < 0 ? "↑" : "↓"}

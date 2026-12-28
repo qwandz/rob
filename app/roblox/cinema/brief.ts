@@ -22,7 +22,7 @@ export function parseBrief(text: string, names: string[], current: Direction):
   }).toLowerCase();
   if (/["“”]/.test(stage) || lines.length > 2 || lines.some(s => s.length > 62))
     return { error: "Use up to two complete double-quoted lines, each 62 characters or fewer." };
-  const words = stage.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const words: string[] = stage.match(/[\p{L}\p{N}]+/gu) ?? [];
   const match = verbs.find(([, keys]) => keys.split(" ").some(k => words.includes(k)));
   if (!match) {
     const hint = dictionary.find(k => k.length >= 5 && words.some(w =>

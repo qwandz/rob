@@ -53,6 +53,7 @@ export function delivery(
   if (s.pace === "measured") return { voice, speed: 0.9, lead: 0.18 };
   if (s.pace === "quick") return { voice, speed: 1.12, lead: 0.035 };
   if (s.pace === "hesitant") return { voice, speed: 0.94, lead: 0.46 };
+  if (s.sceneStart) previous = undefined;
   const catchingBreath =
     previous?.blocking?.action === "cry" &&
     previous.blocking.actor === (s.speaker === "Left" ? 0 : 1);
@@ -73,6 +74,17 @@ export function delivery(
     (!s.soft && /!$/.test(s.line.trim())) || s.blocking?.action === "run";
   const hesitant = /…|\.{3}|—/.test(s.line);
   const reflective = answer && (tender || hesitant);
+  const startled = s.expression === "Shock" || s.blocking?.action === "startle";
+  const relieved = s.expression === "Relief" && !urgent;
+  const guarded = s.expression === "Concern" && !urgent;
+  // Let a reaction land before the actor speaks. Explicit delivery choices win.
+  if (!tender && !catchingBreath && !hesitant) {
+    if (startled) return { voice, speed: 1.04, lead: 0.21 };
+    if (guarded) return { voice, speed: 0.95, lead: answer ? 0.29 : 0.19 };
+    if (relieved) return { voice, speed: 0.97, lead: 0.22 };
+    if (s.expression === "Anger") return { voice, speed: 1.06, lead: 0.065 };
+    if (s.expression === "Joy") return { voice, speed: 1.04, lead: 0.085 };
+  }
   return {
     voice: cast[s.speaker === "Left" ? 0 : 1],
     speed: urgent ? 1.08 : tender ? 0.94 : hesitant ? 0.97 : 1,
@@ -267,7 +279,7 @@ async function neural(
         if (fitSpeech && duration > 0)
           windowSeconds = roomForTake(shots, s, duration, lead);
         if (duration <= windowSeconds) break;
-        tempo = Math.min(1.24, (tempo * (duration + 0.08)) / windowSeconds);
+        tempo = Math.min(s.soft || s.pace === "hesitant" || s.mood === "Shy" ? 1.02 : 1.15, (tempo * (duration + 0.08)) / windowSeconds);
       }
       if (!duration || duration > windowSeconds) continue;
       const delay = Math.min(lead, Math.max(0, windowSeconds - duration - 0.06));

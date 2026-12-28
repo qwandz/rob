@@ -163,7 +163,9 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     const edge = Math.min(length * 0.2, musicBed ? 0.045 : 0.004);
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(target, start + edge);
-    gain.gain.setValueAtTime(target, start + length - edge);
+    // End the score gently without pumping under speech.
+    const fadeOut = musicBed ? Math.min(0.65, length * 0.23) : edge;
+    gain.gain.setValueAtTime(target, start + length - fadeOut);
     gain.gain.linearRampToValueAtTime(0, start + length);
     if (musicBed) src.connect(gain);
     else {

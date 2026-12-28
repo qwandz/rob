@@ -24,29 +24,56 @@ export function voiceMatch(shot: Shot, library: Shot[]) {
     : shot;
 }
 export function scoreFor(text: string) {
-  if (/no music|without music|silent/i.test(text)) return null;
+  if (/\b(?:no music|without music|no soundtrack|silent|music off)\b/i.test(text)) return null;
   if (/scary|ghost|horror|creepy|haunt|suspense/i.test(text)) return "dread";
+  if (/\b(heartbreak|heartbroken|romance|romantic|love story|last online|bittersweet|afterglow)\b/i.test(text)) return "afterglow";
   if (/night|misses|sad|alone|goodbye|lost|loss|farewell/i.test(text))
     return "night";
   return "music";
 }
+export const scores = {
+  afterglow: "Afterglow · piano and guitar",
+  night: "Night · reflective",
+  dread: "Dread · suspense",
+  music: "Adventure · upbeat",
+};
+export type Score = keyof typeof scores;
+
+export function chooseScore(text: string, shots: Shot[]): Score | null {
+  const hint = scoreFor(text);
+  if (hint !== "music") return hint;
+  if (/\b(race|chase|party|celebrate|adventure|dance)\b/i.test(text)) return "music";
+  if (shots.some(s => s.mood === "Tears" || s.mood === "Memorial" || s.mood === "Shy" ||
+      s.blocking?.action === "hug" || /\b(love you|miss you|missed you)\b/i.test(s.line))) return "afterglow";
+  if (shots.some(s => s.blocking?.action === "startle")) return "dread";
+  return "music";
+}
+
 export async function soundtrack(
   text: string,
   previous: Song | undefined,
   signal: AbortSignal,
+  shots: Shot[] = [],
+  choice?: Score,
 ) {
-  const score = scoreFor(text);
+  const score = choice ?? chooseScore(text, shots);
   if (!score) return undefined;
-  if (previous && !previous.id.startsWith("studio-score-")) return previous;
+  if (!choice && previous && (!previous.id.startsWith("studio-score-") || previous.id === "studio-score-" + score)) return previous;
+  if (score === "afterglow") {
+    const res = await fetch("/audio/afterglow.mp3", { signal });
+    if (!res.ok) throw Error("Afterglow unavailable");
+    return { name: scores.afterglow, id: "studio-score-afterglow", file: await res.blob(), date: 0 };
+  }
   const ext = document
     .createElement("audio")
     .canPlayType('audio/mp4; codecs="mp4a.40.2"')
     ? "m4a"
     : "webm";
   const res = await fetch("/audio/" + score + "." + ext, { signal });
+  if (!res.ok && !choice) return soundtrack(text, undefined, signal, shots, "afterglow");
   if (!res.ok) throw Error("Soundtrack unavailable");
   return {
-    name: "Studio · " + score,
+    name: scores[score],
     id: "studio-score-" + score,
     file: await res.blob(),
     date: 0,

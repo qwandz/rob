@@ -54,10 +54,23 @@ copyFileSync(
 );
 // HeadTTS 2.0 resets its startup timeout to 10s when model bytes arrive.
 // Allow mobile WASM compilation to finish. ROB still enforces an overall timeout.
+// HeadTTS 2.0 starts connect() without awaiting it. Report rejected model
+// downloads immediately instead of leaving the editor waiting for the timeout.
+const worker = speechRoot + "/worker-tts.mjs";
+writeFileSync(worker, readFileSync(worker, "utf8").replace(
+  "    connect();",
+  '    connect().catch(() => eventHandler.postMessage({ type: "modelUnavailable" }));',
+));
 const client = speechRoot + "/headtts.mjs";
 writeFileSync(
   client,
   readFileSync(client, "utf8")
+    .replace("this.ww.onmessage = (ev) => {", `this.ww.onmessage = (ev) => {
+              if (ev.data?.type === "modelUnavailable") {
+                clearTimeout(timeout);
+                reject(new Error("Voice model unavailable"));
+                return;
+              }` )
     .replace(
       "setTimeout(rejectedTimeout, 10000)",
       "setTimeout(rejectedTimeout, 120000)",

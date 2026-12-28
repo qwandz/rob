@@ -23,7 +23,8 @@ import {
   voices,
   type CastVoices,
 } from "./roblox/cinema/voices";
-import { soundtrack, voiceMatch } from "./roblox/cinema/autocut";
+import { shortReview } from "./roblox/cinema/short-review";
+import { soundtrack, voiceMatch, scores, type Score } from "./roblox/cinema/autocut";
 import { quiet } from "./roblox/cinema/story";
 import { Finished, Prompt } from "./roblox/cinema/prompt";
 import { lighting, type Outline } from "./roblox/cinema/outline";
@@ -820,6 +821,36 @@ export default function Studio() {
     }catch(e){M(ctrl.signal.aborted?"Preview cancelled.":"Preview failed. "+String(e));}
     finally{G(undefined);}
   }
+  async function prepareSound(choice?: Score, voicesToo = false) {
+    stop();
+    const ctrl = (abort.current = new AbortController());
+    setSaving(true);
+    G(0);
+    try {
+      stage("Choosing music…");
+      const song = voicesToo && d.song ? d.song :
+        await soundtrack(voicesToo ? d.prompt || "" : "", undefined, ctrl.signal, shots, choice);
+      ctrl.signal.throwIfAborted();
+      const level = song && !d.song && d.level === 18 ? 55 : d.level;
+      if (!voicesToo) {
+        change({ song, level });
+        M("Music ready. Play the scene to hear the mix.");
+        return;
+      }
+      const copy = shots.map(s => ({ ...s }));
+      const missing = await voiceShots(copy, ctrl.signal, stage, true, voiceCast, true);
+      ctrl.signal.throwIfAborted();
+      change({ song, level, film: { ...f, shots: copy, voiceCast } });
+      M(missing ? missing + " lines still need a voice. Completed takes kept. Retry in Audio." :
+        "Mix ready. Preview the timing and save your episode.");
+    } catch (error) {
+      M(ctrl.signal.aborted ? "Sound cancelled." : "Could not prepare sound. " + String(error));
+    } finally {
+      stage("");
+      G(undefined);
+      setSaving(false);
+    }
+  }
   async function dub(single = false) {
     const ctrl = (abort.current = new AbortController());
     stop();
@@ -873,7 +904,7 @@ export default function Studio() {
       stage("Preparing your scenes…");
       await checkpoint();
       ctrl.signal.throwIfAborted();
-      let missing =
+      const missing =
         item.reference || !quiet.test(item.prompt || "")
           ? await voiceShots(
               item.film.shots,
@@ -884,13 +915,8 @@ export default function Studio() {
               fitSpeech,
             )
           : 0;
-      if (missing && neural) {
-        ctrl.signal.throwIfAborted();
-        missing = await voiceShots(item.film.shots, ctrl.signal, stage, false);
-      }
       stage("Adding sound…");
-      const storyDelivery=item.film.shots.some(s=>s.storyCut);
-      item.song = storyDelivery ? undefined : await soundtrack(item.prompt!, item.song, ctrl.signal);
+      item.song = await soundtrack(item.prompt || "", item.song, ctrl.signal, item.film.shots);
       ctrl.signal.throwIfAborted();
       saved = await checkpoint();
       const noSpeech =
@@ -898,29 +924,17 @@ export default function Studio() {
         !quiet.test(item.prompt || "") &&
         !/^\s*caption:/im.test(item.prompt || "") &&
         !item.film.shots.some((s) => s.voice || s.sample !== undefined);
-      if (storyDelivery && (missing || noSpeech)) {
-        // Keep the whole cast consistent if local voice synthesis is unavailable.
-        for(const shot of item.film.shots){
-          delete shot.voice;delete shot.sample;delete shot.cues;delete shot.wordTimes;
-        }
-        saved=await checkpoint();
-      }
-      if (!storyDelivery && (missing || noSpeech) && saved && guided && !linkMode) {
-        M(missing ? "Voice recording failed. Check your connection and tap Create video to retry. The draft is in Series." :
-          "Add one spoken line or include “no dialogue” in your idea, then try again.");
-        return;
-      }
-      if (!storyDelivery && (missing || noSpeech)) {
+      if (missing || noSpeech) {
         D(item);
         B(!saved);
         H(0);
-        setInspector("Shot");
+        setInspector(missing ? "Audio" : "Shot");
         go("Edit");
         M(
           noSpeech && !missing
             ? "This plan has no spoken lines. Add dialogue or choose Auto before exporting."
             : missing +
-                " lines could not be voiced. Retry in Scenes or choose Compact. Export paused.",
+                " lines could not be voiced. Existing takes kept. Retry in Audio or record in Scenes. Export paused.",
         );
         return;
       }
@@ -947,7 +961,7 @@ export default function Studio() {
       go("Preview");
       M(
         saved && stored
-          ? storyDelivery && (missing || noSpeech) ? "Saved with captions and effects only. No voice track." : "Draft and video saved in this browser."
+          ? "Draft and video saved in this browser."
           : "Storage incomplete. Download the video before leaving.",
       );
     } catch (e) {
@@ -1801,6 +1815,15 @@ export default function Studio() {
                 {inspector === "Review" && (
                   <div className="checklist">
                     <h2>{d.title}</h2>
+                    <h3>Shorts review</h3>
+                    {shortReview(shots).map(note =>
+                      <button key={note.text} onClick={() => {
+                        jump(total(shots.slice(0, note.index)));
+                        setInspector("Shot");
+                      }}>Shot {note.index + 1} · {note.text}</button>)}
+                    <button onClick={() => setInspector("Audio")}>
+                      {d.song?.name || "Add music"} · {shots.filter(needsVoice).length} lines need voices
+                    </button>
                     <CaptionChoice
                       value={f.captionStyle}
                       change={(captionStyle) => update({ captionStyle })}
@@ -2458,6 +2481,18 @@ export default function Studio() {
                 {inspector === "Audio" && (
                   <>
                     <h2>Sound mix</h2>
+                    <button className="primary" disabled={saving || busy !== undefined}
+                      onClick={() => void prepareSound(undefined, true)}>
+                      Add music & voice missing lines
+                    </button>
+                    <p>Uses Kokoro and keeps your recordings and selected track. Shots may lengthen for natural speech. First use downloads the voice model.</p>
+                    <details>
+                      <summary>Studio soundtracks</summary>
+                      {(Object.keys(scores) as Score[]).map(id =>
+                        <button key={id} disabled={saving || busy !== undefined}
+                          aria-pressed={d.song?.id === "studio-score-" + id}
+                          onClick={() => void prepareSound(id)}>{scores[id]}</button>)}
+                    </details>
                     <button onClick={() => go("Music")}>
                       {d.song?.name || "Choose music"}
                     </button>

@@ -1,4 +1,5 @@
 "use client";
+import { TrendsPanel } from "./roblox/cinema/trends-panel";
 import { FormatPicker } from "./roblox/cinema/format-picker";
 import { SceneList } from "./roblox/cinema/scene-list";
 import { moveShot, removeShot } from "./roblox/cinema/timeline";
@@ -2896,6 +2897,10 @@ export default function Studio() {
                         />
                       )}
                     </div>
+                  )}
+                  {guided && !linkMode && (
+                    <TrendsPanel disabled={!ready || saving}
+                      start={(plan, brief, edit) => void begin(plan, brief, undefined, edit ? "edit" : "video")} />
                   )}
                   {guided && !linkMode && (
                     <FormatPicker disabled={!ready || saving}

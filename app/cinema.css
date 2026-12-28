@@ -1593,3 +1593,19 @@ body:has(.lo) .club {
 .lo.creation .format-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 8px; margin: 12px 0; }
 .lo.creation .format-grid button { white-space: normal; height: auto; min-height: 46px; line-height: 1.35; padding: 10px; }
 .lo.creation .format-grid button[aria-pressed="true"] { background: #5030bb; border-color: #b9aaff; color: white; }
+
+.lo.creation .trend-panel { border-color: #29d9ca; background: #111932; }
+.lo.creation .trend-panel > summary { color: #74ffe2; }
+.lo.creation .trend-panel article { padding: 16px; margin-top: 14px; background: #23234b; border-radius: 16px; overflow-wrap: anywhere; }
+.lo.creation .trend-panel article h3 { margin: 5px 0; color: white; font-size: 21px; }
+.lo.creation .trend-panel article > small { color: #d5caff; }
+.lo.creation .trend-panel article summary { padding: 12px 0 2px; line-height: 1.4; }
+.lo.creation .trend-source { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; background: #12142a; padding: 12px; border-radius: 12px; }
+.lo.creation .trend-source a { color: #78eefa; text-decoration: underline; }
+.lo.creation .trend-source strong { font-size: 19px; color: #99ffbc; }
+.lo.creation .trend-source small { flex-basis: 100%; color: #d2d4ec; }
+
+.lo.creation .trend-panel > .format-grid { grid-template-columns: 1fr 1.3fr 1fr; }
+.lo.creation .trend-panel > .format-grid button { min-width: 0; padding: 7px 3px; font-size: 13px; }
+.lo.creation .trend-source { margin-top: 12px; }
+.lo.creation .trend-source small { line-height: 1.6; }

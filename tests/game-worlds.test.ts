@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { course, levels, round, gameBrief } from "../app/roblox/cinema/worlds";
+import { gemScore, course, levels, round, gameBrief } from "../app/roblox/cinema/worlds";
 import { filmSchema } from "../app/roblox/cinema/script";
 const names = ["Mia","Eli"];
 test("each world works with the cast without a selection screen", () => {
-  assert.equal(new Set(levels.map(l=>l.id)).size,13);
+  assert.equal(new Set(levels.map(l=>l.id)).size,14);
   for(const level of levels) {
     assert.equal(gameBrief(level.name,names)?.level.id,level.id);
     const episode=round(level);
@@ -27,4 +27,11 @@ test("each landing agrees with the next takeoff",()=>{
     assert.deepEqual(course(i,1),course(i+1,0));
     assert.ok(course(i,.47).lift>2);
   }
+});
+test("gem pickups alternate and both land together on the last pad",()=>{
+  for(let i=0;i<5;i++){
+    assert.equal(gemScore(i,.71).total,i);
+    assert.deepEqual(gemScore(i,.72),gemScore(i+1,0));
+  }
+  assert.deepEqual(gemScore(5,1),{left:3,right:3,total:6});
 });

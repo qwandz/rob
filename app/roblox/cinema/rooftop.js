@@ -1,5 +1,5 @@
 import { playground } from "./playground";
-import { course, levels } from "./worlds";
+import { course, levels, gemScore } from "./worlds";
 import { buildSet } from "./sets";
 import { acting } from "./acting";
 import { captions } from "./captions";
@@ -622,7 +622,8 @@ export function rooftopScene(canvas, hd, models) {
     const level = levels.find(l=>l.id===shot.world);
     const step = shot.roundStep;
     const activeRound = level && step !== undefined;
-    const route = activeRound && (level.id==="tower" || level.id==="lava") ? course(step,u) : null;
+    const gems=activeRound && level.id==="gems";
+    const route = activeRound && (gems || level.id==="tower" || level.id==="lava") ? course(step,u) : null;
     const lava=level?.id==="lava";
     const place = level?.id ?? shot.place ?? film.sky;
     const school = place === "School",
@@ -902,11 +903,19 @@ export function rooftopScene(canvas, hd, models) {
       a.body.rotation.x += 0.095 * angry - 0.12 * shock;
       if(route){
         const race = step+u;
-        const lead = (lava ? .94 : .63)*sin(race*pi*.8)*(1-E(race,4.52,4.8));
+        const lead = gems ? (step<4 ? (step%2?-1:1)*.76*sin(pi*u) : 0) : (lava ? .94 : .63)*sin(race*pi*.8)*(1-E(race,4.52,4.8));
         a.root.position.z=route.z+s*lead;
         a.root.position.x+=s*(.38+.18*sin(race*pi))*(1-E(race,4.7,5.1));
         a.root.position.y=route.y+route.lift+Math.abs(dance)*.1;
         a.root.rotation.y=step===5 ? Math.PI*(1-E(u,0,.32)) - s*.22 : Math.PI;
+        if(gems && step<5){
+          const reaching = step===4 || step%2===i;
+          const catchPose=E(u,.41,.65)*(1-E(u,.72,.88));
+          a.body.rotation.x+=reaching?.32*catchPose:.1*jump;
+          a.neck.rotation.y+=reaching?0:s*.65*jump;
+          if(reaching) a.body.rotation.z+=s*.23*catchPose;
+          if(step===4) a.root.rotation.y+=s*2*pi*E(u,.14,.76);
+        }
         if(lava && step<5){
           const air=route.lift/2.4;
           a.body.rotation.x+=.27*air;
@@ -1096,6 +1105,8 @@ export function rooftopScene(canvas, hd, models) {
         if(route && step<5) {
           const air=route.lift/2.4;
           a.arms[j].rotation.x+=q*.58*sin(u*2*pi);
+          if(gems && (step===4 || i===step%2))
+            a.arms[j].rotation.x-=1.5*E(u,.42,.62)*(1-E(u,.73,.91));
           a.arms[j].rotation.z+=q*1.18*air;
         }
         a.legs[j].position.y = 1.21 - 0.84 * down;
@@ -1404,6 +1415,11 @@ export function rooftopScene(canvas, hd, models) {
       const h=y+2+lift*.53+.23*landing;
       const target=[0,h,z-.95];
       if(step===5) cam([1.6-2.6*push,h+1.6,z+10.6-2.45*push],[0,h+.2,z],56);
+      else if(gems && step<4){
+        const side=step%2 ? 1 : -1;
+        cam([side*(2.8-2.4*push),h+6.9,z+10.6],[side*.45,h,z-1.65],56,.035*side*sin(pi*u));
+      }
+      else if(gems && step===4) cam([0,h+8.6-4*push,z+10.5],[0,h,z-1.3],56);
       else if(lava && step===4 && u>.28 && u<.81)
         cam([-1.3,h+1.4,z-11.2],[0,h+.22,z],54,-.045*sin(pi*u));
       else if(step===2) cam([4.4,h+6,z+10],target,57,-.05*sin(pi*u));
@@ -1530,11 +1546,39 @@ export function rooftopScene(canvas, hd, models) {
         ctx.fillStyle="rgba(13,17,42,.86)";
         ctx.beginPath();ctx.roundRect(67,53,226,44,12);ctx.fill();
         ctx.fillStyle=win?"#64ffbf":"#ffffff";
+        if(gems){
+          const score=gemScore(step,u);
+          ctx.fillText(win?level.win:step===4?"DOUBLE CATCH":"GEMS   "+score.total+" / 6",180,68,180);
+          for(const side of [-1,1]){
+            const count=side<0?score.left:score.right;
+            const color=side<0?"#ff77c4":"#53faff";
+            for(let j=0;j<3;j++){
+              ctx.save();
+              ctx.translate(180+side*(14+22*j),85);
+              ctx.rotate(Math.PI/4);
+              ctx.fillStyle=j<count?color:"#555a70";
+              ctx.fillRect(-4,-4,8,8);
+              ctx.restore();
+            }
+          }
+          if(!win && u>=.72){
+            ctx.save();
+            const f=(u-.72)/.28;
+            ctx.globalAlpha=1-f*f;
+            ctx.font="900 26px StudioNunito, Arial, sans-serif";
+            ctx.fillStyle="#fff483";
+            const x=step===4?180:step%2?238:122;
+            ctx.strokeText(step===4?"+2":"+1",x,172-37*f);
+            ctx.fillText(step===4?"+2":"+1",x,172-37*f);
+            ctx.restore();
+          }
+        }else{
         ctx.fillText(win?level.win:level.goal,180,69,204);
         const done=route ? route.landed : Math.min(step+u,5);
         for(let j=0;j<5;j++){
           ctx.fillStyle=j<Math.floor(done)?"#63ffbe":"#555a70";
           ctx.fillRect(89+j*37,84,33,5);
+        }
         }
       }
       ctx.restore();

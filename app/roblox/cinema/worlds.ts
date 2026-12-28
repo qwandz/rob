@@ -1,11 +1,12 @@
 import type { Outline } from "./outline";
 import type { Shot } from "./script";
 
-export const maps = ["lava","tower","camp","garden","town","pet","hotel","dock","island","runway","factory","mystery","arena"] as const;
+export const maps = ["gems","lava","tower","camp","garden","town","pet","hotel","dock","island","runway","factory","mystery","arena"] as const;
 type MapId = typeof maps[number];
 type Action = NonNullable<Shot["blocking"]>["action"];
 type Level = { id: MapId; name: string; match: RegExp; title: string; goal: string; win: string; calls: [string,string]; moves: Action[] };
 export const levels: Level[] = [
+  {id:"gems",name:"Gem Rush",match:/\b(?:gem rush|gems?|crystal chase|diamond dash)\b/i,title:"One Each, Then Both",goal:"GRAB SIX GEMS",win:"PERFECT PAIR",calls:["Take turns!","Both at once!"],moves:["jump","jump","jump","jump","jump","dance"]},
   {id:"lava",name:"Lava Rush",match:/\b(?:lava|volcano|meltdown)\b/i,title:"The Last Platform",goal:"OUTRUN THE LAVA",win:"BOTH SURVIVED",calls:["The floor’s gone!","We made it!"],moves:["jump","jump","jump","jump","jump","dance"]},
   {id:"tower",name:"Sky Sprint",match:/\b(?:obby|parkour|tower of hell|tower race|sky sprint)\b/i,title:"No Respawns",goal:"REACH THE GATE",win:"DUO FINISH",calls:["No checkpoints!","Photo finish!"],moves:["jump","jump","jump","jump","jump","dance"]},
   {id:"camp",name:"Ember Woods",match:/\b(?:99 nights(?: in the forest)?|campfire|ember woods|forest survival)\b/i,title:"One Last Ember",goal:"SAVE THE FIRE",win:"DAWN • BOTH ALIVE",calls:["Last ember!","It caught!"],moves:["point","startle","kneel","wave","stand","hug"]},
@@ -29,6 +30,7 @@ export function levelFor(text: string) {
 type Six = [number,number,number,number,number,number];
 type Cut = { ticks: Six; actors: Six; payoff: number };
 const cuts: Record<MapId,Cut> = {
+  gems:    {ticks:[16,13,12,11,21,17],actors:[2,2,2,2,2,2],payoff:4},
   lava:    {ticks:[15,13,12,11,20,19],actors:[2,2,2,2,2,2],payoff:5},
   tower:   {ticks:[17,13,11,11,17,21],actors:[2,2,2,2,2,2],payoff:5},
   camp:    {ticks:[17,11,14,17,16,15],actors:[0,1,0,1,0,2],payoff:4},
@@ -65,6 +67,14 @@ export function round(level: Level, silent = false): Outline {
   });
   return {title:level.title,shots,fitSpeech:true};
 }
+// Each runner collects twice before the simultaneous final pickup.
+export function gemScore(step:number,u:number){
+  const collected = Math.min(5,step+Number(u>=.72));
+  const left = Math.ceil(collected/2);
+  const right = Math.floor(collected/2)+Number(collected===5);
+  return {left,right,total:left+right};
+}
+
 export function course(step: number, u: number) {
   const p = Math.min(1,Math.max(0,(u-0.14)/0.66));
   const distance = Math.min(5,step+p);

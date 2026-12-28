@@ -313,6 +313,14 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
     }
     if (step === undefined) continue;
     switch(world) {
+      case "gems":
+        if(step<5){
+          for(const pan of step===4?[-.72,.72]:[step%2?.62:-.62]){
+            burst(.72,.18,1940,590,.22,.17,pan);
+            burst(.74,.24,3100,1500,.58,.08,pan,0,true);
+          }
+        }else burst(.12,.42,740,86,.85,.12,0,0,true);
+        break;
       case "lava":
         if(step<5){
           burst(.18,.47,180,38,.63,.22,-.46,.4);

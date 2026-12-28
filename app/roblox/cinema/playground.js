@@ -33,10 +33,30 @@ export function playground(id, root, box, group, orb) {
     b(color,0,5.7,z,6.5,.5,.6);
   }
   const lava=id==="lava";
-  if(id==="tower" || lava){
+  const gems=id==="gems";
+  if(id==="tower" || lava || gems){
     for(let i=0;i<=5;i++){
       const y=i*.7,z=-8*i;
       const pad=group(root,0,y,z);
+      if(gems && i>0){
+        for(const side of (i===5 ? sides : [i%2?-1:1])){
+          const x=side*1.58, tint=side<0?"!ff45ae":"!38eaff";
+          const jewel=group(root,x,y+2.25,z+.6);
+          box(jewel,tint,0,0,0,.86,.86,.86,0,Math.PI/4);
+          box(jewel,"!fff6b5",0,0,.44,.42,.42,.05,0,Math.PI/4);
+          box(jewel,"!ffffff",0,.95,0,.09,.45,.09);
+          box(jewel,"!ffffff",0,.95,0,.4,.08,.08);
+          box(pad,tint,x,.028,0,2.4,.04,3.8);
+          burst(i-.28,x,y+2.3,z+.75,tint,.43,1.7,12);
+          anim.push(p=>{
+            const until=i-.28-p;
+            jewel.visible=until>0;
+            jewel.position.y=y+2.42+.15*Math.sin(p*8+i);
+            jewel.rotation.y=Math.sin(p*5+i)*1.16;
+            jewel.scale.setScalar(.38+.62*clamp(until*10));
+          });
+        }
+      }
       box(pad,lava?"372444":blocks[i],0,-.63,0,7.6,1.24,5);
       box(pad,lava?"!ffb527":neon[i],0,-.14,0,7.72,.18,5.12);
       if(lava && i<5){
@@ -76,12 +96,21 @@ export function playground(id, root, box, group, orb) {
       const wave=b("!cafff3",0,y+.74,z-8,7.32,.04,.35);
       anim.push(p=>{
         const t=p-i;
-        laser.visible=core.visible=!lava;
+        laser.visible=core.visible=!lava&&!gems;
         laser.position.y=core.position.y=y+1.15+.68*Math.cos((t-.47)*6.28);
         const sweep=clamp((t-.8)/.26);
         wave.visible=sweep>0&&sweep<1;
         wave.position.z=z-5.6-4.8*sweep;
       });
+    }
+    if(gems){
+      for(const s of sides){
+        burst(5.08,s*2.5,7,-41, s<0?"!ff56ae":"!48ffff",.9,3.6,18);
+        for(let i=0;i<5;i++){
+          const rail=b(s<0?"!ff56ae":"!48ffff",s*4.2,.7*i,-8*i-4,.095,.105,7.8);
+          anim.push(p=>rail.position.y=.7*i+.55+.32*Math.sin(6*p-i));
+        }
+      }
     }
     burst(4.79,0,5,-41.3,null,1.17,4.3,22);
     for(const s of sides)b("!62ffbf",s*3.3,6.6,-42,.4,6.3,.5);

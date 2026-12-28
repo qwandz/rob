@@ -161,8 +161,9 @@ export function Prompt({
   return (
     <div className="briefbox">
       <label>
-        What happens in this episode?
+        What happens next?
         <textarea
+          rows={6}
           disabled={busy}
           maxLength={1200}
           value={text}
@@ -176,133 +177,11 @@ export function Prompt({
           }
         />
       </label>
-      <label>
-        Direction
-        <select
-          value={mode}
-          onChange={(e) => setMode(e.target.value)}
-          disabled={busy}
-        >
-          <option value="auto">Auto · free on this device</option>
-          {gpu && <option value="web">Qwen · WebGPU · large download</option>}
-          <option value="director">ChatGPT · import a director plan</option>
-          <option value="local">Local directions · follow my beats</option>
-          {["available", "downloadable", "downloading"].includes(available) && (
-            <option value="device">
-              Browser AI {available !== "available" ? "· large download" : ""}
-            </option>
-          )}
-          {enabled && (
-            <option value="cloud">Gemini · paid API usage possible</option>
-          )}
-        </select>
-      </label>
-      {mode === "director" ? (
-        <div>
-          <p>
-            Write your idea above. Copy the brief into ChatGPT, then paste the
-            reply here. The brief includes your idea, cast names and formatting
-            instructions. No automatic account connection.
-          </p>
-          <button
-            type="button"
-            disabled={!text.trim() || busy}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(request);
-                mark(true);
-              } catch {
-                show(true);
-              }
-            }}
-          >
-            {copied ? "Brief copied ✓" : "Copy director brief"}
-          </button>
-          {manual && (
-            <textarea
-              aria-label="Director brief"
-              readOnly
-              onFocus={(e) => e.target.select()}
-              value={request}
-            />
-          )}
-          <label>
-            ChatGPT reply
-            <textarea
-              value={raw}
-              maxLength={48000}
-              placeholder="Paste the episode JSON here"
-              disabled={busy}
-              onChange={(e) => {
-                paste(e.target.value);
-                fail("");
-              }}
-            />
-          </label>
-          {problem && <p role="alert">{problem}</p>}
-          {imported && (
-            <details open>
-              <summary>
-                {imported.title} · {imported.shots.length} shots ·{" "}
-                {Number(
-                  imported.shots.reduce((t, s) => t + s.seconds, 0).toFixed(2),
-                )}
-                s
-              </summary>
-              <p>
-                {(imported.design?.names ?? names).join(" & ")}
-                {imported.design ? " · New cast for this episode" : ""}
-              </p>
-              <ol>
-                {imported.shots.map((s, i) => (
-                  <li key={i}>
-                    {s.place} ·{" "}
-                    {(imported?.design?.names ?? names)[s.blocking?.actor ?? 0]}{" "}
-                    · {s.blocking?.action} {s.blocking?.prop}{" "}
-                    {s.line && (
-                      <strong>
-                        {s.speaker === "Text"
-                          ? "Caption"
-                          : (imported?.design?.names ?? names)[
-                              Number(s.speaker === "Right")
-                            ]}{" "}
-                        — {s.line}
-                      </strong>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          )}
-        </div>
-      ) : (
-        <p>
-          {mode === "web"
-            ? "Create video downloads around 1 GB on first use. Needs a capable GPU and several GB of free memory. Writing runs locally."
-            : mode === "auto" && available !== "available"
-              ? "Offline story beats for mysteries, escapes, school, love and loss. Use Local directions for an exact sequence."
-              : mode === "cloud"
-                ? "Sends this brief and cast names to Gemini."
-                : mode === "device" ||
-                    (mode === "auto" && available === "available")
-                  ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
-                  : "Local directions follow your cast and locations. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
-        </p>
-      )}
-      {(mode === "local" || mode === "auto") && (
-        <details>
-          <summary>Change locations during an episode</summary>
-          <p>
-            Put [School], [Forest], [Sunset] or [Midnight] on its own line. Each
-            location stays until the next heading.
-          </p>
-          <pre style={{ whiteSpace: "pre-wrap" }}>{`[School]
-${names[0]} finds a letter.
-${names[0]} whispers, “You kept it?”
-[Forest]
-${names[1]} nods.
-${names[1]} says, “Every word.”`}</pre>
-        </details>
+      {mode === "auto" && (
+        <small>
+          Voices, music and captions included. Use Wi-Fi the first time for the
+          voice download.
+        </small>
       )}
       <button
         className="primary"
@@ -327,14 +206,155 @@ ${names[1]} says, “Every word.”`}</pre>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <details>
-        <summary>Prompt tips</summary>
-        <p>
-          Up to {MAX_SHOTS} shots and 60 seconds. Write one beat per sentence.
-          Name the actor or say “both”. Include a duration or put exact lines in
-          double quotes. For a script, use one line per speaker starting with
-          their name and a colon.
-        </p>
+      <details className="episode-tools">
+        <summary>
+          {mode === "auto" ? "Writing tools" : "Writing tools · " + mode}
+        </summary>
+        <label>
+          Direction
+          <select
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+            disabled={busy}
+          >
+            <option value="auto">Auto · free on this device</option>
+            {gpu && <option value="web">Qwen · WebGPU · large download</option>}
+            <option value="director">ChatGPT · import a director plan</option>
+            <option value="local">Local directions · follow my beats</option>
+            {["available", "downloadable", "downloading"].includes(
+              available,
+            ) && (
+              <option value="device">
+                Browser AI {available !== "available" ? "· large download" : ""}
+              </option>
+            )}
+            {enabled && (
+              <option value="cloud">Gemini · paid API usage possible</option>
+            )}
+          </select>
+        </label>
+        {mode === "director" ? (
+          <div>
+            <p>
+              Write your idea above. Copy the brief into ChatGPT, then paste the
+              reply here. The brief includes your idea, cast names and
+              formatting instructions. No automatic account connection.
+            </p>
+            <button
+              type="button"
+              disabled={!text.trim() || busy}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(request);
+                  mark(true);
+                } catch {
+                  show(true);
+                }
+              }}
+            >
+              {copied ? "Brief copied ✓" : "Copy director brief"}
+            </button>
+            {manual && (
+              <textarea
+                aria-label="Director brief"
+                readOnly
+                onFocus={(e) => e.target.select()}
+                value={request}
+              />
+            )}
+            <label>
+              ChatGPT reply
+              <textarea
+                value={raw}
+                maxLength={48000}
+                placeholder="Paste the episode JSON here"
+                disabled={busy}
+                onChange={(e) => {
+                  paste(e.target.value);
+                  fail("");
+                }}
+              />
+            </label>
+            {problem && <p role="alert">{problem}</p>}
+            {imported && (
+              <details open>
+                <summary>
+                  {imported.title} · {imported.shots.length} shots ·{" "}
+                  {Number(
+                    imported.shots
+                      .reduce((t, s) => t + s.seconds, 0)
+                      .toFixed(2),
+                  )}
+                  s
+                </summary>
+                <p>
+                  {(imported.design?.names ?? names).join(" & ")}
+                  {imported.design ? " · New cast for this episode" : ""}
+                </p>
+                <ol>
+                  {imported.shots.map((s, i) => (
+                    <li key={i}>
+                      {s.place} ·{" "}
+                      {
+                        (imported?.design?.names ?? names)[
+                          s.blocking?.actor ?? 0
+                        ]
+                      }{" "}
+                      · {s.blocking?.action} {s.blocking?.prop}{" "}
+                      {s.line && (
+                        <strong>
+                          {s.speaker === "Text"
+                            ? "Caption"
+                            : (imported?.design?.names ?? names)[
+                                Number(s.speaker === "Right")
+                              ]}{" "}
+                          — {s.line}
+                        </strong>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </details>
+            )}
+          </div>
+        ) : (
+          <p>
+            {mode === "web"
+              ? "Create video downloads around 1 GB on first use. Needs a capable GPU and several GB of free memory. Writing runs locally."
+              : mode === "auto" && available !== "available"
+                ? "Offline story beats for mysteries, escapes, school, love and loss. Use Local directions for an exact sequence."
+                : mode === "cloud"
+                  ? "Sends this brief and cast names to Gemini."
+                  : mode === "device" ||
+                      (mode === "auto" && available === "available")
+                    ? "On-device writing expands ideas into dialogue and action. Auto preserves scripted lines."
+                    : "Local directions follow your cast and locations. Try finding a key, passing a letter or dropping a phone. Unrecognised events stay captioned."}
+          </p>
+        )}
+        {(mode === "local" || mode === "auto") && (
+          <details>
+            <summary>Change locations during an episode</summary>
+            <p>
+              Put [School], [Forest], [Sunset] or [Midnight] on its own line.
+              Each location stays until the next heading.
+            </p>
+            <pre style={{ whiteSpace: "pre-wrap" }}>{`[School]
+${names[0]} finds a letter.
+${names[0]} whispers, “You kept it?”
+[Forest]
+${names[1]} nods.
+${names[1]} says, “Every word.”`}</pre>
+          </details>
+        )}
+        <details>
+          <summary>Prompt tips</summary>
+          <p>
+            Up to {MAX_SHOTS} shots and 60 seconds. Write one beat per sentence.
+            Name the actor or say “both”. Include a duration or put exact lines
+            in double quotes. For a script, use one line per speaker starting
+            with their name and a colon.
+          </p>
+        </details>
       </details>
     </div>
   );

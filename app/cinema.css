@@ -1496,3 +1496,32 @@ body:has(.lo) .club {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.lo .new-episode .briefbox > .primary {
+  width: 100%;
+  min-height: 54px;
+  font-size: 18px;
+}
+.lo .new-episode .briefbox > label:first-child {
+  font-size: 20px;
+}
+.lo .new-episode .briefbox > label:first-child textarea {
+  min-height: 165px;
+  line-height: 1.5;
+  padding: 16px;
+  font-size: 17px;
+  font-weight: 500;
+}
+.lo .briefbox small {
+  color: #bac2d8;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.lo .episode-tools > summary {
+  cursor: pointer;
+  padding: 10px 0;
+  color: #bac2d8;
+  font-size: 14px;
+}
+.lo .new-episode .briefbox {
+  margin-top: 0;
+}

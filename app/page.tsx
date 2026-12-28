@@ -347,7 +347,7 @@ export default function Studio() {
     saved: boolean;
   }>();
   const [linkMode, link] = useState(false);
-  const [guided, guide] = useState(false);
+  const [guided, guide] = useState(true);
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
     [videos, V] = useState<Video[]>([]),
@@ -359,11 +359,8 @@ export default function Studio() {
     [time, H] = useState(0),
     [playing, P] = useState(false),
     [voiceStage, stage] = useState(""),
-    [speak, setSpeak] = useState(true),
-    [captionStyle, setCaptionStyle] = useState<Film["captionStyle"]>("pulse"),
     [voiceCast, setVoiceCast] = useState<CastVoices>(defaults),
     [neural, setNeural] = useState(true),
-    [fullHD, chooseHD] = useState(false),
     [busy, G] = useState<number>(),
     [audio, A] = useState<Awaited<ReturnType<typeof mix>>>(),
     [brief, J] = useState(""),
@@ -836,8 +833,8 @@ export default function Studio() {
     try {
       await checkpoint();
       ctrl.signal.throwIfAborted();
-      const missing =
-        speak && (item.reference || !quiet.test(item.prompt || ""))
+      let missing =
+        item.reference || !quiet.test(item.prompt || "")
           ? await voiceShots(
               item.film.shots,
               ctrl.signal,
@@ -846,11 +843,14 @@ export default function Studio() {
               item.film.voiceCast ?? voiceCast,
             )
           : 0;
+      if (missing && neural) {
+        ctrl.signal.throwIfAborted();
+        missing = await voiceShots(item.film.shots, ctrl.signal, stage, false);
+      }
       item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
       saved = await checkpoint();
       const noSpeech =
-        speak &&
         !item.reference &&
         !quiet.test(item.prompt || "") &&
         !/^\s*caption:/im.test(item.prompt || "") &&
@@ -972,6 +972,12 @@ export default function Studio() {
     selectSeries(seriesName);
     link(false);
     guide(true);
+
+    setNeural(true);
+    setVoiceCast(
+      films.find((x) => x.series === seriesName)?.film.voiceCast ?? defaults,
+    );
+
     setEpisodeName("");
     setSource(films.some((x) => x.series === seriesName) ? "reuse" : "blank");
     go("New episode");
@@ -1010,7 +1016,7 @@ export default function Studio() {
     resetHistory();
     const item = createDraft(
       uid(),
-      episodeName.trim() || plan?.title || "",
+      (plan ? plan.title : episodeName.trim()) || "New episode",
       selectedSeries,
       Date.now(),
       plan ? (previous ? "reuse" : "blank") : source,
@@ -1023,7 +1029,7 @@ export default function Studio() {
         (!item.song || item.song.id.startsWith("studio-score-"))
       )
         item.level = 64;
-      item.fullHD = fullHD;
+      item.fullHD = true;
       item.prompt = text;
       item.reference = reference;
       // A matching line from an unrelated cast must never override the selected voice.
@@ -1041,7 +1047,7 @@ export default function Studio() {
                   );
                 }),
               );
-      item.film.captionStyle = captionStyle;
+      item.film.captionStyle = "pulse";
       if (plan.design) {
         item.cast = plan.design.models;
         item.film.names = plan.design.names;
@@ -1051,7 +1057,7 @@ export default function Studio() {
       item.film.voiceCast = plan.design?.voices ?? voiceCast;
       item.film.volume = 100;
       item.film.shots = plan.shots.map((s) =>
-        speak && (reference || !quiet.test(text)) ? voiceMatch(s, takes) : s,
+        reference || !quiet.test(text) ? voiceMatch(s, takes) : s,
       );
       item.film.sky = lighting(text, item.film.sky);
       if (
@@ -1497,7 +1503,11 @@ export default function Studio() {
                             ? "Watch and download your finished exports."
                             : tab === "Episodes"
                               ? "Your episode drafts and exports in one place."
-                              : "Set up your story before entering the editor."}
+                              : guided
+                                ? selectedSeries +
+                                  " · " +
+                                  (previous ?? pilot).film.names.join(" & ")
+                                : "Set up your episode."}
                 </p>
               </div>
               {tab !== "New episode" && (
@@ -2758,119 +2768,99 @@ export default function Studio() {
                     if (!guided) void begin();
                   }}
                 >
-                  <div className="source-options modes">
-                    <button
-                      type="button"
-                      aria-pressed={guided && !linkMode}
-                      onClick={() => {
-                        link(false);
-                        guide(true);
-                      }}
-                    >
-                      <b>Prompt an episode</b>
-                      <span>Describe your idea. Get a finished video.</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={linkMode}
-                      onClick={() => {
-                        link(true);
-                        guide(true);
-                      }}
-                    >
-                      <b>From a link</b>
-                      <span>Inspect YouTube footage or a local video.</span>
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={!guided}
-                      onClick={() => {
-                        link(false);
-                        guide(false);
-                      }}
-                    >
-                      <b>Build manually</b>
-                      <span>Pick your cast, setting and scenes yourself.</span>
-                    </button>
-                  </div>
-                  <label>
-                    Series
-                    <select
-                      value={selectedSeries}
-                      onChange={(e) => {
-                        selectSeries(e.target.value);
-                        setSource("blank");
-                      }}
-                    >
-                      {names.map((n) => (
-                        <option key={n}>{n}</option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label>
-                    Episode title {guided ? "(optional)" : ""}
-                    <input
-                      value={episodeName}
-                      required={!guided}
-                      maxLength={62}
-                      onChange={(e) => setEpisodeName(e.target.value)}
-                      placeholder="Give your story a title"
-                    />
-                  </label>
-                  <div hidden={!guided}>
-                    <p>
-                      Cast · {(previous ?? pilot).film.names.join(" & ")}{" "}
-                      {previous ? "from your latest episode" : ""}
-                    </p>
-                    <label>
-                      <input
-                        style={{ width: "auto" }}
-                        type="checkbox"
-                        checked={speak}
-                        onChange={(e) => {
-                          setSpeak(e.target.checked);
+                  {guided && (
+                    <div>
+                      {" "}
+                      {linkMode ? (
+                        <FromLink
+                          names={(previous ?? pilot).film.names}
+                          accept={begin}
+                          disabled={!ready || saving}
+                          key={selectedSeries}
+                        />
+                      ) : (
+                        <Prompt
+                          key={selectedSeries}
+                          names={(previous ?? pilot).film.names}
+                          disabled={!ready || saving}
+                          accept={begin}
+                        />
+                      )}
+                    </div>
+                  )}
+                  <details
+                    className="episode-tools"
+                    key={String(guided) + String(linkMode)}
+                    open={!guided || linkMode}
+                  >
+                    <summary>More ways to create</summary>{" "}
+                    <div className="source-options modes">
+                      <button
+                        type="button"
+                        aria-pressed={guided && !linkMode}
+                        onClick={() => {
+                          link(false);
+                          guide(true);
                         }}
-                      />{" "}
-                      Voice new lines locally · English
-                    </label>
-                    <CaptionChoice
-                      value={captionStyle}
-                      change={setCaptionStyle}
-                    />
-                    {speak && (
-                      <VoiceChoice
-                        cast={voiceCast}
-                        setCast={setVoiceCast}
-                        neural={neural}
-                        choose={setNeural}
-                      />
-                    )}
-                    <label>
-                      <input
-                        style={{ width: "auto" }}
-                        type="checkbox"
-                        checked={fullHD}
-                        onChange={(e) => chooseHD(e.target.checked)}
-                      />{" "}
-                      Full HD · 1080 × 1920 (slower)
-                    </label>
-                    {linkMode ? (
-                      <FromLink
-                        names={(previous ?? pilot).film.names}
-                        accept={begin}
-                        disabled={!ready || saving}
-                        key={selectedSeries}
-                      />
-                    ) : (
-                      <Prompt
-                        key={selectedSeries}
-                        names={(previous ?? pilot).film.names}
-                        disabled={!ready || saving}
-                        accept={begin}
-                      />
-                    )}
-                  </div>
+                      >
+                        <b>Write a story</b>
+                        <span>Describe your idea. Get a finished video.</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={linkMode}
+                        onClick={() => {
+                          link(true);
+                          guide(true);
+                        }}
+                      >
+                        <b>From a link</b>
+                        <span>Inspect YouTube footage or a local video.</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={!guided}
+                        onClick={() => {
+                          link(false);
+                          guide(false);
+                        }}
+                      >
+                        <b>Build manually</b>
+                        <span>
+                          Pick your cast, setting and scenes yourself.
+                        </span>
+                      </button>
+                    </div>
+                  </details>
+                  {!guided && (
+                    <>
+                      {" "}
+                      <label>
+                        Series
+                        <select
+                          value={selectedSeries}
+                          onChange={(e) => {
+                            selectSeries(e.target.value);
+                            setSource("blank");
+                          }}
+                        >
+                          {names.map((n) => (
+                            <option key={n}>{n}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Episode title {guided ? "(optional)" : ""}
+                        <input
+                          value={episodeName}
+                          required={!guided}
+                          maxLength={62}
+                          onChange={(e) => setEpisodeName(e.target.value)}
+                          placeholder="Give your story a title"
+                        />
+                      </label>
+                    </>
+                  )}
                   {!guided && (
                     <>
                       <div className="step-kicker">Choose a starting point</div>

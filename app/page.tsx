@@ -686,6 +686,27 @@ export default function Studio() {
     };
     arrange(list, index);
   }
+  function previewScene(plan: Shot[]) {
+    const source = canvas.current, renderer = scene.current;
+    if (!source || !renderer || playing || saving || busy !== undefined) return "";
+    const board = document.createElement("canvas");
+    board.width = 180 * plan.length;
+    board.height = 320;
+    const ctx = board.getContext("2d");
+    if (!ctx) return "";
+    let at = 0;
+    try {
+      const film = { ...f, shots: plan };
+      plan.forEach((s, i) => {
+        renderer.draw(at + s.seconds * 0.55, film, undefined);
+        ctx.drawImage(source, i * 180, 0, 180, 320);
+        at += s.seconds;
+      });
+      return board.toDataURL("image/jpeg", 0.88);
+    } finally {
+      renderer.draw(time, f, audio?.lips);
+    }
+  }
   function insert(s: Shot) {
     if (
       arrange(
@@ -1877,7 +1898,7 @@ export default function Studio() {
                     <SceneList shots={shots} index={index} sky={f.sky}
                       locked={saving || busy !== undefined} apply={arrange}
                       select={i => { jump(total(shots.slice(0, i))); setAssetName(""); }} />
-                    <SceneBuilder key={d.id + ":" + index} names={f.names} shots={shots}
+                    <SceneBuilder preview={previewScene} key={d.id + ":" + index} names={f.names} shots={shots}
                       index={index} sky={f.sky} apply={arrange} />
                     <label>
                       <input type="checkbox" checked={!!shot.sceneStart}

@@ -1059,7 +1059,10 @@ export function rooftopScene(canvas, hd, models) {
                 : E(u, 0, 0.47)
               : 1;
           const hold = cue?.prop ? 1 : 0.59 + 0.1 * sin(3 * mt);
-          a.arms[j].rotation.x = -0.35 - 0.95 * lift * transfer * hold;
+          // Lower held objects with the forearm so the hand stays attached.
+          const presenting = ["hold", "read", "look", "smile", "nod", "shake", "startle"].includes(action);
+          const resting = presenting ? 0.28 + 0.035 * sin(3 * mt) : 0;
+          a.arms[j].rotation.x = -0.35 - (0.95 - resting) * lift * transfer * hold;
           a.arms[j].rotation.z = -q * 0.51;
         }
         if (move === "cry" && !inner) {
@@ -1415,12 +1418,19 @@ export function rooftopScene(canvas, hd, models) {
         single === undefined ? 54 : 46,
       );
     }
-    if (shot.chat && cue?.solo === 1 && cue.prop === "phone" && shot.move) {
-      const x = boy.root.position.x;
-      const wide = camera === "Wide";
-      const distance = wide ? 8.6 : 5.7 - 1.6 * (shot.move === "Push" ? push : shot.move === "Pull back" ? 1 - push : 0.45);
-      const y = wide ? 2.1 : 3.45;
-      cam([x - 0.36 * distance, y + 0.68, distance * 0.93], [x, y, 0], 46);
+    // Frame either actor and leave floor space for pickups and drops.
+    if (!activeRound && cue?.prop && cue.solo !== undefined && cue.actor === cue.solo &&
+        (shot.move || ["drop", "find"].includes(cue.action))) {
+      const side = cue.solo ? 1 : -1;
+      const x = (cue.solo ? boy : girl).root.position.x;
+      const wide = camera === "Wide" || ["drop", "find"].includes(cue.action);
+      const zoom = shot.move === "Push" ? push : shot.move === "Pull back" ? 1 - push : 0.45;
+      const distance = wide ? 9.2 - zoom : 6.3 - 1.5 * zoom;
+      const y = wide ? 2.1 : 3.18;
+      const angle = -side * 0.32 + (shot.move === "Orbit" ? (push - 0.5) * 0.7 : 0);
+      const center = wide ? x * 0.58 : x;
+      cam([center + sin(angle) * distance, y + 0.68, Math.cos(angle) * distance],
+        [center, y, 0], 46);
     }
     // Track the challenge in world space. Cuts follow takeoff, impact and payoff.
     const landing = activeRound && cue?.action==="jump" ?

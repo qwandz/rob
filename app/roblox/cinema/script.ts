@@ -68,6 +68,7 @@ export const expressions = [
 export const moves = ["Push", "Pull back", "Orbit", "Still"] as const;
 export const beat = z.object({
   chat: z.enum(["reaction", "sent", "typing", "received", "blackout"]).optional(),
+  sceneStart: z.boolean().optional(),
   storyCut: z.boolean().optional(),
   world: z.enum(maps).optional(),
   roundStep: z.number().int().min(0).max(5).optional(),

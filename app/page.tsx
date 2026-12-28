@@ -1,4 +1,5 @@
 "use client";
+import { SceneBuilder } from "./roblox/cinema/scene-builder";
 import { reaction, fitCut, withAction } from "./roblox/cinema/edit";
 import { expressions, moves } from "./roblox/cinema/script";
 import { voiceWarnings } from "./roblox/cinema/preflight";
@@ -1873,6 +1874,13 @@ export default function Studio() {
                       </details>
                     )}
                     <h2>Shot {index + 1}</h2>
+                    <SceneBuilder key={d.id + ":" + index} names={f.names} shots={shots}
+                      index={index} sky={f.sky} apply={arrange} />
+                    <label>
+                      <input type="checkbox" checked={!!shot.sceneStart}
+                        onChange={e => patch({ sceneStart: e.target.checked })} />
+                      Start fresh · reset poses and props
+                    </label>
                     <button onClick={() => insert(reaction(shot))}>
                       ＋ Reaction shot
                     </button>

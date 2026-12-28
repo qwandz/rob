@@ -10,11 +10,12 @@ export function carried(shots: Shot[], index: number): Cue | undefined {
   const shot = shots[index],
     cue = shot.blocking;
   if (cue?.prop) return cue;
-  if (shot.mood === "Title" || shot.mood === "Memorial") return;
+  if (shot.sceneStart || shot.mood === "Title" || shot.mood === "Memorial") return;
   // Hands become occupied at an embrace, so the last handheld item is stowed.
   // Ground props are independent of the character's free hands.
   let stowed = cue?.action === "hug";
   for (let at = index - 1; at >= 0; at--) {
+    if (shots[at + 1].sceneStart) return;
     const prev = shots[at];
     if (prev.mood === "Title" || prev.mood === "Memorial") return;
     const before = prev.blocking;
@@ -115,7 +116,7 @@ export function posture(
   for (let i = 0; i <= index; i++) {
     const shot = shots[i],
       cue = shot.blocking;
-    if (shot.mood === "Title" || shot.mood === "Memorial") down = eyes = false;
+    if (shot.sceneStart || shot.mood === "Title" || shot.mood === "Memorial") down = eyes = false;
     if (
       !cue ||
       (cue.actor !== actor && cue.actor !== 2 && cue.action !== "hug")

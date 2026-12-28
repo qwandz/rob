@@ -302,6 +302,19 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
       }
     }
     const action = blocking?.action;
+    if(shot.storyCut){
+      burst(0,shot.seconds,100,125,1,.024,-.35,.35,true);
+      if(shot.line) burst(.025,.16,850,240,.37,.075);
+      if(action==="stand" || action==="kneel" || action==="hug")
+        burst(.09,.48,180,70,.96,.11,side,0,true);
+      if(world==="pet" && step!==undefined && step<3){
+        burst(.25,.18,190,75,.23,.15);
+        burst(.4,.13,145,82,.43,.105);
+      }
+      if(world==="pet" && step===3){
+        for(const d of [-1,1]) burst(.6+.09*d,.21,550,1540,.12,.12,d*.45,d*.7,true);
+      }
+    }
     if (action === "jump") {
       burst(.12,.28,260,790,.78,.112,side,-side,true);
       burst(.8,.23,222,54,.26,.25);

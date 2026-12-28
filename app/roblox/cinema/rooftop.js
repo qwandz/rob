@@ -635,7 +635,15 @@ export function rooftopScene(canvas, hd, models) {
       else buildSet(place, root, glow);
       built.set(place, root);
     }
-    if(level) built.get(place).userData.sample(activeRound ? step+u : 6*(index+u)/film.shots.length);
+    let phase=step+u;
+    if(shot.storyCut && activeRound){
+      let first=index,last=index;
+      const matches=s=>s?.storyCut && s.world===place && s.roundStep===step;
+      while(matches(film.shots[first-1])) first--;
+      while(matches(film.shots[last+1])) last++;
+      phase=step+(index-first+u)/(last-first+1);
+    }
+    if(level) built.get(place).userData.sample(activeRound ? phase : 6*(index+u)/film.shots.length);
     const custom = assets.set && !shot.place && !level;
     scenery.visible = !custom && !alternate;
     for (const [id, root] of built) root.visible = !custom && id === place;
@@ -1451,6 +1459,19 @@ export function rooftopScene(canvas, hd, models) {
           [0,h,-.55],54,landing*.025);
       }
     }
+    if (shot.storyCut && activeRound) {
+      const focus=camera==="Left"?girl:boy;
+      if(camera==="Left" || camera==="Right"){
+        const v=focus.neck.getWorldPosition(new T.Vector3());
+        cam([v.x*.18,v.y+.95,6.9-push*1.1],[v.x,v.y+.27,0],44);
+      }else if(cue?.action==="hug"){
+        cam([1.6-3.2*push,3.65,10.2-push],[0,2.1,.1],54);
+      }else if(camera==="Two shot"){
+        cam([-.8+1.6*push,3.4,level.id==="pet"?11.5:9.6],[0,2.1,0],53);
+      }else{
+        cam([1.2-2.4*push,5,13.3-1.15*push],[0,level.id==="garden"?2.9:2,-.25],54);
+      }
+    }
     if (mood === "Title") {
       ctx.fillStyle = "#09081b";
       ctx.fillRect(0, 0, 360, 640);
@@ -1501,7 +1522,7 @@ export function rooftopScene(canvas, hd, models) {
         ctx.fillRect(0, 0, 360, 640);
       }
     }
-    if(mood!=="Title"){
+    if(mood!=="Title" && !shot.storyCut){
       ctx.save();
       ctx.textAlign="center";
       ctx.textBaseline="middle";

@@ -760,6 +760,7 @@ export default function Studio() {
     item: Draft,
     track: Awaited<ReturnType<typeof mix>>,
     ctrl: AbortController,
+    proof = false,
   ) {
     await loadCaptions();
     const assets = await loadStage(item.stage);
@@ -778,10 +779,21 @@ export default function Studio() {
         },
         item.film.shots.some(shot => shot.world) ? 30 : 24,
         !!item.fullHD,
+        proof ? "proof" : item.film.shots.some(s=>s.storyCut) ? "clean" : "studio",
       );
     } finally {
       if (!attached) Object.values(assets).forEach((a) => a.dispose());
     }
+  }
+  async function reviewCopy(item:Draft) {
+    const ctrl=(abort.current=new AbortController());
+    G(0);
+    try{
+      const track=await mix(item.film,item.song?.file,item.level);
+      const video=await makeVideo(item,track,ctrl,true);
+      download(video,item.title+" - REVIEW");
+    }catch(e){M(ctrl.signal.aborted?"Preview cancelled.":"Preview failed. "+String(e));}
+    finally{G(undefined);}
   }
   async function dub(single = false) {
     const ctrl = (abort.current = new AbortController());
@@ -852,7 +864,8 @@ export default function Studio() {
         missing = await voiceShots(item.film.shots, ctrl.signal, stage, false);
       }
       stage("Adding sound…");
-      item.song = await soundtrack(item.prompt!, item.song, ctrl.signal);
+      const storyDelivery=item.film.shots.some(s=>s.storyCut);
+      item.song = storyDelivery ? undefined : await soundtrack(item.prompt!, item.song, ctrl.signal);
       ctrl.signal.throwIfAborted();
       saved = await checkpoint();
       const noSpeech =
@@ -860,12 +873,19 @@ export default function Studio() {
         !quiet.test(item.prompt || "") &&
         !/^\s*caption:/im.test(item.prompt || "") &&
         !item.film.shots.some((s) => s.voice || s.sample !== undefined);
-      if ((missing || noSpeech) && saved && guided && !linkMode) {
+      if (storyDelivery && (missing || noSpeech)) {
+        // Keep the whole cast consistent if local voice synthesis is unavailable.
+        for(const shot of item.film.shots){
+          delete shot.voice;delete shot.sample;delete shot.cues;delete shot.wordTimes;
+        }
+        saved=await checkpoint();
+      }
+      if (!storyDelivery && (missing || noSpeech) && saved && guided && !linkMode) {
         M(missing ? "Voice recording failed. Check your connection and tap Create video to retry. The draft is in Series." :
           "Add one spoken line or include “no dialogue” in your idea, then try again.");
         return;
       }
-      if (missing || noSpeech) {
+      if (!storyDelivery && (missing || noSpeech)) {
         D(item);
         B(!saved);
         H(0);
@@ -902,7 +922,7 @@ export default function Studio() {
       go("Preview");
       M(
         saved && stored
-          ? "Draft and video saved in this browser."
+          ? storyDelivery && (missing || noSpeech) ? "Saved with captions and effects only. No voice track." : "Draft and video saved in this browser."
           : "Storage incomplete. Download the video before leaving.",
       );
     } catch (e) {
@@ -2494,6 +2514,7 @@ export default function Studio() {
                   >
                     Download video
                   </button>
+                  {finished.item.film.shots.some(s=>s.storyCut) && <button onClick={()=>void reviewCopy(finished.item)}>Download watermarked review copy</button>}
                   <button onClick={()=>fresh(finished.item.series)}>Create another video</button>
                   {finished.item.prompt && !finished.item.reference && <button onClick={()=>{
                     setIdeas(old=>({...old,[finished.item.series]:finished.item.prompt || ""}));
@@ -2783,6 +2804,7 @@ export default function Studio() {
                         />
                       ) : (
                         <Prompt
+                          series={selectedSeries}
                           key={selectedSeries}
                           text={ideas[selectedSeries] ?? ""}
                           type={value=>setIdeas(old=>({...old,[selectedSeries]:value}))}

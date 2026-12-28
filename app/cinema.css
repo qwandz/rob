@@ -1562,3 +1562,23 @@ body:has(.lo) .club {
   .lo.creation .finished-film h2, .lo.creation .finished-film > div > small {display:none;}
   .lo.creation .idea-picks button { font-size:13px; padding:8px 10px; }
 }
+
+.lo .story-picks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; }
+.lo .story-picks button { display:grid; text-align:left; align-content:start; gap:6px; padding:14px; white-space:normal; color:#fff; border:1px solid #42425b; background:linear-gradient(135deg,#302841,#211f32); }
+.lo .story-picks button[aria-pressed=true] {border-color:#ff92b6; background:#412839;}
+.lo .story-picks button b {font-size:16px; line-height:1.2;}
+.lo .story-picks button span {font-size:13px; line-height:1.4; font-weight:500; color:#d3cfe5;}
+.lo .board summary {cursor:pointer; font-size:16px; font-weight:700; padding:10px 0;}
+.lo .board fieldset {margin:0; padding:0; display:grid; gap:10px; min-width:0; border:none;}
+.lo .board article {background:#11111d; padding:13px; border-radius:12px; min-width:0;}
+.lo .cue-title {display:flex; align-items:center; gap:6px;}
+.lo .cue-title b {margin-right:auto; font-size:15px;}
+.lo .cue-title button {padding:6px; min-width:40px; min-height:40px;}
+.lo .cue-edit {display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:7px; margin-top:12px;}
+.lo .cue-edit :is(small,input) {grid-column:1/-1;}
+.lo .cue-edit :is(input,select) {width:100%;min-width:0;padding:10px;}
+@media(max-width:640px){
+  .lo .story-picks {grid-template-columns:1fr;gap:6px;}
+  .lo .story-picks button {gap:2px; padding:9px 12px;}
+  .lo .story-picks button[aria-pressed=false]:has(~button[aria-pressed=true]), .lo .story-picks:has([aria-pressed=true]) button[aria-pressed=false] {display:none;}
+}

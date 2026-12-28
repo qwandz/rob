@@ -1,6 +1,7 @@
 import { locationHint, places, type Place } from "./locations";
 import { MAX_SHOTS, filmSchema, type Shot } from "./script";
 export type Outline = {
+  clientStory?: boolean;
   fitSpeech?: boolean;
   title: string;
   shots: Shot[];

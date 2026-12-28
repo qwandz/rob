@@ -67,6 +67,7 @@ export const expressions = [
 ] as const;
 export const moves = ["Push", "Pull back", "Orbit", "Still"] as const;
 export const beat = z.object({
+  storyCut: z.boolean().optional(),
   world: z.enum(maps).optional(),
   roundStep: z.number().int().min(0).max(5).optional(),
   seconds: z.number().min(1).max(8),

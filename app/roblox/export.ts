@@ -37,6 +37,7 @@ export async function encode(
   },
   fps = 30,
   fullHD = false,
+  branding: "studio" | "clean" | "proof" = "studio",
 ) {
   const config = fullHD
     ? { width: 1080, height: 1920, frameRate: fps, bitrate: 10000000 }
@@ -70,7 +71,7 @@ export async function encode(
     output.addAudioTrack(audio.source);
   }
   const canvas = document.createElement("canvas");
-  const brand = await lastOnline();
+  const brand = branding==="studio" ? await lastOnline() : undefined;
   const studio = create(canvas);
   try {
     const ctx = canvas.getContext("2d")!;
@@ -84,7 +85,20 @@ export async function encode(
       signal.throwIfAborted();
       studio.draw(i / fps);
       if (studio.lost()) throw Error("Graphics context lost.");
-      brand(ctx);
+      brand?.(ctx);
+      if(branding==="proof"){
+        ctx.save();
+        ctx.resetTransform();
+        ctx.translate(canvas.width/2,canvas.height*.57);
+        ctx.rotate(-.22);
+        ctx.textAlign="center";
+        ctx.font="900 "+Math.round(canvas.width*.067)+"px Arial, sans-serif";
+        ctx.fillStyle="rgba(255,255,255,.50)";
+        ctx.shadowColor="#1119";
+        ctx.shadowBlur=6;
+        ctx.fillText("LAST ONLINE  /  REVIEW",0,0,canvas.width*.85);
+        ctx.restore();
+      }
       await audio?.advance((i + 1) / fps);
       await track.add(i / fps, 1 / fps);
       if (i % 6 === 0) {

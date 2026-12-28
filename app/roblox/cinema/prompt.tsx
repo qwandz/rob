@@ -1,3 +1,5 @@
+import { SceneBoard, restoreScenario } from "./scene-board";
+import { scenarios, assemble, type Scenario } from "./scenarios";
 import { levels, round, gameBrief } from "./worlds";
 import { perform, missedCall, reunion } from "./performance";
 import { directorPrompt, parseProduction } from "./production";
@@ -7,17 +9,20 @@ import { direct, writeEpisode, browserWriter } from "./director";
 import { PromptLimit, type Outline } from "./outline";
 import { MAX_SHOTS, filmSchema } from "./script";
 export function Prompt({
-  text, type,
+  text, type, series,
   names,
   accept,
   disabled,
 }: {
+  series: string;
   text: string;
   type: (value:string)=>void;
   names: string[];
   accept: (plan: Outline, text: string) => Promise<void>;
   disabled: boolean;
 }) {
+  const [board,setBoard]=useState<Scenario>();
+
   const [mode, setMode] = useState("auto"),
     [available, availability] = useState(""),
     [writing, setWriting] = useState(false),
@@ -49,6 +54,8 @@ export function Prompt({
     } catch (e) {
       problem = e instanceof Error ? e.message : "Invalid plan";
     }
+  const base=mode==="auto" ? scenarios.find(s=>s.title.toLowerCase()===text.trim().toLowerCase()) : undefined;
+  const chosen=base ? (board?.title===base.title ? board : restoreScenario(base,series)) : undefined;
   const request = directorPrompt(text, names);
   function change(value: string) {
     type(value.slice(0,1200));
@@ -68,10 +75,10 @@ export function Prompt({
     fail("");
     wait(true);
     try {
-      if (mode === "auto" && !text.trim()) {
-        const level = levels[Math.floor(Math.random()*levels.length)];
-        change(level.name);
-        await accept(round(level),level.name);
+      if (chosen || (mode==="auto" && !text.trim())) {
+        const selection=chosen ?? restoreScenario(scenarios[Math.floor(Math.random()*scenarios.length)],series);
+        change(selection.title);
+        await accept(assemble(selection),selection.title);
         return;
       }
       if (mode === "director") {
@@ -200,7 +207,17 @@ export function Prompt({
   }
   return (
     <div className="briefbox">
-      <label>
+      {mode==="auto" && <div className="story-picks">
+        {scenarios.map((s,i)=><button type="button" key={s.title} disabled={busy}
+          aria-pressed={chosen?.title===s.title} onClick={()=>{
+            if(text.trim() && !chosen && !levels.some(l=>l.name===text) && !confirm("Replace the current idea with this story?")) return;
+            change(s.title); setBoard(restoreScenario(s,series));
+          }}><b>{s.title}</b><span>{s.hook}</span></button>)}
+      </div>}
+      {chosen ? <>
+        <SceneBoard key={chosen.title} initial={chosen} series={series} names={names} disabled={busy} change={setBoard}/>
+        <button type="button" disabled={busy} onClick={()=>change("")}>Write a different idea</button>
+      </> : <label>
         {mode==="auto" ? "Your idea (optional)" : "Your idea"}
         <textarea
           rows={3}
@@ -210,8 +227,8 @@ export function Prompt({
           onChange={(e) => change(e.target.value)}
           placeholder={names.join(" and ") + " race through an obby."}
         />
-      </label>
-      {mode==="auto" && <div className="idea-picks">
+      </label>}
+      {mode==="auto" && !chosen && <div className="idea-picks">
         {Object.entries({"Gem Rush":"Gem Rush","Lava Rush":"Lava Rush","Sky Sprint":"Obby race","Hatch Plaza":"Pet hatch","Room Zero":"Escape"}).map(([name,label])=>(
           <button key={name} type="button" disabled={busy} aria-pressed={text.split("\n")[0]===name}
             onClick={()=>pick(name)}>{label}</button>
@@ -229,11 +246,11 @@ export function Prompt({
           ? "Writing episode…"
           : busy
             ? "Creating video…"
-            : mode==="auto" && !text.trim() ? "Make a surprise video →" : "Create video →"}
+            : mode==="auto" && !text.trim() ? "Make a surprise story →" : "Create video →"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {mode==="auto" && <small>Voices, captions and music are automatic. Use Wi-Fi for the first voice download.</small>}
-      {mode === "auto" && (
+      {chosen ? <small>Clean client export · Full HD · captions and effects · no music or watermark</small> : mode==="auto" && <small>Voices, captions and music are automatic. Use Wi-Fi for the first voice download.</small>}
+      {mode === "auto" && !chosen && (
         <details className="episode-tools">
           <summary>Browse all {levels.length} game worlds</summary>
           <p>Tap a world to set the first line. Add your script below it or leave it to play the challenge.</p>

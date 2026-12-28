@@ -116,14 +116,14 @@ export function captions(
   const active = starts.reduce((hit, t, i) => (time >= t ? i : hit), -1);
   const accent = s.speaker === "Left" ? "#ffa8d1" : "#ffdc74";
   // Follow the current phrase without covering the playfield.
-  if (pulse && s.world) ctx.font = "900 25px StudioNunito, Arial, sans-serif";
-  const first = pulse && s.world ? Math.floor(Math.max(0, active) / 3) * 3 : 0;
+  if (pulse && s.world && !s.storyCut) ctx.font = "900 25px StudioNunito, Arial, sans-serif";
+  const first = pulse && s.world && !s.storyCut ? Math.floor(Math.max(0, active) / 3) * 3 : 0;
   const lines: number[][] = [[]],
     widths = [0],
     space = ctx.measureText(" ").width;
   const widthsByWord = words.map((w) => ctx.measureText(w).width);
   widthsByWord.forEach((width, i) => {
-    if (pulse && s.world && (i < first || i >= first + 3)) return;
+    if (pulse && s.world && !s.storyCut && (i < first || i >= first + 3)) return;
     let row = lines.length - 1;
     if (widths[row] && widths[row] + space + width > 271) {
       row++;
@@ -133,13 +133,13 @@ export function captions(
     widths[row] += width + (lines[row].length ? space : 0);
     lines[row].push(i);
   });
-  const center =
+  const center = s.storyCut ? 481 :
     s.mood === "Title"
       ? 310
       : high
         ? 132
         : Math.min(450, 486 - 13 * (lines.length - 1));
-  ctx.translate(164, center + 6 * (1 - ease));
+  ctx.translate(s.storyCut ? 178 : 164, center + 6 * (1 - ease));
   ctx.lineWidth = 5;
   ctx.strokeStyle = "#150f29";
   lines.forEach((line, row) => {

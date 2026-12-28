@@ -1,3 +1,4 @@
+import { listen, pairFrame } from "./reaction-motion";
 import { playground } from "./playground";
 import { course, levels, gemScore } from "./worlds";
 import { buildSet } from "./sets";
@@ -864,6 +865,12 @@ export function rooftopScene(canvas, hd, models) {
         a.body.rotation.z -= s * 0.08 * weight;
         a.root.rotation.y -= s * 0.19 * weight;
       }
+      const listening = conversing && !speaking && cue?.solo === undefined && !activeRound
+        ? listen(u, shot.seconds, question) : null;
+      if (listening) {
+        a.neck.rotation.x += listening.pitch;
+        a.neck.rotation.z += s * listening.tilt;
+      }
       const emphasis = speaking ? beat.stress : beat.reply;
       const glance = speaking ? beat.glance : 0;
       if (!move && !embrace && !reach) {
@@ -1002,7 +1009,7 @@ export function rooftopScene(canvas, hd, models) {
             ? E(u, 0.05 + j * 0.14, 0.79 + j * 0.14)
             : 0;
         a.eyes[j].position.x =
-          q * 0.303 + s * (0.029 * glance - 0.021 * emphasis);
+          q * 0.303 + s * (0.029 * glance - 0.021 * emphasis - (listening?.gaze ?? 0));
         a.eyes[j].position.y = -0.03 - 0.036 * glance;
         a.eyes[j].scale.y =
           1 -
@@ -1417,6 +1424,18 @@ export function rooftopScene(canvas, hd, models) {
         [focus, height, 0],
         single === undefined ? 54 : 46,
       );
+    }
+    // Keep both actors in view during an exchange, even with a selected camera move.
+    if (!level && !cold && cue?.solo === undefined && camera === "Two shot" &&
+        (cue?.action === "give" || cue?.action === "wave" || cue?.action === "turn" || cue?.action === "point")) {
+      const a = girl.root.position.x, b = boy.root.position.x;
+      const center = (a + b) / 2;
+      const frame = pairFrame(u, shot.move ?? "Push", Math.abs(a - b));
+      cam([center + frame.x, 3.35, frame.z], [center, 2.68, 0], 54);
+    }
+    if (!level && !cold && cue?.solo === undefined && camera === "Wide" &&
+        cue?.action === "jump" && !shot.move) {
+      cam([0, 3.75, 10.2 - 0.55 * push], [0, 2.98, 0], 54);
     }
     // Frame either actor and leave floor space for pickups and drops.
     if (!activeRound && cue?.prop && cue.solo !== undefined && cue.actor === cue.solo &&

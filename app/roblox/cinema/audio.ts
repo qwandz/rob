@@ -311,6 +311,20 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
         burst(p,.27,1900,77,.98,.22);
         burst(p+.035,.38,340,51,.95,.16,-.7,.7,true);
       };
+      if(beat==="free"&&shot.tracks){
+        const tracks=shot.tracks;
+        for(const name of ["Lead","Companion"] as const){
+          if(tracks.solo!=="Both"&&tracks.solo!==name)continue;
+          const keys=tracks[name];
+          keys.forEach((key,i)=>{
+            const p=key.at/100;
+            if(key.pose==="run")for(let n=p;n<(keys[i+1]?.at??100)/100;n+=.25/shot.seconds)
+              burst(n,.13,290,72,.45,.13);
+            if(key.pose==="jump"||key.pose==="strike")burst(p,.28,120,810,.92,.18,-.5,.5,true);
+            if(key.pose==="hit"||key.pose==="brace"&&keys[i-1]?.pose==="jump")slam(p);
+          });
+        }
+      }
       if(beat==="sprint"||beat==="dash")burst(.39,shot.seconds*.21,145,1250,.96,.24,-.8,.8,true);
       if(beat==="vault")burst(.25,.62,950,92,.83,.21,.8,-.8,true);
       if(beat==="press")slam(.57);

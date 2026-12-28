@@ -1,3 +1,4 @@
+import { sample, fresh, lens } from "./ink-motion";
 import { insert, impact as impactFrame } from "./ink-angles";
 import { Easing } from "@tweenjs/tween.js";
 import { mount, suspension } from "./ink-forms";
@@ -187,6 +188,8 @@ export function drawInk(
     sec = s.seconds * u,
     cam = tracking(b, u, s.seconds, warm),
     phase = cam.phase;
+  const tracks = b === "free" ? (s.tracks ?? fresh()) : undefined;
+  if (tracks) Object.assign(cam, lens(sample(tracks.Camera, u * 100)));
   if (insert(c, s, t, u)) {
     if (style !== "clean" || s.speaker === "Text")
       lettering(c, s, u, style === "classic" || style === "clean");
@@ -219,17 +222,19 @@ export function drawInk(
               : -1;
   const dt = (u - impact) * s.seconds;
   const kick = dt >= 0 ? unit(1 - dt * 4) ** 2 : 0;
-  const scroll = fast
-    ? b === "sprint"
-      ? 690 * sec
-      : b === "pursuit"
-        ? sec * (890 + 260 * u)
-        : b === "finish"
-          ? 1150 * t
-          : b === "ride"
+  const scroll = tracks
+    ? sec * tracks.speed
+    : fast
+      ? b === "sprint"
+        ? 690 * sec
+        : b === "pursuit"
+          ? sec * (890 + 260 * u)
+          : b === "finish"
             ? 1150 * t
-            : 1150 * sec
-    : 120 * ease(u);
+            : b === "ride"
+              ? 1150 * t
+              : 1150 * sec
+      : 120 * ease(u);
   function frame() {
     const punch = b === "press" ? 1.1 : b === "counter" && warm ? 0.8 : 0;
     if (punch) {
@@ -324,6 +329,28 @@ export function drawInk(
     p: Parameters<typeof beast>[2],
     f = false,
   ) => actor("cat", x, y, z, p, f);
+  if (tracks) {
+    const layers = (["Companion", "Lead"] as const)
+      .filter((name) => tracks.solo === "Both" || tracks.solo === name)
+      .map((name) => ({ name, k: sample(tracks[name], u * 100) }))
+      .sort((a, b) =>
+        tracks.front === "Lead"
+          ? Number(a.name === "Lead") - Number(b.name === "Lead")
+          : tracks.front === "Companion"
+            ? Number(a.name === "Companion") - Number(b.name === "Companion")
+            : a.k.size - b.k.size,
+      );
+    for (const { name, k } of layers)
+      actor(
+        name === "Lead" ? "kid" : "cat",
+        k.x,
+        k.y,
+        k.size,
+        k.pose,
+        k.flip,
+        (k.angle * Math.PI) / 180,
+      );
+  }
   if (b === "trap" || b === "press" || b === "release") {
     const open = b === "release" ? ease(u / 0.48) : 0;
     const hop = unit((u - 0.4) / 0.55);

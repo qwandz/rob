@@ -1,3 +1,4 @@
+import { freestyle, nextShot } from "./ink-motion";
 import { useState } from "react";
 import { formats, formatPlan, type Format } from "./formats";
 import { total, type Shot } from "./script";
@@ -38,6 +39,36 @@ export function FormatPicker({
   return (
     <details className="short-formats">
       <summary>Start with a Shorts format</summary>
+      <div className="format-grid">
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => {
+            const first = { ...freestyle()[0], tracks: undefined };
+            const a = nextShot(first);
+            start(
+              { title: "Free animation", shots: [a, nextShot(a)] },
+              "Ink animation. No dialogue.",
+              true,
+            );
+          }}
+        >
+          Ink · Blank timeline
+        </button>
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() =>
+            start(
+              { title: "Flying lessons", shots: freestyle() },
+              "Ink adventure. No dialogue.",
+              true,
+            )
+          }
+        >
+          Ink · Flying lessons
+        </button>
+      </div>
       <div className="format-grid">
         {formats.map((f) => (
           <button

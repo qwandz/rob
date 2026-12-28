@@ -1,3 +1,4 @@
+import { motion } from "./ink-motion";
 import { maps } from "./worlds";
 import { places } from "./locations";
 export const MAX_SHOTS = 40;
@@ -72,11 +73,13 @@ export const beat = z.object({
     .optional(),
   sceneStart: z.boolean().optional(),
   visitor: z.enum(["dragon", "ghost"]).optional(),
+  tracks:motion.optional(),
   setting: z.enum(["Forest", "Neon", "Canyon"]).optional(),
   hero: z.enum(["Courier", "Hare", "Bot"]).optional(),
   mount: z.enum(["Lynx", "Ray", "Walker"]).optional(),
   ink: z
     .enum([
+      "free",
       "trap",
       "dash",
       "press",

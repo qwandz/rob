@@ -1,5 +1,7 @@
 "use client";
 import { TrendsPanel } from "./roblox/cinema/trends-panel";
+import { InkEditor } from "./roblox/cinema/ink-editor";
+import { nextShot } from "./roblox/cinema/ink-motion";
 import { FormatPicker } from "./roblox/cinema/format-picker";
 import { SceneList } from "./roblox/cinema/scene-list";
 import { moveShot, removeShot } from "./roblox/cinema/timeline";
@@ -1701,7 +1703,7 @@ export default function Studio() {
                     <span className="shot-copy">{s.line || s.camera}</span>
                   </button>
                 ))}
-                <button onClick={() => insert(blank().shots[0])}>
+                <button onClick={() => insert(shots[0]?.ink ? nextShot(shot) : blank().shots[0])}>
                   ＋ New shot
                 </button>
                 <button onClick={() => go("Actions")}>Browse actions</button>
@@ -1931,6 +1933,14 @@ export default function Studio() {
                     <SceneList shots={shots} index={index} sky={f.sky}
                       locked={saving || busy !== undefined} apply={arrange}
                       select={i => { jump(total(shots.slice(0, i))); setAssetName(""); }} />
+                    {shots[0]?.ink ? <>
+                      <InkEditor key={d.id+":"+index} shot={shot} patch={patch}/>
+                      <label>Speaker<select value={shot.speaker} onChange={e=>patch({speaker:e.target.value as Shot["speaker"]})}>
+                        <option value="Text">Caption only</option>
+                        <option value="Left">{f.names[0]}</option>
+                        <option value="Right">{f.names[1]}</option>
+                      </select></label>
+                    </> : <>
                     <SceneBuilder preview={previewScene} key={d.id + ":" + index} names={f.names} shots={shots}
                       index={index} sky={f.sky} apply={arrange} />
                     <label>
@@ -2191,6 +2201,7 @@ export default function Studio() {
                         ))}
                       </select>
                     </label>
+                    </>}
                     <label>
                       Seconds
                       <input

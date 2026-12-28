@@ -43,7 +43,7 @@ import { tracking } from "../app/roblox/cinema/ink";
 import { filmSchema } from "../app/roblox/cinema/script";
 
 test("each ink pairing survives serialization in both cuts",()=>{
- for(const f of formats.filter(x=>x.id==="ride"||x.id==="duel")){
+ for(const f of formats.filter(x=>x.id==="ride"||x.id==="duel"||x.id==="rescue")){
   for(const hero of ["Courier","Bot","Hare"] as const) for(const mount of ["Lynx","Walker","Ray"] as const){
    const plan=formatPlan(f,f.hooks[0],f.ending,true,{hero,mount});
    const film=filmSchema.parse(JSON.parse(JSON.stringify(plan)));
@@ -52,7 +52,7 @@ test("each ink pairing survives serialization in both cuts",()=>{
  }
 });
 test("camera rolls keep all four corners covered and stride advances every frame",()=>{
- for(const f of formats.filter(x=>x.id==="ride"||x.id==="duel")){
+ for(const f of formats.filter(x=>x.id==="ride"||x.id==="duel"||x.id==="rescue")){
   for(const s of formatPlan(f,f.hooks[0],f.ending,true).shots){
    let prev=-1;
    for(let i=0;i<=30*s.seconds;i++){
@@ -62,6 +62,19 @@ test("camera rolls keep all four corners covered and stride advances every frame
     assert.ok(Math.abs(x-640)+(640*co+360*si)/zoom<=640.0001,s.ink);
     assert.ok(Math.abs(y-360)+(360*co+640*si)/zoom<=360.0001,s.ink);
    }
+  }
+ }
+});
+
+test("all Ink worlds can be used independently of story and cast",()=>{
+ for(const f of formats.filter(x=>["ride","duel","rescue"].includes(x.id)))
+ for(const setting of ["Neon","Forest","Canyon"] as const){
+  const plan=formatPlan(f,f.hooks[0],f.ending,true,{setting,hero:"Bot",mount:"Walker"});
+  const restored=filmSchema.parse(JSON.parse(JSON.stringify(plan)));
+  assert.ok(restored.shots.every(s=>s.setting===setting && s.hero==="Bot" && s.mount==="Walker"));
+  if(f.id==="rescue"){
+   assert.deepEqual(restored.shots.map(s=>s.ink),["trap","dash","press","release","follow","family","picnic"]);
+   assert.equal(total(restored.shots),16);
   }
  }
 });

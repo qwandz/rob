@@ -2,7 +2,7 @@ import { Easing } from "@tweenjs/tween.js";
 import { mount, suspension } from "./ink-forms";
 import { runner } from "./ink-runner";
 import { beast } from "./ink-beast";
-import { forest } from "./ink-forest";
+import { backdrop, cage } from "./ink-world";
 import { wordStarts } from "./captions";
 import type { Shot, Film } from "./script";
 type C = CanvasRenderingContext2D;
@@ -74,13 +74,34 @@ export function tracking(
     y = 360;
   const arc = Math.sin(Math.PI * u);
   switch (beat) {
+    case "trap":
+      zoom = 1.28 + 0.23 * ease(u);
+      x = 724;
+      y = 416;
+      break;
+    case "press":
+      zoom = 1.12 + 0.24 * ease(u / 0.57);
+      x = 588;
+      y = 413;
+      roll = -0.04 * Math.sin(u * Math.PI);
+      break;
+    case "release":
+      zoom = 1.23 - 0.23 * ease(u);
+      x = 640 + 65 * (1 - ease(u));
+      y = 360;
+      break;
+    case "follow":
+      zoom = 1.08;
+      roll = -0.04 * arc;
+      break;
     case "sprint":
       zoom = 1.05 + 0.09 * ease(u);
       roll = -0.035 * arc;
       x = 630 + 38 * u;
       y = 375;
       break;
-    case "hunt": { // Start tight on the paw contacts then whip up to the eye line.
+    case "hunt": {
+      // Start tight on the paw contacts then whip up to the eye line.
       const lift = ease((u - 0.12) / 0.29);
       zoom = 2.14 - 0.95 * lift;
       roll = -0.09 + 0.135 * lift;
@@ -166,18 +187,29 @@ export function drawInk(
     cam = tracking(b, u, s.seconds, warm),
     phase = cam.phase;
   const fast =
-    ["sprint", "pursuit", "hunt", "ride", "retreat", "vault"].includes(b) ||
+    [
+      "dash",
+      "follow",
+      "sprint",
+      "pursuit",
+      "hunt",
+      "ride",
+      "retreat",
+      "vault",
+    ].includes(b) ||
     (b === "finish" && !warm);
   const impact =
-    b === "counter"
-      ? 0.46
-      : b === "pounce"
-        ? 0.74
-        : b === "vault"
-          ? 0.88
-          : b === "turn" || b === "hunt"
-            ? 0
-            : -1;
+    b === "press"
+      ? 0.57
+      : b === "counter"
+        ? 0.46
+        : b === "pounce"
+          ? 0.74
+          : b === "vault"
+            ? 0.88
+            : b === "turn" || b === "hunt"
+              ? 0
+              : -1;
   const dt = (u - impact) * s.seconds;
   const kick = dt >= 0 ? unit(1 - dt * 4) ** 2 : 0;
   const scroll = fast
@@ -199,7 +231,7 @@ export function drawInk(
   }
   c.save();
   frame();
-  forest(c, scroll, t, warm, false);
+  backdrop(c, s, scroll, t, false);
   c.restore();
   if (style === "pulse" || !style) lettering(c, s, u, false);
   c.save();
@@ -272,6 +304,63 @@ export function drawInk(
     p: Parameters<typeof beast>[2],
     f = false,
   ) => actor("cat", x, y, z, p, f);
+  if (b === "trap" || b === "press" || b === "release") {
+    const open = b === "release" ? ease(u / 0.48) : 0;
+    const hop = unit((u - 0.4) / 0.55);
+    if (b === "release")
+      cat(
+        847 - 373 * hop,
+        600 - 740 * hop * (1 - hop),
+        0.49,
+        hop === 1 ? "idle" : "jump",
+        true,
+      );
+    else cat(847, 600, 0.49, "idle", true);
+    c.save();
+    c.translate(847, 600);
+    cage(c, open);
+    c.restore();
+    c.fillStyle = "#19132a";
+    c.fillRect(564, 517, 99, 83);
+    c.fillStyle = "#f9ce68";
+    c.fillRect(569, 523, 87, 6);
+    c.fillStyle =
+      b === "release" || (b === "press" && u >= 0.57) ? "#49ffac" : "#ff405c";
+    c.fillRect(
+      577,
+      493 + (b === "release" || (b === "press" && u >= 0.57) ? 14 : 0),
+      73,
+      25,
+    );
+    if (b === "press") {
+      const p = unit((u - 0.08) / 0.49),
+        d = unit((u - 0.6) / 0.4);
+      kid(
+        225 + 385 * p - 268 * d,
+        600 - 95 * p + 95 * d - 600 * p * (1 - p) - 300 * d * (1 - d),
+        1,
+        p === 0 ? "run" : p < 1 || (d > 0 && d < 1) ? "jump" : "brace",
+      );
+    } else
+      kid(b === "trap" ? 408 : 342, 600, 1.06, b === "trap" ? "idle" : "brace");
+  }
+  if (b === "dash") kid(180 + 746 * u, 600, 1.35, "run");
+  if (b === "follow") {
+    kid(640 + 335 * u, 600, 1.34, "run");
+    cat(140 + 433 * u, 600, 0.58, "run");
+  }
+  if (b === "family" || b === "picnic") {
+    kid(981, 600, 1.32, "idle", true);
+    for (let i = 0; i < 4; i++) {
+      const p = b === "picnic" ? 1 : unit((sec - i * 0.33) / 1.24);
+      cat(
+        -160 + (900 - i * 187) * p,
+        600,
+        i === 0 ? 0.53 : 0.38,
+        p === 1 ? "idle" : "run",
+      );
+    }
+  }
   if (b === "sprint") kid(300 + 530 * u, 604, 1.48 + 0.24 * u, "run");
   if (b === "hunt") cat(235 + 530 * u, 650, 1.82 + 0.19 * ease(u), "run");
   if (b === "pursuit") {
@@ -357,11 +446,11 @@ export function drawInk(
   if (b === "finish" && warm)
     kid(650, s.hero === "Hare" ? 790 : 700, 1.88 + 0.16 * u, "idle");
   c.restore();
-  if (fast) {
+  if (fast || (s.setting && s.setting !== "Forest")) {
     c.save();
     c.globalAlpha = s.line ? 0.31 : 1;
     frame();
-    forest(c, scroll, t, warm, true);
+    backdrop(c, s, scroll, t, true);
     c.restore();
   }
   if (b === "pounce" || b === "counter" || b === "hunt") {

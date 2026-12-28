@@ -311,8 +311,15 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
         burst(p,.27,1900,77,.98,.22);
         burst(p+.035,.38,340,51,.95,.16,-.7,.7,true);
       };
-      if (["hunt","sprint","pursuit","ride","retreat"].includes(beat) || (beat==="finish"&&!shot.amber)){
-        const heavy=beat!=="sprint";
+      if(beat==="press")slam(.57);
+      if(beat==="release"){
+        burst(0,.91,180,810,.87,.17,.44,.44,true);
+        burst(.92,.18,340,90,.53,.17);
+      }
+      if(beat==="family")for(let i=0;i<4;i++)
+        burst((1.24+.33*i)/shot.seconds,.15,580+i*115,255,.29,.12,-.3,.1);
+      if (["follow","dash","hunt","sprint","pursuit","ride","retreat"].includes(beat) || (beat==="finish"&&!shot.amber)){
+        const heavy=beat!=="sprint"&&beat!=="dash";
         for(let i=0;i<shot.seconds*4;i++){
           const p=i/4/shot.seconds;
           if(heavy && shot.mount==="Ray"){

@@ -1,5 +1,7 @@
 # ROB · Adventure studio
 
+[Studio feature inventory, scene builder guide and GitHub integration review](FEATURES.md)
+
 ## Shows and episodes
 
 1. **Create character** accepts a prompt or a saved model. Preview your prompt, then choose **Save character & continue**. Open **Customise look** for wardrobe and face options.

@@ -95,7 +95,16 @@ export function backdrop(c: C, s: Shot, x: number, t: number, front: boolean) {
       c.restore();
     }
   }
-  c.fillStyle = city ? "#11132b" : "#542038";
+  if(city){
+    // Backlight the action plane so charcoal silhouettes read against night windows.
+    const haze=c.createLinearGradient(0,300,0,575);
+    haze.addColorStop(0,"#7046bc00");
+    haze.addColorStop(.64,"#9468d6a8");
+    haze.addColorStop(1,"#73efffc7");
+    c.fillStyle=haze;
+    c.fillRect(0,300,1280,272);
+  }
+  c.fillStyle = city ? "#282049" : "#542038";
   c.fillRect(0, 565, 1280, 155);
   c.fillStyle = city ? "#30d2ef" : "#ffad5d";
   c.fillRect(0, 566, 1280, 5);

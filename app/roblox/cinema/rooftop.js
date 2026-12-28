@@ -1415,6 +1415,13 @@ export function rooftopScene(canvas, hd, models) {
         single === undefined ? 54 : 46,
       );
     }
+    if (shot.chat && cue?.solo === 1 && cue.prop === "phone" && shot.move) {
+      const x = boy.root.position.x;
+      const wide = camera === "Wide";
+      const distance = wide ? 8.6 : 5.7 - 1.6 * (shot.move === "Push" ? push : shot.move === "Pull back" ? 1 - push : 0.45);
+      const y = wide ? 2.1 : 3.45;
+      cam([x - 0.36 * distance, y + 0.68, distance * 0.93], [x, y, 0], 46);
+    }
     // Track the challenge in world space. Cuts follow takeoff, impact and payoff.
     const landing = activeRound && cue?.action==="jump" ?
       Math.sin(28*(u-.8))*Math.exp(-16*Math.max(0,u-.8))*Number(u>.8) : 0;

@@ -67,6 +67,7 @@ export const expressions = [
 ] as const;
 export const moves = ["Push", "Pull back", "Orbit", "Still"] as const;
 export const beat = z.object({
+  chat: z.enum(["reaction", "sent", "typing", "received", "blackout"]).optional(),
   storyCut: z.boolean().optional(),
   world: z.enum(maps).optional(),
   roundStep: z.number().int().min(0).max(5).optional(),
@@ -142,6 +143,32 @@ export function actors(): Model[] {
     },
   ];
 }
+export function sheCameBack(): Film {
+  const shots: Shot[] = [];
+  function cut(
+    seconds: number, action: NonNullable<Shot["blocking"]>["action"],
+    expression: Shot["expression"], move: Shot["move"],
+    line = "", chat?: Shot["chat"], camera: Shot["camera"] = "Right",
+  ) {
+    shots.push({
+      seconds, mood: chat === "blackout" ? "Tears" : "Talk",
+      camera, speaker: "Text", line, chat: chat ?? "reaction", expression, move,
+      blocking: { actor: 1, solo: 1, action, prop: "phone" },
+    });
+  }
+  cut(3, "read", "Concern", "Push", "Mia is online.");
+  cut(2, "startle", "Shock", "Push");
+  cut(1.5, "drop", "Shock", "Still", "", undefined, "Wide");
+  cut(1.5, "find", "Concern", "Still", "", undefined, "Wide");
+  cut(2, "read", "Concern", "Push");
+  cut(4, "hold", "Relief", "Still", "MIA??", "sent");
+  cut(6, "smile", "Joy", "Push", "Mia is typing…", "typing");
+  cut(4, "read", "Concern", "Still", "Hi, this is Mia’s mum.", "received");
+  cut(2, "hold", "Shock", "Push");
+  cut(4, "clutch", "Concern", "Pull back", "", "blackout");
+  return { ...rooftop(), sky: "Midnight", shots };
+}
+
 export function rooftop(): Film {
   const shots: Shot[] = [];
   function add(

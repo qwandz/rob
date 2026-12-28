@@ -35,6 +35,7 @@ import {
   props as stageProps,
   blank,
   rooftop,
+  sheCameBack,
   cameras,
   moods,
   total,
@@ -2572,6 +2573,15 @@ export default function Studio() {
                     <div className="card-actions">
                       <button className="primary" onClick={() => open(pilot)}>
                         Remix pilot
+                      </button>
+                      <button
+                        onClick={() => open({
+                          ...pilot,
+                          title: "She Came Back",
+                          film: sheCameBack(),
+                        })}
+                      >
+                        Ep. 2 · She Came Back · 30s
                       </button>
                       <button onClick={() => selectShow(pilot.series)}>
                         View series

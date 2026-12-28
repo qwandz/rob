@@ -75,6 +75,15 @@ export function captions(
   style: Film["captionStyle"] = "pulse",
   high = false,
 ) {
+  if (s.speaker === "Text" && s.chat === "blackout" && !s.line.trim()) {
+    if (progress >= 0.84) {
+      ctx.save();
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, 360, 640);
+      ctx.restore();
+    }
+    return;
+  }
   const text = s.line.trim();
   if (!text || (s.stageOnly && s.speaker === "Text")) return;
   const notice = s.speaker === "Text" && status.test(text);
@@ -93,6 +102,28 @@ export function captions(
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
 
+  if (s.speaker === "Text" && s.chat && s.chat !== "reaction" && s.chat !== "blackout") {
+    const sent = s.chat === "sent";
+    const typing = s.chat === "typing" && text.endsWith("…");
+    const width = Math.min(280, ctx.measureText(text).width + 36);
+    ctx.translate(sent ? 321 - width : 24, (high ? 86 : 430) + 12 * (1 - ease));
+    ctx.globalAlpha = ease;
+    ctx.fillStyle = sent ? "#4138be" : "#17172f";
+    ctx.beginPath();
+    ctx.roundRect(0, -25, width, 50, sent ? [18,18,4,18] : [18,18,18,4]);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    if (typing) {
+      ctx.fillText(text.slice(0, -1), 14, 0, width - 54);
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(width - 30 + i * 8, 4 - 5 * Math.max(0, Math.sin(time * 6 - i)), 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else ctx.fillText(text, 16, 0, width - 32);
+    ctx.restore();
+    return;
+  }
   if (notice) {
     const offline = /^last online/i.test(text);
     ctx.translate(167, (high ? 89 : 436) + 16 * (1 - ease));

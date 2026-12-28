@@ -1,3 +1,4 @@
+import { insert, impact as impactFrame } from "./ink-angles";
 import { Easing } from "@tweenjs/tween.js";
 import { mount, suspension } from "./ink-forms";
 import { runner } from "./ink-runner";
@@ -186,6 +187,12 @@ export function drawInk(
     sec = s.seconds * u,
     cam = tracking(b, u, s.seconds, warm),
     phase = cam.phase;
+  if (insert(c, s, t, u)) {
+    if (style !== "clean" || s.speaker === "Text")
+      lettering(c, s, u, style === "classic" || style === "clean");
+    c.restore();
+    return;
+  }
   const fast =
     [
       "dash",
@@ -224,14 +231,27 @@ export function drawInk(
             : 1150 * sec
     : 120 * ease(u);
   function frame() {
+    const punch = b === "press" ? 1.1 : b === "counter" && warm ? 0.8 : 0;
+    if (punch) {
+      const power =
+        1 + punch * (ease((dt + 0.14) / 0.14) - ease((dt - 0.12) / 0.3));
+      const x = b === "press" ? 611 : 546,
+        y = b === "press" ? 504 : 412;
+      c.translate(x, y);
+      c.scale(power, power);
+      c.translate(-x, -y);
+    }
     c.translate(640, 360);
     c.rotate(cam.roll);
     c.scale(cam.zoom, cam.zoom);
     c.translate(-cam.x, -cam.y);
   }
+  const hit =
+    ((b === "counter" && warm) || b === "press") && dt >= 0 && dt < 0.105;
+  if (hit) impactFrame(c, t);
   c.save();
   frame();
-  backdrop(c, s, scroll, t, false);
+  if (!hit) backdrop(c, s, scroll, t, false);
   c.restore();
   if (style === "pulse" || !style) lettering(c, s, u, false);
   c.save();
@@ -466,7 +486,7 @@ export function drawInk(
       c.fill();
     }
   }
-  if (kick) {
+  if (kick && !hit) {
     c.save();
     c.translate(b === "counter" ? 512 : 640, 382);
     c.fillStyle = "rgba(255,222,148," + kick + ")";

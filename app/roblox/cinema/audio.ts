@@ -311,6 +311,8 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
         burst(p,.27,1900,77,.98,.22);
         burst(p+.035,.38,340,51,.95,.16,-.7,.7,true);
       };
+      if(beat==="sprint"||beat==="dash")burst(.39,shot.seconds*.21,145,1250,.96,.24,-.8,.8,true);
+      if(beat==="vault")burst(.25,.62,950,92,.83,.21,.8,-.8,true);
       if(beat==="press")slam(.57);
       if(beat==="release"){
         burst(0,.91,180,810,.87,.17,.44,.44,true);

@@ -1,6 +1,6 @@
 import type { Shot } from "./script";
 type Cue = NonNullable<Shot["blocking"]>;
-export const patterns = ["Conversation", "Handoff", "Discovery", "Reunion", "Mishap"] as const;
+export const patterns = ["Conversation", "Handoff", "Discovery", "Reunion", "Mishap", "Farewell", "Argument", "Celebration"] as const;
 export type Direction = {
   pattern: typeof patterns[number];
   lead: 0 | 1;
@@ -34,6 +34,24 @@ export function directScene(d: Direction): Shot[] {
   const response = d.feeling === "Shock" ? "startle" : d.feeling === "Anger" ? "shake"
     : d.feeling === "Joy" ? "smile" : d.feeling === "Relief" ? "nod" : "look";
   switch (d.pattern) {
+    case "Farewell":
+      add(a, "wave", "Two shot", "Concern", d.first);
+      add(b, response, right, d.feeling, "", undefined, 1.5);
+      add(b, "look", right, d.feeling, d.last);
+      add(a, "leave", "Wide", "Concern", "", undefined, 3);
+      break;
+    case "Argument":
+      add(a, "point", "Two shot", "Anger", d.first);
+      add(b, response, right, d.feeling, "", undefined, 1.5);
+      add(b, "shake", right, d.feeling, d.last);
+      add(a, "turn", "Two shot", "Concern");
+      break;
+    case "Celebration":
+      add(a, "jump", "Wide", "Joy", d.first);
+      add(b, response, right, d.feeling, "", undefined, 1.5);
+      add(b, "wave", right, d.feeling, d.last);
+      add(2, "dance", "Wide", "Joy", "", undefined, 3);
+      break;
     case "Conversation":
       add(a, "look", "Two shot", undefined, d.first);
       add(b, response, right, d.feeling, "", undefined, 1.5);

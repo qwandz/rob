@@ -1,3 +1,4 @@
+import { maps } from "./worlds";
 import { places } from "./locations";
 export const MAX_SHOTS = 40;
 import { z } from "zod";
@@ -66,6 +67,8 @@ export const expressions = [
 ] as const;
 export const moves = ["Push", "Pull back", "Orbit", "Still"] as const;
 export const beat = z.object({
+  world: z.enum(maps).optional(),
+  roundStep: z.number().int().min(0).max(5).optional(),
   seconds: z.number().min(1).max(8),
   mood: z.enum(moods),
   camera: z.enum(cameras),

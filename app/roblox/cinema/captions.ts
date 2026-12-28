@@ -115,11 +115,15 @@ export function captions(
   const words = text.split(/\s+/);
   const active = starts.reduce((hit, t, i) => (time >= t ? i : hit), -1);
   const accent = s.speaker === "Left" ? "#ffa8d1" : "#ffdc74";
+  // Follow the current phrase without covering the playfield.
+  if (pulse && s.world) ctx.font = "900 25px StudioNunito, Arial, sans-serif";
+  const first = pulse && s.world ? Math.floor(Math.max(0, active) / 3) * 3 : 0;
   const lines: number[][] = [[]],
     widths = [0],
     space = ctx.measureText(" ").width;
   const widthsByWord = words.map((w) => ctx.measureText(w).width);
   widthsByWord.forEach((width, i) => {
+    if (pulse && s.world && (i < first || i >= first + 3)) return;
     let row = lines.length - 1;
     if (widths[row] && widths[row] + space + width > 271) {
       row++;
@@ -148,7 +152,7 @@ export function captions(
       ctx.translate(x + w / 2, y);
       if (hot) {
         const size =
-          1 + 0.045 * Math.sin(Math.PI * clamp((time - starts[i]) / 0.16));
+          1 + (s.world ? 0.10 : 0.045) * Math.sin(Math.PI * clamp((time - starts[i]) / 0.16));
         ctx.scale(size, size);
       }
       ctx.textAlign = "center";

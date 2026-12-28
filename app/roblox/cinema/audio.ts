@@ -179,7 +179,32 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     return target;
   }
   let start = 0;
+  // Isolated one-shot game effects. Never feed the lip-sync envelope.
+  function effect(at: number, from: number, to: number, length: number, volume: number) {
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(from, at);
+    oscillator.frequency.exponentialRampToValueAtTime(to, at + length);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, at + length);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.start(at);
+    oscillator.stop(at + length);
+  }
   for (const [index, shot] of f.shots.entries()) {
+    if (shot.world && shot.roundStep !== undefined && f.volume > 0) {
+      const at = (p:number) => start + shot.seconds * p;
+      const scale = Math.min(1,f.volume / 100);
+      if (shot.blocking?.action === "jump") {
+        effect(at(.14), 215, 775, .19, .084*scale);
+        effect(at(.8), 148, 41, .16, .135*scale);
+      }
+      if (shot.blocking?.action === "give") effect(at(.58),1100,530,.11,.08*scale);
+      if (shot.roundStep===3) effect(at(.02),75,285,.27,.09*scale);
+      if (shot.roundStep===5) effect(at(.03),480,1490,.34,.105*scale);
+    }
     if (shot.voice || shot.sample !== undefined) {
       const offset = shot.voice ? 0 : (shot.sample ?? 0);
       const buffer = shot.voice

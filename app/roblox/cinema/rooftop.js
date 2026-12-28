@@ -1,3 +1,5 @@
+import { playground } from "./playground";
+import { course, levels } from "./worlds";
 import { buildSet } from "./sets";
 import { acting } from "./acting";
 import { captions } from "./captions";
@@ -57,6 +59,7 @@ export function rooftopScene(canvas, hd, models) {
     return mats[c];
   }
   function box(p, c, x, y, z, a, b, d, r = 0, roll = 0) {
+    if (r) r = Math.min(r, .026);
     const key = [a, b, d, r].join();
     const g = r ? (geo[key] ??= new RoundedBoxGeometry(a, b, d, 1, r)) : unit;
     const m = at(p, new T.Mesh(g, mat(c)), x, y, z);
@@ -292,9 +295,9 @@ export function rooftopScene(canvas, hd, models) {
       box(l, hi, 0, -1.05, 0.05, 0.674, 0.09, 0.825, 0.02);
       let a = group(body, s * 0.95, 1.28, 0);
       arms.push(a);
-      box(a, shirt, 0, -0.419, 0, 0.572, 1.176, 0.752, 0.084);
-      box(a, hi, 0, -0.947, 0, 0.586, 0.217, 0.761, 0.046);
-      box(a, skin, 0, -1.17, 0, 0.53, 0.36, 0.646, 0.08);
+      box(a, shirt, 0, -0.419, 0, 0.644, 1.176, 0.752, 0.084);
+      box(a, hi, 0, -0.947, 0, 0.648, 0.217, 0.761, 0.046);
+      box(a, skin, 0, -1.17, 0, 0.61, 0.36, 0.704, 0.08);
       box(
         body,
         white,
@@ -616,21 +619,27 @@ export function rooftopScene(canvas, hd, models) {
       beat.reply,
       0.54 * E(u, 0.45, 0.76) * (1 - E(u, 0.9, 1)),
     );
-    const place = shot.place ?? film.sky;
+    const level = levels.find(l=>l.id===shot.world);
+    const step = shot.roundStep;
+    const activeRound = level && step !== undefined;
+    const route = activeRound && level.id==="tower" ? course(step,u) : null;
+    const place = level?.id ?? shot.place ?? film.sky;
     const school = place === "School",
       forest = place === "Forest";
-    const alternate = school || forest;
+    const alternate = school || forest || !!level;
     if (alternate && !built.has(place)) {
       const root = group(S);
-      buildSet(place, root, glow);
+      if(level) root.userData.sample=playground(place,root,box,group,orb);
+      else buildSet(place, root, glow);
       built.set(place, root);
     }
-    const custom = assets.set && !shot.place;
+    if(level) built.get(place).userData.sample(activeRound ? step+u : 6*(index+u)/film.shots.length);
+    const custom = assets.set && !shot.place && !level;
     scenery.visible = !custom && !alternate;
     for (const [id, root] of built) root.visible = !custom && id === place;
     const cold = ["Alone", "Memorial", "Tears"].includes(mood),
       memory = !cold,
-      night = cold || forest || place === "Midnight";
+      night = cold || forest || place === "Midnight" || ["hotel","mystery","arena","camp"].includes(place);
     skies[0].visible = !night;
     skies[1].visible = night;
 
@@ -652,6 +661,14 @@ export function rooftopScene(canvas, hd, models) {
       amb.groundColor.setHex(0x9899dc);
       rim.color.setHex(0xffc47c);
     }
+    if(level){
+      const dawn = place==="camp" && step===5;
+      if(dawn){ skies[0].visible=true; skies[1].visible=false; }
+      key.color.setHex(night && !dawn ? 0xb0cdfa : 0xfff3db);
+      key.intensity=night && !dawn ? 1.65 : 2.15;
+      amb.groundColor.setHex(0x949bc7);
+      bounce.intensity=1.4;
+    }
     S.fog = forest && !custom ? forestMist : null;
     bulbs.visible = memory;
     memorial.visible = cold && scenery.visible;
@@ -672,7 +689,7 @@ export function rooftopScene(canvas, hd, models) {
 
     girl.root.visible = girl.shadow.visible = memory;
     flakes.forEach(([o, x, y, z, r]) => {
-      o.visible = !school || r < 0.12;
+      o.visible = !level && (!school || r < 0.12);
       if (forest) {
         o.position.set(
           x + 0.9 * sin(t * 0.61 + r * 9),
@@ -863,6 +880,14 @@ export function rooftopScene(canvas, hd, models) {
         0.14 * angry - 0.16 * shock + 0.14 * relief * sin(pi * u);
       a.neck.rotation.z += s * (0.13 * concern - 0.095 * joy);
       a.body.rotation.x += 0.095 * angry - 0.12 * shock;
+      if(route){
+        a.root.position.z=route.z;
+        a.root.position.y=route.y+route.lift+Math.abs(dance)*.1;
+        a.root.rotation.y=step===5 ? Math.PI*(1-E(u,0,.32)) - s*.22 : Math.PI;
+        a.shadow.position.set(x,route.y+.036,route.z);
+        a.shadow.visible=visible && route.lift<1.75;
+        a.shadow.material.opacity=.8-.3*route.lift;
+      }
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
       if (imported) {
@@ -1335,6 +1360,22 @@ export function rooftopScene(canvas, hd, models) {
         single === undefined ? 54 : 46,
       );
     }
+    if(route){
+      const {y,z,lift}=route;
+      const h=y+2+lift*.45;
+      const sign=step%2 ? 1 : -1;
+      if(step===5) cam([1.3-2*u,h+1.7,z+10-u],[0,h,z],56);
+      else if(step===2) cam([6,h+5,z+9],[0,h,z],56);
+      else cam([sign*(1.25-.8*u),h+5.9,z+9.6],[0,h,z-1.2],56);
+    }else if(activeRound){
+      const wide=step===0 || step===3 || step>=4;
+      const drift=step%2 ? -1 : 1;
+      const h=wide ? 2.4 : 2.1;
+      const x=wide ? 0 : cue?.actor===1 ? .7 : -.7;
+      const hop=cue?.action==="jump" ? .6*sin(u*pi) : 0;
+      cam([drift*(wide?1.6:3)*(1-.5*push),h+(wide?3.6:1.3)+hop,wide?11.3-push:9.1],
+        [x,h+hop,-.55],wide?54:52);
+    }
     if (mood === "Title") {
       ctx.fillStyle = "#09081b";
       ctx.fillRect(0, 0, 360, 640);
@@ -1378,12 +1419,50 @@ export function rooftopScene(canvas, hd, models) {
         light.drawImage(canvas, 0, 0, 90, 160);
         ctx.save();
         ctx.globalCompositeOperation = "screen";
-        ctx.globalAlpha = 0.15;
+        ctx.globalAlpha = level ? 0.055 : 0.12;
         ctx.drawImage(bloomCanvas, 0, 0, 360, 640);
         ctx.restore();
         ctx.fillStyle = edge;
         ctx.fillRect(0, 0, 360, 640);
       }
+    }
+    if(mood!=="Title"){
+      ctx.save();
+      ctx.textAlign="center";
+      ctx.textBaseline="middle";
+      ctx.lineJoin="round";
+      ctx.lineWidth=3;
+      ctx.strokeStyle="#12142a";
+      ctx.font="900 13px StudioNunito, Arial, sans-serif";
+      const tagged=[];
+      for(const [i,a] of [girl,boy].entries()){
+        if(!a.shadow.visible && !a.root.visible && !(route && (i ? assets.right : assets.left))) continue;
+        if(shot.vanish && cue?.actor===i && u>.45) continue;
+        const v=a.neck.getWorldPosition(new T.Vector3());
+        v.y+=1.93;
+        v.project(C);
+        const x=(v.x+1)*180,y=(1-v.y)*320;
+        if(x<35 || x>310 || y<(activeRound?105:58) || y>385 || v.z>1 || v.z< -1) continue;
+        if(tagged.some(t=>Math.abs(x-t.x)<78 && Math.abs(y-t.y)<18)) continue;
+        tagged.push({x,y});
+        const label=film.names?.[i] || models[i].name || "";
+        ctx.fillStyle=speaker===i?"#ffec7a":"#ffffff";
+        ctx.strokeText(label,x,y,74);
+        ctx.fillText(label,x,y,74);
+      }
+      if(activeRound){
+        const win=step===5;
+        ctx.fillStyle="rgba(13,17,42,.86)";
+        ctx.beginPath();ctx.roundRect(67,53,226,44,12);ctx.fill();
+        ctx.fillStyle=win?"#64ffbf":"#ffffff";
+        ctx.fillText(win?level.win:level.goal,180,69,204);
+        const done=route ? route.landed : Math.min(step+u,5);
+        for(let j=0;j<5;j++){
+          ctx.fillStyle=j<Math.floor(done)?"#63ffbe":"#555a70";
+          ctx.fillRect(89+j*37,84,33,5);
+        }
+      }
+      ctx.restore();
     }
     // Reserve one caption lane per shot so a moving hand never flips it mid-line.
     captions(ctx, shot, u, film.captionStyle, Boolean(item));

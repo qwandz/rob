@@ -1,3 +1,4 @@
+import { levels, round, gameBrief } from "./worlds";
 import { perform, missedCall, reunion } from "./performance";
 import { directorPrompt, parseProduction } from "./production";
 import { useEffect, useState } from "react";
@@ -89,6 +90,23 @@ export function Prompt({
         return;
       }
       if (!ai) {
+        const game = mode === "auto" && gameBrief(text, names);
+        if (game) {
+          const {level, script} = game;
+          const plan = script ? perform(direct(script, names), script) : round(level, quiet.test(text));
+          for (const shot of plan.shots) shot.world = level.id;
+          if (script && !quiet.test(text) && !plan.shots.some(s=>s.speaker !== "Text") && !/^[ ]*caption:/im.test(script)) {
+            const call = plan.shots.find(s => s.stageOnly);
+            if(call){
+              call.line=level.calls[0];
+              call.speaker=(call.blocking?.solo ?? call.blocking?.actor)===1 ? "Right" : "Left";
+              call.stageOnly=false;
+              call.pace="quick";
+            }
+          }
+          await accept(plan, text.trim());
+          return;
+        }
         const episode = mode === "auto" && !quiet.test(text) &&
           (missedCall(text.trim(), names) ?? reunion(text.trim(), names));
         if (episode) {
@@ -175,13 +193,7 @@ export function Prompt({
           maxLength={1200}
           value={text}
           onChange={(e) => change(e.target.value)}
-          placeholder={
-            "At midnight, " +
-            names[1] +
-            " misses " +
-            names[0] +
-            ". He whispers “I kept your seat.” Then she returns."
-          }
+          placeholder={names.join(" and ") + " race through an obby. Or type Surprise me."}
         />
       </label>
       {mode === "auto" && (
@@ -204,6 +216,24 @@ export function Prompt({
             ? "Creating video…"
             : "Create video →"}
       </button>
+      {mode === "auto" && (
+        <details className="episode-tools">
+          <summary>12 game worlds</summary>
+          <p>Tap a world to set the first line. Add your script below it or leave it to play the challenge.</p>
+          <div className="source-options">
+            {levels.map(level => (
+              <button key={level.id} type="button" disabled={busy} onClick={()=>{
+                const current = text.trim();
+                const [head,...rest] = current.split("\n");
+                const body = levels.some(l=>l.name===head) ? rest.join("\n") : current;
+                change(level.name + (body ? "\n"+body : ""));
+              }}>
+                <b>{level.name}</b><span>{level.goal}</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {job && (
         <div role="status">
           {progress}

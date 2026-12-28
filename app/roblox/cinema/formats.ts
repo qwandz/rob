@@ -18,6 +18,8 @@ export const formats = [
   { id: "rule", genre: "Mystery", title: "Never Reply After Midnight",
     hooks: ["Don't answer that phone.", "That's my number calling."],
     ending: "Then who's standing beside me?", score: "suspense", premise: "A late message puts a rooftop friendship in doubt." },
+  { id:"ride", genre:"Ink · Moonlight", title:"The Night Bus", hooks:["Never run alone.", "I missed the bus."], ending:"My ride is here.", score:"chase", premise:"Illustrated widescreen chase. Vault onto the beast and ride into the mist." },
+  { id:"duel", genre:"Ink · Ember", title:"Last Stand", hooks:["Never turn back.", "No more running."], ending:"Now you run.", score:"chase", premise:"Illustrated widescreen duel. Dodge the hunter and turn the chase around." },
 ] as const;
 export type Format = typeof formats[number];
 
@@ -61,6 +63,15 @@ export function formatPlan(format: Format, hook: string, ending: string, caption
   if (!intro || !payoff) throw Error("Write an opening and an ending.");
   let shots: Shot[];
   if (id === "return" || id === "rule") shots = drama(id, intro, payoff);
+  else if(id==="ride" || id==="duel"){
+    const duel=id==="duel";
+    const beats:[NonNullable<Shot["ink"]>,number,string][]=[
+      ["sprint",2,intro],["hunt",1.5,""],["pursuit",2,"Faster!"],["vault",1.5,""],
+      ["turn",2,duel?"Enough.":"Wait."],["pounce",1.5,""],["counter",2,""],
+      [duel?"retreat":"ride",1.5,""],["finish",2,payoff]
+    ];
+    shots=beats.map(([ink,seconds,line])=>({ink,seconds,line,amber:duel,mood:"Talk",camera:"Two shot",speaker:line?"Left":"Text"}));
+  }
   else {
     const level = levels.find(l => l.id === id);
     if (!level) throw Error("Missing game world");

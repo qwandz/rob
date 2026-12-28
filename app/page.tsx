@@ -802,12 +802,13 @@ export default function Studio() {
         (c) => {
           const r = rooftopScene(c, item.fullHD ? 1080 : true, item.cast);
           r.attach(assets);
+          if(item.film.shots[0]?.ink) r.draw(0,item.film,track.lips);
           attached = true;
           return { ...r, draw: (t) => r.draw(t, item.film, track.lips) };
         },
-        item.film.shots.some(shot => shot.world) ? 30 : 24,
+        item.film.shots.some(shot => shot.world || shot.ink) ? 30 : 24,
         !!item.fullHD,
-        proof ? "proof" : item.film.shots.some(s=>s.storyCut) ? "clean" : "studio",
+        proof ? "proof" : item.film.shots.some(s=>s.storyCut || s.ink) ? "clean" : "studio",
       );
     } finally {
       if (!attached) Object.values(assets).forEach((a) => a.dispose());
@@ -1556,7 +1557,7 @@ export default function Studio() {
                   {library
                     ? "Search by name, character, mood, camera or spoken words."
                     : tab === "Preview"
-                      ? finished?.item.fullHD
+                      ? finished?.item.film.shots[0]?.ink ? finished.item.fullHD ? "Finished video · 1920 × 1080" : "Finished video · 1280 × 720" : finished?.item.fullHD
                         ? "Finished video · 1080 × 1920"
                         : "Finished video · 720 × 1280"
                       : tab === "Home"
@@ -1710,7 +1711,7 @@ export default function Studio() {
                   <div className="preview-label">
                     <span>PREVIEW</span>
                     <span>
-                      9:16 · {d.fullHD ? "1080 × 1920" : "720 × 1280"}{" "}
+                      {f.shots[0]?.ink ? d.fullHD ? "16:9 · 1920 × 1080" : "16:9 · 1280 × 720" : d.fullHD ? "9:16 · 1080 × 1920" : "9:16 · 720 × 1280"}{" "}
                       <button
                         className="text-button"
                         onClick={(e) => {
@@ -1878,10 +1879,10 @@ export default function Studio() {
                         checked={!!d.fullHD}
                         onChange={(e) => change({ fullHD: e.target.checked })}
                       />{" "}
-                      Full HD · 1080 × 1920 (slower)
+                      Full HD · {f.shots[0]?.ink ? "1920 × 1080" : "1080 × 1920"} (slower)
                     </label>
                     <p>
-                      {d.series} · {duration}s · 9:16
+                      {d.series} · {duration}s · {f.shots[0]?.ink ? "16:9" : "9:16"}
                     </p>
                     {[
                       [f.names.join(" & "), 0],

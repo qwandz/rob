@@ -1,3 +1,4 @@
+import { drawInk } from "./ink";
 import { buildVisitor } from "./visitor";
 import { stunt } from "./stunts";
 import { applyKinetics } from "./kinetics";
@@ -603,6 +604,15 @@ export function rooftopScene(canvas, hd, models) {
   function draw(t, film, envelope) {
     const { shot, index, progress: u } = locate(film.shots, t),
       { mood, camera } = shot;
+    const wide=!!film.shots[0]?.ink;
+    if(canvas.width!==(wide?640:360)*k){
+      canvas.width=(wide?640:360)*k;
+      canvas.height=(wide?360:640)*k;
+      ctx.scale(k,k);
+      canvas.style.aspectRatio=wide?"16 / 9":"";
+      canvas.style.width=wide?"100%":"";
+    }
+    if(wide) return drawInk(ctx,shot,t,u,film.captionStyle);
     const cue = shot.blocking;
     if (shot.visitor && !visitor) visitor = buildVisitor(S,group,box,orb);
     visitor?.(shot.visitor,index===film.shots.length-1?"reveal":"pursuit",u,t);

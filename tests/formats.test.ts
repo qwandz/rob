@@ -26,3 +26,15 @@ test("custom lines get reading time without changing the next draft", () => {
     assert.throws(() => formatPlan(f, " ", "End", false));
   }
 });
+
+
+test("ink films preserve the two physical outcomes and their cue timing", () => {
+  for (const format of formats.filter(f=>f.id==="duel"||f.id==="ride")){
+    const {shots}=formatPlan(format,format.hooks[0],format.ending,true);
+    assert.equal(total(shots),16);
+    assert.equal(chooseScore(format.score,shots),"wild");
+    assert.equal(chooseScore("no music",shots),null);
+    assert.equal(shots[7].ink,format.id==="ride"?"ride":"retreat");
+    assert.ok(shots.every(s=>s.ink && s.amber===(format.id==="duel")));
+  }
+});

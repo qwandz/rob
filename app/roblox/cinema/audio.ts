@@ -276,7 +276,7 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
     const start = elapsed;
     elapsed += shot.seconds;
     const { world, roundStep: step, blocking } = shot;
-    if (!world && (!blocking || shot.mood === "Title")) continue;
+    if (!shot.ink && !world && (!blocking || shot.mood === "Title")) continue;
     const level = Math.min(1, film.volume / 100) * (shot.speaker === "Text" ? 1 : .68);
     let seed = 31279 + index * 1543 + (world ?? "scene").charCodeAt(0);
     const side = blocking?.actor === 0 ? -.32 : blocking?.actor === 1 ? .32 : 0;
@@ -303,6 +303,32 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
         left[offset + i] += sample * (1 - .65 * position);
         right[offset + i] += sample * (1 + .65 * position);
       }
+    }
+    if (shot.ink) {
+      const beat=shot.ink;
+      const slam=(p:number)=>{
+        burst(p,.62,182,39,.17,.48);
+        burst(p,.27,1900,77,.98,.22);
+        burst(p+.035,.38,340,51,.95,.16,-.7,.7,true);
+      };
+      if (["hunt","sprint","pursuit","ride","retreat"].includes(beat) || (beat==="finish"&&!shot.amber)){
+        const heavy=beat!=="sprint";
+        for(let i=0;i<shot.seconds*4;i++){
+          const p=i/4/shot.seconds;
+          burst(p,.19,heavy?159:340,heavy?42:85,.32,heavy?.32:.14,i%2?.3:-.3);
+          burst(p,.12,1800,230,.95,.12);
+        }
+        burst(0,shot.seconds,440,110,.99,.088,-.7,.7,true);
+      }
+      if(beat==="hunt"||beat==="turn") slam(0);
+      if(beat==="vault"||beat==="pounce"||beat==="counter"){
+        burst(.01,shot.seconds*.45,150,1550,.97,.23,-.9,.9,true);
+        slam(beat==="vault"?.88:beat==="counter"?.46:.74);
+      }
+      if(beat==="pounce"||beat==="hunt"){
+        for(let j=0;j<6;j++)burst(.025,.89,145+j*17,42+j*8,.54,.083,-.6,.4,true);
+      }
+      continue;
     }
     const action = blocking?.action;
     if (!world) {

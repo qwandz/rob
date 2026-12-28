@@ -1582,3 +1582,14 @@ body:has(.lo) .club {
   .lo .story-picks button {gap:2px; padding:9px 12px;}
   .lo .story-picks button[aria-pressed=false]:has(~button[aria-pressed=true]), .lo .story-picks:has([aria-pressed=true]) button[aria-pressed=false] {display:none;}
 }
+
+.lo.creation .short-formats {
+  margin: 12px 0; padding: 14px; border: 1px solid #7664e2;
+  border-radius: 18px; background: #17142e; color: #faf8ff; min-width: 0;
+}
+.lo.creation .short-formats summary { cursor: pointer; font-size: 17px; font-weight: 850; }
+.lo.creation .short-formats label { display: grid; gap: 5px; margin-top: 10px; }
+.lo.creation .short-formats :is(input,select) { width: 100%; min-width: 0; }
+.lo.creation .format-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 8px; margin: 12px 0; }
+.lo.creation .format-grid button { white-space: normal; height: auto; min-height: 46px; line-height: 1.35; padding: 10px; }
+.lo.creation .format-grid button[aria-pressed="true"] { background: #5030bb; border-color: #b9aaff; color: white; }

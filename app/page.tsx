@@ -1,4 +1,5 @@
 "use client";
+import { FormatPicker } from "./roblox/cinema/format-picker";
 import { SceneList } from "./roblox/cinema/scene-list";
 import { moveShot, removeShot } from "./roblox/cinema/timeline";
 import { SceneBuilder } from "./roblox/cinema/scene-builder";
@@ -1084,7 +1085,7 @@ export default function Studio() {
     }
   }
   const previous = films.find((x) => x.series === selectedSeries);
-  async function begin(plan?: Outline, text = "", reference?: string) {
+  async function begin(plan?: Outline, text = "", reference?: string, formatMode?: "edit" | "video") {
     if (
       (!plan && !episodeName.trim()) ||
       (dirty && !confirm("Discard unsaved changes?"))
@@ -1143,8 +1144,15 @@ export default function Studio() {
         locationHint(text)
       )
         item.stage = { ...item.stage, set: undefined };
-      await autoRender(item, plan.fitSpeech);
-      return;
+      if (formatMode) {
+        if (item.stage?.set) item.stage = { ...item.stage, set: undefined };
+        if (item.song?.id.startsWith("studio-score-")) item.song = undefined;
+        setVoiceCast(item.film.voiceCast);
+      }
+      if (formatMode !== "edit") {
+        await autoRender(item, plan.fitSpeech);
+        return;
+      }
     }
     setSaving(true);
     try {
@@ -2888,6 +2896,10 @@ export default function Studio() {
                         />
                       )}
                     </div>
+                  )}
+                  {guided && !linkMode && (
+                    <FormatPicker disabled={!ready || saving}
+                      start={(plan, brief, edit) => void begin(plan, brief, undefined, edit ? "edit" : "video")} />
                   )}
                   <details
                     className="episode-tools"

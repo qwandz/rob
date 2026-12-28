@@ -39,6 +39,7 @@ export async function encode(
   fullHD = false,
   branding: "studio" | "clean" | "proof" = "studio",
 ) {
+  signal.throwIfAborted();
   const config = fullHD
     ? { width: 1080, height: 1920, frameRate: fps, bitrate: 10000000 }
     : { width: 720, height: 1280, frameRate: fps, bitrate: 5000000 };
@@ -56,24 +57,32 @@ export async function encode(
         ? "Full HD encoding unavailable. Select 720p in Review."
         : "Try Chrome with video encoding enabled.",
     );
+  signal.throwIfAborted();
   const output = new Output({
     format: mp4 ? new Mp4OutputFormat() : new WebMOutputFormat(),
     target: new BufferTarget(),
   });
-  let audio;
-  if (file) {
-    const ctx = new OfflineAudioContext(2, 48000 * duration, 48000);
-    const src = ctx.createBufferSource();
-    src.buffer = await ctx.decodeAudioData(await file.arrayBuffer());
-    src.connect(ctx.destination);
-    src.start();
-    audio = editedTrack(mp4, await ctx.startRendering(), signal);
-    output.addAudioTrack(audio.source);
-  }
-  const canvas = document.createElement("canvas");
-  const brand = branding==="studio" ? await lastOnline() : undefined;
-  const studio = create(canvas);
+  let audio: ReturnType<typeof editedTrack> | undefined;
+  let studio: ReturnType<typeof create> | undefined;
   try {
+    if (file) {
+      const ctx = new OfflineAudioContext(2, 48000 * duration, 48000);
+      const src = ctx.createBufferSource();
+      const bytes = await file.arrayBuffer();
+      signal.throwIfAborted();
+      src.buffer = await ctx.decodeAudioData(bytes);
+      signal.throwIfAborted();
+      src.connect(ctx.destination);
+      src.start();
+      const rendered = await ctx.startRendering();
+      signal.throwIfAborted();
+      audio = editedTrack(mp4, rendered, signal);
+      output.addAudioTrack(audio.source);
+    }
+    const canvas = document.createElement("canvas");
+    const brand = branding==="studio" ? await lastOnline() : undefined;
+    signal.throwIfAborted();
+    studio = create(canvas);
     const ctx = canvas.getContext("2d")!;
     const track = new CanvasSource(canvas, {
       codec: mp4 ? "avc" : "vp9",
@@ -100,14 +109,17 @@ export async function encode(
         ctx.restore();
       }
       await audio?.advance((i + 1) / fps);
+      signal.throwIfAborted();
       await track.add(i / fps, 1 / fps);
       if (i % 6 === 0) {
         progress(Math.round((i / (duration * fps)) * 100));
         await new Promise((r) => setTimeout(r, 0));
       }
     }
+    signal.throwIfAborted();
     audio?.source.close();
     await output.finalize();
+    signal.throwIfAborted();
     return new Blob([output.target.buffer!], {
       type: mp4 ? "video/mp4" : "video/webm",
     });
@@ -115,7 +127,10 @@ export async function encode(
     await output.cancel().catch(() => {});
     throw e;
   } finally {
-    studio.dispose();
-    audio?.close();
+    try {
+      studio?.dispose();
+    } finally {
+      audio?.close();
+    }
   }
 }

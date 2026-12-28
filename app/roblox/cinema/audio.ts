@@ -313,6 +313,14 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
     }
     if (step === undefined) continue;
     switch(world) {
+      case "lava":
+        if(step<5){
+          burst(.18,.47,180,38,.63,.22,-.46,.4);
+          burst(.23,shot.seconds*.5,310,1080,.99,.13,.45,-.38,true);
+          for(let j=0;j<5;j++)burst(.29+j*.063,.11,1100-j*120,220,.81,.083,j%2?.63:-.63);
+        }
+        if(step===4)burst(.79,.32,106,32,.34,.3);
+        break;
       case "tower":
         if (step === 4) burst(.6,.38,140,610,.62,.14,0,0,true);
         break;

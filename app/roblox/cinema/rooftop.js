@@ -622,7 +622,8 @@ export function rooftopScene(canvas, hd, models) {
     const level = levels.find(l=>l.id===shot.world);
     const step = shot.roundStep;
     const activeRound = level && step !== undefined;
-    const route = activeRound && level.id==="tower" ? course(step,u) : null;
+    const route = activeRound && (level.id==="tower" || level.id==="lava") ? course(step,u) : null;
+    const lava=level?.id==="lava";
     const place = level?.id ?? shot.place ?? film.sky;
     const school = place === "School",
       forest = place === "Forest";
@@ -671,7 +672,11 @@ export function rooftopScene(canvas, hd, models) {
       amb.color.setHex(night && !dawn ? 0xc1d7ff : 0xfff6fa);
       amb.intensity=1.86;
       key.intensity+=.52;
-      if(place==="camp"){
+      if(lava && route){
+        amb.groundColor.setHex(0xff8550);
+        bounce.position.set(0,route.y+1.6,route.z+.6);
+        bounce.intensity=5+2*sin(t*13);
+      }else if(place==="camp"){
         bounce.position.set(0,1.8,-.9);
         bounce.intensity=3+Math.sin(19*t)+9*E((step??0)+u,3,3.65);
       }else bounce.position.set(0,2.5,1.7);
@@ -897,11 +902,19 @@ export function rooftopScene(canvas, hd, models) {
       a.body.rotation.x += 0.095 * angry - 0.12 * shock;
       if(route){
         const race = step+u;
-        const lead = .63*sin(race*pi*.8)*(1-E(race,4.52,4.96));
+        const lead = (lava ? .94 : .63)*sin(race*pi*.8)*(1-E(race,4.52,4.8));
         a.root.position.z=route.z+s*lead;
         a.root.position.x+=s*(.38+.18*sin(race*pi))*(1-E(race,4.7,5.1));
         a.root.position.y=route.y+route.lift+Math.abs(dance)*.1;
         a.root.rotation.y=step===5 ? Math.PI*(1-E(u,0,.32)) - s*.22 : Math.PI;
+        if(lava && step<5){
+          const air=route.lift/2.4;
+          a.body.rotation.x+=.27*air;
+          a.body.rotation.z+=s*.19*air;
+          a.neck.rotation.y+=s*.6*sin(pi*u);
+          if(step===2 && i===0) a.root.rotation.y+=2*pi*E(u,.14,.8);
+          if(step===4 && i===1) a.body.rotation.x+=.6*E(u,.77,.84)*(1-E(u,.84,1));
+        }
         a.shadow.position.set(a.root.position.x,route.y+.036,a.root.position.z);
         a.shadow.visible=visible && route.lift<1.75;
         a.shadow.material.opacity=.8-.3*route.lift;
@@ -1091,7 +1104,7 @@ export function rooftopScene(canvas, hd, models) {
           q * 0.21 * (contact?.weight ?? 0) * (1 - down) +
           (m ? -q * 0.44 * walk * sin(mt * 6) : 0) -
           q * stride * 0.88 +
-          q * jump * 0.42 +
+          q * jump * (lava ? (i ? -.94 : .94) : .42) +
           q * dance * 0.26;
       }
     }
@@ -1391,6 +1404,8 @@ export function rooftopScene(canvas, hd, models) {
       const h=y+2+lift*.53+.23*landing;
       const target=[0,h,z-.95];
       if(step===5) cam([1.6-2.6*push,h+1.6,z+10.6-2.45*push],[0,h+.2,z],56);
+      else if(lava && step===4 && u>.28 && u<.81)
+        cam([-1.3,h+1.4,z-11.2],[0,h+.22,z],54,-.045*sin(pi*u));
       else if(step===2) cam([4.4,h+6,z+10],target,57,-.05*sin(pi*u));
       else if(step===1) cam([.5,h+3.4,z-11.7],[0,h+.15,z],55);
       else if(step===3) cam([-2+4*push,h+10,z+6],target,55);
@@ -1496,6 +1511,22 @@ export function rooftopScene(canvas, hd, models) {
       }
       if(activeRound){
         const win=step===5;
+        if(lava && step<5){
+          ctx.save();
+          const air=route.lift/2.4;
+          ctx.globalAlpha=.43*air;
+          ctx.strokeStyle="#ffeb86";
+          ctx.lineWidth=1.7;
+          for(let j=0;j<22;j++){
+            const angle=j*2.39996;
+            const r=.88+.15*sin(j*13+t*23);
+            ctx.beginPath();
+            ctx.moveTo(180+202*r*cos(angle),315+360*r*sin(angle));
+            ctx.lineTo(180+244*r*cos(angle),315+434*r*sin(angle));
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
         ctx.fillStyle="rgba(13,17,42,.86)";
         ctx.beginPath();ctx.roundRect(67,53,226,44,12);ctx.fill();
         ctx.fillStyle=win?"#64ffbf":"#ffffff";

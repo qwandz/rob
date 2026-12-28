@@ -32,13 +32,25 @@ export function playground(id, root, box, group, orb) {
     for(const s of sides) b(color,s*3,2.85,z,.48,5.7,.6);
     b(color,0,5.7,z,6.5,.5,.6);
   }
-  if(id==="tower"){
+  const lava=id==="lava";
+  if(id==="tower" || lava){
     for(let i=0;i<=5;i++){
       const y=i*.7,z=-8*i;
-      b(blocks[i],0,y-.63,z,7.6,1.24,5);
-      b(neon[i],0,y-.14,z,7.72,.18,5.12);
+      const pad=group(root,0,y,z);
+      box(pad,lava?"372444":blocks[i],0,-.63,0,7.6,1.24,5);
+      box(pad,lava?"!ffb527":neon[i],0,-.14,0,7.72,.18,5.12);
+      if(lava && i<5){
+        // Drop only after takeoff. The trailing edge pitches into the lava first.
+        anim.push(p=>{
+          const d=clamp((p-i-.18)/.51);
+          pad.position.y=y-6*d*d;
+          pad.rotation.x=1.1*d*d;
+        });
+        burst(i+.27,0,y+.1,z,"!ffc947",.62,3,8);
+      }
       for(const s of sides) {
-        b("!ffffff",s*1.95,y+.01,z,.24,.02,3.4);
+        box(pad,"!ffffff",s*1.95,.01,0,.24,.02,3.4);
+        if(lava) box(pad,"!ffd75d",s*.43,.034,0,.19,.025,1.2).rotation.y=s*.85;
         b("323764",s*6,-4,z,1,11+i,1);
         b(neon[i],s*6,1.6+i*.5,z,1.2,.35,1.2);
       }
@@ -47,11 +59,24 @@ export function playground(id, root, box, group, orb) {
     // of light crosses each landing pad once their feet make contact.
     for(let i=0;i<5;i++){
       const y=.7*i, z=-8*i;
+      if(lava){
+        const vent=group(root,0,y,z-4);
+        for(let j=-3;j<=3;j++){
+          const flame=box(vent,j%2?"!ffec68":"!ff600e",j,0,0,.82,1,.65);
+          anim.push(p=>{
+            const dt=p-i-.47;
+            const h=3.3*Math.exp(-dt*dt*32)*(.88+.12*Math.cos(17*p+j));
+            flame.position.y=-1.45+h/2;
+            flame.scale.y=.1+h;
+          });
+        }
+      }
       const laser=b("!ff2654",0,y,z-4,7.4,.22,.24);
       const core=b("!fff3cc",0,y,z-3.87,7.35,.075,.05);
       const wave=b("!cafff3",0,y+.74,z-8,7.32,.04,.35);
       anim.push(p=>{
         const t=p-i;
+        laser.visible=core.visible=!lava;
         laser.position.y=core.position.y=y+1.15+.68*Math.cos((t-.47)*6.28);
         const sweep=clamp((t-.8)/.26);
         wave.visible=sweep>0&&sweep<1;
@@ -63,6 +88,15 @@ export function playground(id, root, box, group, orb) {
     b("!62ffbf",0,9.7,-42,7,.4,.5);
     const gate=b("!ff5397",0,5,-42,6.2,.35,.25);
     anim.push(p=>gate.position.y=5+4*clamp((p-4.6)*3));
+    if(lava){
+      const sea=group(root);
+      box(sea,"!ef390d",0,-.3,-20,100,.6,100);
+      for(let i=0;i<52;i++){
+        const rock=box(sea,i%3?"!ff9628":"!ffdc48",(i*17%25)-12,.02,6-i*1.04,2+i%6,.05,.43);
+        anim.push(p=>rock.position.x=(i*17%25)-12+1.6*Math.sin(p*3+i));
+      }
+      anim.push(p=>sea.position.y=-1.72+.7*Math.min(p,5)+.11*Math.sin(7*p));
+    }
     b("452399",0,-12,-20,100,.4,100);
     for(let i=0;i<18;i++) b("!cd55ff",0,-11.76,10-4*i,100,.05,.13);
   } else {

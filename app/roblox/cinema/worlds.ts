@@ -1,11 +1,12 @@
 import type { Outline } from "./outline";
 import type { Shot } from "./script";
 
-export const maps = ["tower","camp","garden","town","pet","hotel","dock","island","runway","factory","mystery","arena"] as const;
+export const maps = ["lava","tower","camp","garden","town","pet","hotel","dock","island","runway","factory","mystery","arena"] as const;
 type MapId = typeof maps[number];
 type Action = NonNullable<Shot["blocking"]>["action"];
 type Level = { id: MapId; name: string; match: RegExp; title: string; goal: string; win: string; calls: [string,string]; moves: Action[] };
 export const levels: Level[] = [
+  {id:"lava",name:"Lava Rush",match:/\b(?:lava|volcano|meltdown)\b/i,title:"The Last Platform",goal:"OUTRUN THE LAVA",win:"BOTH SURVIVED",calls:["The floor’s gone!","We made it!"],moves:["jump","jump","jump","jump","jump","dance"]},
   {id:"tower",name:"Sky Sprint",match:/\b(?:obby|parkour|tower of hell|tower race|sky sprint)\b/i,title:"No Respawns",goal:"REACH THE GATE",win:"DUO FINISH",calls:["No checkpoints!","Photo finish!"],moves:["jump","jump","jump","jump","jump","dance"]},
   {id:"camp",name:"Ember Woods",match:/\b(?:99 nights(?: in the forest)?|campfire|ember woods|forest survival)\b/i,title:"One Last Ember",goal:"SAVE THE FIRE",win:"DAWN • BOTH ALIVE",calls:["Last ember!","It caught!"],moves:["point","startle","kneel","wave","stand","hug"]},
   {id:"garden",name:"Mega Harvest",match:/\b(?:grow a garden|mega harvest|garden)\b/i,title:"The Last Seed",goal:"GROW ONE CROP",win:"GIANT HARVEST",calls:["One tiny seed.","That’s lunch?!"],moves:["kneel","point","stand","startle","jump","dance"]},
@@ -28,6 +29,7 @@ export function levelFor(text: string) {
 type Six = [number,number,number,number,number,number];
 type Cut = { ticks: Six; actors: Six; payoff: number };
 const cuts: Record<MapId,Cut> = {
+  lava:    {ticks:[15,13,12,11,20,19],actors:[2,2,2,2,2,2],payoff:5},
   tower:   {ticks:[17,13,11,11,17,21],actors:[2,2,2,2,2,2],payoff:5},
   camp:    {ticks:[17,11,14,17,16,15],actors:[0,1,0,1,0,2],payoff:4},
   garden:  {ticks:[18,10,14,16,18,14],actors:[0,1,0,2,2,2],payoff:4},

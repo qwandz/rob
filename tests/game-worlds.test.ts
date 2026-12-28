@@ -4,7 +4,7 @@ import { course, levels, round, gameBrief } from "../app/roblox/cinema/worlds";
 import { filmSchema } from "../app/roblox/cinema/script";
 const names = ["Mia","Eli"];
 test("each world works with the cast without a selection screen", () => {
-  assert.equal(new Set(levels.map(l=>l.id)).size,12);
+  assert.equal(new Set(levels.map(l=>l.id)).size,13);
   for(const level of levels) {
     assert.equal(gameBrief(level.name,names)?.level.id,level.id);
     const episode=round(level);
@@ -15,6 +15,8 @@ test("each world works with the cast without a selection screen", () => {
   }
 });
 test("explicit scripts override rounds and survive the world heading",()=>{
+  assert.equal(gameBrief("The floor is lava",names)?.level.id,"lava");
+  assert.equal(gameBrief("Lava Rush",names)?.level.id,"lava");
   const text='Eli says "Run!"\nMia jumps.';
   assert.equal(gameBrief("Room Zero\n"+text,names)?.script,text);
   assert.equal(gameBrief("Mia and Eli race through an obby.",names)?.level.id,"tower");

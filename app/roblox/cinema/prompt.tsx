@@ -212,7 +212,7 @@ export function Prompt({
         />
       </label>
       {mode==="auto" && <div className="idea-picks">
-        {Object.entries({"Sky Sprint":"Obby race","Hatch Plaza":"Pet hatch","Room Zero":"Escape"}).map(([name,label])=>(
+        {Object.entries({"Lava Rush":"Lava Rush","Sky Sprint":"Obby race","Hatch Plaza":"Pet hatch","Room Zero":"Escape"}).map(([name,label])=>(
           <button key={name} type="button" disabled={busy} aria-pressed={text.split("\n")[0]===name}
             onClick={()=>pick(name)}>{label}</button>
         ))}
@@ -235,7 +235,7 @@ export function Prompt({
       {mode==="auto" && <small>Voices, captions and music are automatic. Use Wi-Fi for the first voice download.</small>}
       {mode === "auto" && (
         <details className="episode-tools">
-          <summary>Browse all 12 game worlds</summary>
+          <summary>Browse all {levels.length} game worlds</summary>
           <p>Tap a world to set the first line. Add your script below it or leave it to play the challenge.</p>
           <div className="source-options">
             {levels.map(level => (

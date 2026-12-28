@@ -1,8 +1,6 @@
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
-const password = randomUUID();
 const port = 3169;
 const proc = spawn(
   process.execPath,
@@ -14,7 +12,7 @@ const proc = spawn(
     "-p",
     String(port),
   ],
-  { env: { ...process.env, ROB_OWNER_PASSWORD: password }, stdio: "inherit" },
+  { env: { ...process.env, ROB_OWNER_PASSWORD: "" }, stdio: "inherit" },
 );
 try {
   const url = "http://127.0.0.1:" + port;
@@ -33,22 +31,14 @@ try {
     "/quick",
     "/mixer/effects.mp3",
     "/audio/night.m4a",
-    "/api/catalog",
-    "/api/youtube?id=G0Zu4faJv-U",
+    "/api/direct",
     "/ocr/worker.js",
   ]) {
     const res = await fetch(url + path);
-    assert.equal(res.status, 401, path);
-    assert.match(res.headers.get("www-authenticate"), /^Basic/);
+    assert.equal(res.status, 200, path);
+    assert.equal(res.headers.has("www-authenticate"), false, path);
   }
-  const auth = (pw) => ({
-    headers: {
-      Authorization: "Basic " + Buffer.from("owner:" + pw).toString("base64"),
-    },
-  });
-  assert.equal((await fetch(url, auth(randomUUID()))).status, 401);
-  assert.equal((await fetch(url, auth(password))).status, 200);
-  console.log("Owner gate passed");
+  console.log("Public studio access passed");
 } finally {
   proc.kill();
 }

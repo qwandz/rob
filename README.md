@@ -44,10 +44,9 @@ Choose **Export video** and **Render video**. The default HD export has music an
 Use Node 24 and npm. From this checkout in PowerShell run
 
     npm ci
-    Copy-Item .env.example .env.local
-    notepad .env.local
+    npm run dev
 
-Set ROB_OWNER_PASSWORD to a unique random password of at least 16 ASCII characters. Save, then run `npm run dev`. Open http://localhost:3000 and use **owner** and that password. Missing configuration locks the studio. Use HTTPS outside localhost. Close the private browser session to clear cached Basic credentials.
+Open http://localhost:3000. The studio and its API routes require no login. Anyone who can reach a public deployment can use them.
 
 ## Batch tools
 
@@ -71,7 +70,7 @@ Open **Batch tools** at /tools for the title library, screenshot batches, snapsh
 
 ## Verification and rollout
 
-Run npm test, npm run build, then npm run lint (TypeScript). npm run format formats app and tests. CI uses the same Node version. For a private Vercel preview use the Next.js preset, set the owner secret separately in each environment and enable deployment protection. No deployment is required.
+Run npm test, npm run build, then npm run lint (TypeScript). npm run format formats app and tests. CI uses the same Node version. For a private Vercel preview use the Next.js preset, enable deployment protection. No deployment is required.
 
 The initial SQL migration is for a future empty PostgreSQL database and is not run by the app. Durable storage, database integration, production access controls, AI planning and rendering remain open. Keep live generation disabled pending approval.
 
@@ -83,9 +82,9 @@ This preview needs WebGL 2 and a WebCodecs encoder (HTTPS or localhost). It targ
 
 ## Estimate video costs
 
-From Review storyboards, expand Optional paid video estimate. The owner-only API checks the public Vercel AI Gateway catalog when requested. It filters advertised reference-to-video operations, six-second duration and 9:16 ratios. These independent fields cannot guarantee a combination works together. Only simple, unique resolution-specific rates are used. Compare the first attempt to three attempts per shot. Figures exclude all other charges and do not authorize any spend. No API key, prompt, screenshot or user credentials are sent to the catalog.
+From Review storyboards, expand Optional paid video estimate. The API checks the public Vercel AI Gateway catalog when requested. It filters advertised reference-to-video operations, six-second duration and 9:16 ratios. These independent fields cannot guarantee a combination works together. Only simple, unique resolution-specific rates are used. Compare the first attempt to three attempts per shot. Figures exclude all other charges and do not authorize any spend. No API key, prompt, screenshot or user credentials are sent to the catalog.
 
-After building, run `node tests/check-access.mjs` to exercise anonymous and owner requests against an isolated production server on port 3169.
+After building, run `node tests/check-access.mjs` to exercise public requests against an isolated production server on port 3169.
 
 ## Resume a storyboard export
 
@@ -107,7 +106,7 @@ Use **Add a YouTube reference** to enter a watch, Shorts or youtu.be URL along w
 
 Open **Character & title library → YouTube references → Discover & import**. Use **Search YouTube** to open results in another tab, or **Copy research prompt** for a chat with web search. Paste links, a JSON array from the prompt, or the contents of an exported ROB library. The import restores reference rows only.
 
-**Review entries** skips known video IDs, invalid URLs and repeated links. One import accepts up to 100 new rows. For the first 20 missing a title or channel, ROB sends the video ID to its owner-only route, which requests public YouTube oEmbed metadata. No API key, source video or thumbnail is required. Missing fields can be completed manually. Review the title-based suggestions and skip unwanted entries before saving. Personal entries stay in the local browser profile.
+**Review entries** skips known video IDs, invalid URLs and repeated links. One import accepts up to 100 new rows. For the first 20 missing a title or channel, ROB sends the video ID to its route, which requests public YouTube oEmbed metadata. No API key, source video or thumbnail is required. Missing fields can be completed manually. Review the title-based suggestions and skip unwanted entries before saving. Personal entries stay in the local browser profile.
 
 Select up to 50 references and click **Draft from hooks**. ROB uses the editable premise and cast assignment to build local five-scene templates. Source titles, links and channel names stay out of the storyboard. Refine the drafts using the script editor or chat handoff. Discovery runs on demand. This is not a continuous crawler or popularity ranking.
 
@@ -123,7 +122,7 @@ The default mixes pair original instrumental music with preset effects. Courier 
 
 Character, theme and action steps have an optional AI director. Copy the brief into a chat service of your choice, then paste its JSON reply into ROB. The app validates fields before applying them. Only the selected take is saved with the episode. Keep the original JSON if you want to try the other takes later.
 
-For one-click generation, set ROB_GEMINI_KEY as a private server variable on the owner-protected app and restart or redeploy. Use a dedicated Google AI Studio project without billing for free-tier use where available. A billed project may charge for requests. Never paste a key into a prompt, reply, source file or client variable. Remove the variable and redeploy to disable direct access.
+For one-click generation, set ROB_GEMINI_KEY as a private server variable only on a trusted deployment where all visitors may use your quota and restart or redeploy. Use a dedicated Google AI Studio project without billing for free-tier use where available. A billed project may charge for requests. Never paste a key into a prompt, reply, source file or client variable. Remove the variable and redeploy to disable direct access.
 
 Ask Gemini once sends a text brief to Gemini 3.1 Flash-Lite. Actions include theme text, mode and cast names. No artwork or rendered media is uploaded. The route limits input and output per call, with no automatic retries. There is no aggregate spending cap. Normal creation, rendering and replay make no model calls. The model directs supported movements and settings only. Review output before publishing.
 

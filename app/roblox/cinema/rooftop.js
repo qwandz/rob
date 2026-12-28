@@ -1,3 +1,7 @@
+import { buildVisitor } from "./visitor";
+import { stunt } from "./stunts";
+import { applyKinetics } from "./kinetics";
+import { directLens } from "./lens";
 import { listen, pairFrame } from "./reaction-motion";
 import { playground } from "./playground";
 import { course, levels, gemScore } from "./worlds";
@@ -589,6 +593,7 @@ export function rooftopScene(canvas, hd, models) {
           .clone()
           .add(new T.Vector3(i ? -0.66 : 0.66, 2.18, 1))
       : [girl, boy][i].arms[1 - i].localToWorld(new T.Vector3(0, -1.28, 0.26));
+  let visitor;
   let assets = {};
   function attach(next) {
     assets = next;
@@ -599,6 +604,8 @@ export function rooftopScene(canvas, hd, models) {
     const { shot, index, progress: u } = locate(film.shots, t),
       { mood, camera } = shot;
     const cue = shot.blocking;
+    if (shot.visitor && !visitor) visitor = buildVisitor(S,group,box,orb);
+    visitor?.(shot.visitor,index===film.shots.length-1?"reveal":"pursuit",u,t);
     const propState = carried(film.shots, index);
     const atRest = propState?.action === "drop" && !cue?.prop;
     const speaker =
@@ -748,7 +755,9 @@ export function rooftopScene(canvas, hd, models) {
             ? E(u, 0, 0.61)
             : 1
           : 0;
-      const motion = travel(move, u, shot.seconds, shot.vanish);
+      const flight = route && step < 5 && move === "jump" && !shot.storyCut
+        ? stunt(place, step, i, u) : null;
+      const motion = travel(move, flight?.local ?? u, shot.seconds, shot.vanish);
       const { jump, stride } = motion;
       const dance = move === "dance" ? sin(6 * pi * u) : 0;
       const reach =
@@ -790,6 +799,7 @@ export function rooftopScene(canvas, hd, models) {
         motion.depth * (tandem ? 1.75 : 1) + (m ? -0.84 * walk : 0),
       );
       a.shadow.position.set(x, 0.017, a.root.position.z);
+      a.root.rotation.set(0, 0, 0);
       a.root.rotation.y = -s * (0.425 + 0.44 * hug + 0.08 * sin(mt * 1.2));
       a.root.rotation.y +=
         dance * 0.52 +
@@ -923,6 +933,20 @@ export function rooftopScene(canvas, hd, models) {
         a.root.position.x+=s*(.38+.18*sin(race*pi))*(1-E(race,4.7,5.1));
         a.root.position.y=route.y+route.lift+Math.abs(dance)*.1;
         a.root.rotation.y=step===5 ? Math.PI*(1-E(u,0,.32)) - s*.22 : Math.PI;
+        if (flight) {
+          a.root.position.x += flight.x;
+          a.root.position.y = flight.y;
+          a.root.position.z = flight.z;
+          a.body.rotation.z += flight.bank;
+          a.body.rotation.x += flight.slip * .54;
+          a.neck.rotation.x -= flight.slip * .43;
+          if (flight.rotation) {
+            // Rotate around the hips instead of somersaulting around the feet.
+            const pivot = new T.Vector3(0, 2.05, 0);
+            a.root.rotateX(flight.rotation);
+            a.root.position.add(pivot.clone().sub(pivot.applyQuaternion(a.root.quaternion)));
+          }
+        }
         if(gems && step<5){
           const reaching = step===4 || step%2===i;
           const catchPose=E(u,.41,.65)*(1-E(u,.72,.88));
@@ -936,12 +960,16 @@ export function rooftopScene(canvas, hd, models) {
           a.body.rotation.x+=.27*air;
           a.body.rotation.z+=s*.19*air;
           a.neck.rotation.y+=s*.6*sin(pi*u);
-          if(step===2 && i===0) a.root.rotation.y+=2*pi*E(u,.14,.8);
-          if(step===4 && i===1) a.body.rotation.x+=.6*E(u,.77,.84)*(1-E(u,.84,1));
         }
-        a.shadow.position.set(a.root.position.x,route.y+.036,a.root.position.z);
+        a.shadow.position.set(a.root.position.x,route.y+.036,flight?.z ?? a.root.position.z);
         a.shadow.visible=visible && route.lift<1.75;
         a.shadow.material.opacity=.8-.3*route.lift;
+      }
+      if (shot.visitor && !reach && !contact && !level && !down) {
+        const glance = E(u,.08,.45)*(1-E(u,.72,1));
+        a.neck.rotation.x -= .32*glance;
+        a.neck.rotation.y -= s*.32*glance;
+        if (!move || move === "look") a.root.rotation.y -= s*.49*glance;
       }
       const imported = i === 0 ? assets.left : assets.right;
       a.root.visible = visible && !imported;
@@ -1136,6 +1164,16 @@ export function rooftopScene(canvas, hd, models) {
           q * jump * (lava ? (i ? -.94 : .94) : .42) +
           q * dance * 0.26;
       }
+      applyKinetics(a, { shot, i, u: flight?.local ?? u, motion, down,
+        contact: !!contact, reach: !!reach, route: !!route, speaking });
+      if (flight && (flight.tuck || flight.slip)) {
+        for (let j = 0; j < 2; j++) {
+          const arm = a.arms[j].rotation;
+          arm.x += (-1.15 - arm.x) * flight.tuck + (j ? .8 : -1.2) * flight.slip;
+          arm.z *= 1 - .84 * flight.tuck;
+          a.legs[j].rotation.x += (1.25 - a.legs[j].rotation.x) * flight.tuck;
+        }
+      }
     }
     const item = items[propState?.prop];
     for (const object of Object.values(items)) object.visible = object === item;
@@ -1231,7 +1269,7 @@ export function rooftopScene(canvas, hd, models) {
         [
           focus.x + 0.63 - 1.26 * drift,
           focus.y + h,
-          focus.z + 3.9 - 0.78 * drift,
+          focus.z + (cue.action === "read" ? 5.25 : 3.9) - 0.78 * drift,
         ],
         [focus.x, focus.y + 0.23, focus.z],
         43,
@@ -1508,6 +1546,14 @@ export function rooftopScene(canvas, hd, models) {
         cam([1.2-2.4*push,5,13.3-1.15*push],[0,level.id==="garden"?2.9:2,-.25],54);
       }
     }
+    if (!custom && !assets.left && !assets.right)
+      directLens(cam, shot, u, girl.root, boy.root, route, Boolean(item || held || pose.down));
+    if (shot.visitor && !level && !custom && !shot.move) {
+      const x = cue?.solo === undefined ? (girl.root.position.x+boy.root.position.x)/2 : 0;
+      const span = cue?.solo === undefined ? Math.max(Math.abs(girl.root.position.x), Math.abs(boy.root.position.x)) : 1.4;
+      const range = Math.max(12.6-1.35*push,(span+1.45)/.28);
+      cam([x*.35+.65-1.3*push,3.7,range],[x*.35,3.26,-.5],55);
+    }
     if (mood === "Title") {
       ctx.fillStyle = "#09081b";
       ctx.fillRect(0, 0, 360, 640);
@@ -1660,3 +1706,4 @@ export function rooftopScene(canvas, hd, models) {
     },
   };
 }
+

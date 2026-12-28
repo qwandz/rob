@@ -91,6 +91,25 @@ export function playground(id, root, box, group, orb) {
           });
         }
       }
+      if (!gems && (i === 1 || i === 3)) {
+        // Runners split around a central piston as it rises.
+        const piston = group(root,0,y,z-4);
+        box(piston, lava ? "952831" : "331852",0,-2.6,0,1.3,5.2,1.3);
+        for (const h of [-.14,-.68,-1.22])
+          box(piston,lava ? "!ffb32b" : "!f04399",0,h,0,1.45,.16,1.45);
+        box(piston,"!fff5b2",0,.03,0,1.1,.1,1.1);
+        anim.push(p => {
+          const t = p-i;
+          const raised = clamp((t-.04)/.32) * (1-clamp((t-.57)/.21));
+          piston.visible = raised > 0;
+          piston.position.y = y - .5 + (i === 3 ? 5.6 : 4.4) * raised;
+        });
+      }
+      for (const side of sides) {
+        const late = side === 1 && lava && i === 4;
+        burst(i + (gems && i===4 ? .8 : (side===1) === (i%2===1) ? .765 : .83),
+          1.5*side,y+.78,z-8+(late ? 1.85 : 0),lava ? "!ffbe57" : "!a0efff",.24,late ? 1.25 : .72,5);
+      }
       const laser=b("!ff2654",0,y,z-4,7.4,.22,.24);
       const core=b("!fff3cc",0,y,z-3.87,7.35,.075,.05);
       const wave=b("!cafff3",0,y+.74,z-8,7.32,.04,.35);
@@ -116,7 +135,7 @@ export function playground(id, root, box, group, orb) {
     for(const s of sides)b("!62ffbf",s*3.3,6.6,-42,.4,6.3,.5);
     b("!62ffbf",0,9.7,-42,7,.4,.5);
     const gate=b("!ff5397",0,5,-42,6.2,.35,.25);
-    anim.push(p=>gate.position.y=5+4*clamp((p-4.6)*3));
+    anim.push(p=>gate.position.y=5+4.9*clamp((p-4.43)*3.5));
     if(lava){
       const sea=group(root);
       box(sea,"!ef390d",0,-.3,-20,100,.6,100);
@@ -305,3 +324,4 @@ export function playground(id, root, box, group, orb) {
   }
   return p=>anim.forEach(sample=>sample(p));
 }
+

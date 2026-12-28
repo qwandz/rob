@@ -32,6 +32,7 @@ export function scoreFor(text: string) {
   return "music";
 }
 export const scores = {
+  breakaway: "Breakaway · arcade sprint",
   afterglow: "Afterglow · piano and guitar",
   night: "Night · reflective",
   dread: "Dread · suspense",
@@ -42,6 +43,7 @@ export type Score = keyof typeof scores;
 export function chooseScore(text: string, shots: Shot[]): Score | null {
   const hint = scoreFor(text);
   if (hint !== "music") return hint;
+  if (shots.some(s => s.world === "lava" && s.roundStep !== undefined)) return "breakaway";
   if (/\b(race|chase|party|celebrate|adventure|dance)\b/i.test(text)) return "music";
   if (shots.some(s => s.mood === "Tears" || s.mood === "Memorial" || s.mood === "Shy" ||
       s.blocking?.action === "hug" || /\b(love you|miss you|missed you)\b/i.test(s.line))) return "afterglow";
@@ -59,10 +61,10 @@ export async function soundtrack(
   const score = choice ?? chooseScore(text, shots);
   if (!score) return undefined;
   if (!choice && previous && (!previous.id.startsWith("studio-score-") || previous.id === "studio-score-" + score)) return previous;
-  if (score === "afterglow") {
-    const res = await fetch("/audio/afterglow.mp3", { signal });
-    if (!res.ok) throw Error("Afterglow unavailable");
-    return { name: scores.afterglow, id: "studio-score-afterglow", file: await res.blob(), date: 0 };
+  if (score === "afterglow" || score === "breakaway") {
+    const res = await fetch("/audio/" + score + ".mp3", { signal });
+    if (!res.ok) throw Error(scores[score] + " unavailable");
+    return { name: scores[score], id: "studio-score-" + score, file: await res.blob(), date: 0 };
   }
   const ext = document
     .createElement("audio")
@@ -79,3 +81,4 @@ export async function soundtrack(
     date: 0,
   };
 }
+

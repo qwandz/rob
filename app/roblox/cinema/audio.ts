@@ -1,3 +1,4 @@
+import { jumpClock } from "./stunts";
 import { classify } from "./mouth";
 import { wave } from "../../mixer";
 import { rooftop, total, type Film } from "./script";
@@ -267,7 +268,7 @@ export async function mix(f: Film, music?: Blob, level = 18) {
 // Render directly into the stereo mix, after voice analysis and before the
 // peak ceiling. Seeds depend on the cut, so repeated exports sound identical.
 export function gameEffects(buffer: AudioBuffer, film: Film) {
-  if (!(film.volume > 0) || !film.shots.some(s => s.world)) return;
+  if (!(film.volume > 0)) return;
   const hz = buffer.sampleRate;
   const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
   let elapsed = 0;
@@ -275,9 +276,9 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
     const start = elapsed;
     elapsed += shot.seconds;
     const { world, roundStep: step, blocking } = shot;
-    if (!world) continue;
+    if (!world && (!blocking || shot.mood === "Title")) continue;
     const level = Math.min(1, film.volume / 100) * (shot.speaker === "Text" ? 1 : .68);
-    let seed = 31279 + index * 1543 + world.charCodeAt(0);
+    let seed = 31279 + index * 1543 + (world ?? "scene").charCodeAt(0);
     const side = blocking?.actor === 0 ? -.32 : blocking?.actor === 1 ? .32 : 0;
 
     // Blend a sliding resonant impact with filtered air. Fast attacks give
@@ -304,6 +305,33 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
       }
     }
     const action = blocking?.action;
+    if (!world) {
+      if (shot.visitor === "dragon") {
+        for (let flap = .17; flap < shot.seconds; flap += 2 * Math.PI / 8.5)
+          burst(flap / shot.seconds,.34,170,48,.91,.088,-.36,.36,true);
+        burst(.04,.63,102,42,.65,.107);
+      } else if (shot.visitor === "ghost") {
+        burst(.05,.7 * shot.seconds,480,115,.76,.058,-.6,.6,true);
+      }
+      // Tie foley to the prop and movement curves, including quiet reaction shots.
+      if (action === "drop" && blocking?.prop) {
+        const hit = .19 + .58 / shot.seconds;
+        const hard = blocking.prop === "key" || blocking.prop === "phone";
+        burst(hit,.15,hard ? 1350 : 260,95,.64,.114);
+        burst(hit + .12 / shot.seconds,.075,hard ? 970 : 180,85,.8,.055);
+      }
+      if (action === "give" || action === "find")
+        burst(.32,.28,310,115,.99,.053,side,action==="give" ? -side : side,true);
+      if (action === "run" || action === "leave" || action === "arrive") {
+        const span = action === "leave" ? 1 : Math.min(1,(action==="run"?2.5:3.3)/shot.seconds);
+        for (let k=0;k<6;k++) burst((.12+.12*k)*span,.105,175,65,.56,.082,side);
+      }
+      if (shot.chat === "received" || / is online[.!]?$/i.test(shot.line))
+        burst(.015,.16,1230,790,.13,.086);
+      if (shot.chat === "typing")
+        for (const p of [.12,.17,.3,.57,.65]) burst(p,.045,1040,270,.81,.042);
+      if (action !== "jump") continue;
+    }
     if(shot.storyCut){
       burst(0,shot.seconds,100,125,1,.024,-.35,.35,true);
       if(shot.line) burst(.025,.16,850,240,.37,.075);
@@ -317,7 +345,19 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
         for(const d of [-1,1]) burst(.6+.09*d,.21,550,1540,.12,.12,d*.45,d*.7,true);
       }
     }
-    if (action === "jump") {
+    if (action === "jump" && step !== undefined && step < 5 &&
+        (world === "tower" || world === "gems" || world === "lava")) {
+      for (const actor of [0,1]) {
+        const clock = jumpClock(world,step,actor);
+        const pan = actor ? .55 : -.55;
+        burst(clock.launch,.23,260,790,.78,.073,pan,pan*.5,true);
+        burst(clock.land,.2,205,54,.38,.155,pan);
+      }
+      if (world !== "gems" && (step === 1 || step === 3))
+        burst(.14,.29,110,680,.81,.13,-.45,.45,true);
+      if (world !== "gems" && step === 2)
+        burst(.22,.46,270,940,.91,.12,-.38,.38,true);
+    } else if (action === "jump") {
       burst(.12,.28,260,790,.78,.112,side,-side,true);
       burst(.8,.23,222,54,.26,.25);
       burst(.81,.105,1650,320,.96,.13);
@@ -392,3 +432,4 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
     if(step===5) burst(.06,.44,540,1560,.31,.116,0,0,true);
   }
 }
+

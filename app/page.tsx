@@ -1940,6 +1940,16 @@ export default function Studio() {
                     <button onClick={() => insert(reaction(shot))}>
                       ＋ Reaction shot
                     </button>
+                    {!shot.world && <label>
+                      Background character
+                      <select value={shot.visitor ?? ""} onChange={e => patch({
+                        visitor: (e.target.value || undefined) as Shot["visitor"],
+                      })}>
+                        <option value="">None</option>
+                        <option value="dragon">Flying dragon</option>
+                        <option value="ghost">Floating ghost</option>
+                      </select>
+                    </label>}
                     <label>
                       Camera movement
                       <select
@@ -3205,3 +3215,4 @@ export default function Studio() {
     </div>
   );
 }
+

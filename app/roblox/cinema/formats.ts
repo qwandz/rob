@@ -69,6 +69,15 @@ export function formatPlan(format: Format, hook: string, ending: string, caption
       return { ...s, line: i === 0 ? intro : payoff, stageOnly: false };
     });
   }
+  if (id === "lava") {
+    // Introduce the wager, reverse the lead, then hold the slip and recovery.
+    const seconds = [2.5, 1.35, 1.55, 1.35, 2.75, 2.5];
+    shots.forEach((s, i) => { s.seconds = seconds[i]; });
+    Object.assign(shots[1], { speaker: "Right", line: "Easy.", expression: "Joy", stageOnly: false });
+    Object.assign(shots[3], { speaker: "Left", line: "Watch out!", expression: "Shock", stageOnly: false });
+    shots[4].expression = "Shock";
+    shots[5].expression = "Relief";
+  }
   for (const shot of shots) {
     if (shot.speaker === "Text") continue;
     shot.seconds = Math.max(shot.seconds, (Math.ceil(shot.line.length / 13 * 10) + 2) / 10);
@@ -77,3 +86,4 @@ export function formatPlan(format: Format, hook: string, ending: string, caption
   shots[0].sceneStart = true;
   return { ...filmSchema.parse({ title: format.title, shots }), fitSpeech: true };
 }
+

@@ -40,6 +40,10 @@ export function perform(plan: Outline, text: string): Outline {
     } else if (spoken && prev?.camera === s.camera && cue?.solo === undefined && !tender && !shock) {
       s.camera = "Two shot";
     }
+    if (original.visitor && !original.move) {
+      s.camera = "Wide";
+      delete s.move;
+    }
     if (timed) return s;
     if (s.stageOnly && action) {
       s.seconds =
@@ -141,3 +145,4 @@ export function reunion(text: string, names: string[]): Outline | undefined {
   cut(0, "", "hug", 2.8, "Two shot", "Relief");
   return { title: days ? "Message " + (days + 1) : "The Unsent Message", shots, fitSpeech: true };
 }
+

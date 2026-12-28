@@ -57,7 +57,7 @@ function drama(id: "return" | "rule", hook: string, end: string) {
   return shots;
 }
 
-export function formatPlan(format: Format, hook: string, ending: string, captions: boolean): Outline {
+export function formatPlan(format: Format, hook: string, ending: string, captions: boolean, cast:Pick<Shot,"hero"|"mount">={}): Outline {
   const id = format.id;
   const intro = hook.trim(), payoff = ending.trim();
   if (!intro || !payoff) throw Error("Write an opening and an ending.");
@@ -70,7 +70,7 @@ export function formatPlan(format: Format, hook: string, ending: string, caption
       ["turn",2,duel?"Enough.":"Wait."],["pounce",1.5,""],["counter",2,""],
       [duel?"retreat":"ride",1.5,""],["finish",2,payoff]
     ];
-    shots=beats.map(([ink,seconds,line])=>({ink,seconds,line,amber:duel,mood:"Talk",camera:"Two shot",speaker:line?"Left":"Text"}));
+    shots=beats.map(([ink,seconds,line])=>({hero:cast.hero,mount:cast.mount,ink,seconds,line,amber:duel,mood:"Talk",camera:"Two shot",speaker:line?"Left":"Text"}));
   }
   else {
     const level = levels.find(l => l.id === id);

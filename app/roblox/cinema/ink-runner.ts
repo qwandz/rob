@@ -63,6 +63,7 @@ export function runner(
   phase: number,
   pose: Pose,
   color: string,
+  hero: "Courier" | "Bot" | "Hare" = "Courier",
 ) {
   const t = phase - Math.floor(phase),
     wave = t * Math.PI * 2;
@@ -213,6 +214,40 @@ export function runner(
     faceY,
     (pose === "brace" ? -10 : idle ? -4 : 6) + 2 * Math.sin(wave),
   );
+  if (hero !== "Courier") {
+    if (hero === "Hare") {
+      for (const i of [-1, 1]) {
+        c.save();
+        c.translate(i * 17, -23);
+        c.rotate((run ? -0.98 : -0.34) + i * 0.22 + 0.14 * Math.sin(wave + i));
+        paint("M-10 4 Q-30 -99 1 -96 Q21 -79 11 7Z", "#fff1d3");
+        paint("M-4 -8 Q-15 -87 1 -81 L5 -5Z", "#ee8987", 1);
+        c.restore();
+      }
+      paint(
+        "M-39 24 Q-53 -38 -4 -42 Q39 -44 39 1 Q64 21 25 33 L-13 37Z",
+        "#fff3e0",
+      );
+      paint("M6 -15 Q26 -28 25 3 Q14 14 7 3Z", ink);
+      paint("M13 -12 L20 -13 L16 -6Z", rim, 0);
+      paint("M36 6 L49 6 L43 12Z", "#ec6873", 2);
+      paint("M-38 0 L-17 5 L-27 13Z", "#c8a0a3", 1);
+    } else {
+      paint("M-29 -22 L-30 -60 L-20 -60 L-18 -20Z", gold);
+      paint("M-35 -67 L-17 -67 L-17 -53 L-35 -53Z", "#fe7640");
+      paint(
+        "M-53 -26 L-36 -41 L39 -41 L54 -25 L54 21 L38 32 L-41 32 L-53 18Z",
+        "#efa73b",
+      );
+      paint("M-28 -27 H47 V16 H-28Z", ink);
+      for (const x of [-15, 23])
+        paint("M" + x + " -17h12v22h-12Z", "#7fffff", 1);
+      paint("M-55 -14H-37V13H-55Z", "#677999");
+    }
+    c.restore();
+    c.restore();
+    return;
+  }
   // Hood with a swept crest and a deep, black face opening.
   paint(
     "M-41 27 Q-31 14 -43 -4 L-39 -3 L-52 -34 L-23 -30 Q-4 -48 22 -31 L36 -42 L36 -21 Q49 -8 39 19 L22 35 L-17 37Z",

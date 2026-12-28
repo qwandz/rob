@@ -315,6 +315,11 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
         const heavy=beat!=="sprint";
         for(let i=0;i<shot.seconds*4;i++){
           const p=i/4/shot.seconds;
+          if(heavy && shot.mount==="Ray"){
+            if(i%2===0) burst(p,.46,110,610,.93,.14,-.55,.55,true);
+            continue;
+          }
+          if(heavy && shot.mount==="Walker") burst(p,.115,1700,465,.21,.094);
           burst(p,.19,heavy?159:340,heavy?42:85,.32,heavy?.32:.14,i%2?.3:-.3);
           burst(p,.12,1800,230,.95,.12);
         }

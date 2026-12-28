@@ -1,4 +1,5 @@
 import { Easing } from "@tweenjs/tween.js";
+import { mount, suspension } from "./ink-forms";
 import { runner } from "./ink-runner";
 import { beast } from "./ink-beast";
 import { forest } from "./ink-forest";
@@ -58,6 +59,98 @@ function lettering(c: C, s: Shot, u: number, classic: boolean) {
   });
   c.restore();
 }
+// Sample from shot time so a seek, preview and export follow the same path.
+export function tracking(
+  beat: NonNullable<Shot["ink"]>,
+  u: number,
+  seconds: number,
+  warm: boolean,
+) {
+  const sec = u * seconds,
+    phase = (sec * 2 + 0.25) % 1;
+  let zoom = 1,
+    roll = 0,
+    x = 640,
+    y = 360;
+  const arc = Math.sin(Math.PI * u);
+  switch (beat) {
+    case "sprint":
+      zoom = 1.05 + 0.09 * ease(u);
+      roll = -0.035 * arc;
+      x = 630 + 38 * u;
+      y = 375;
+      break;
+    case "hunt": { // Start tight on the paw contacts then whip up to the eye line.
+      const lift = ease((u - 0.12) / 0.29);
+      zoom = 2.14 - 0.95 * lift;
+      roll = -0.09 + 0.135 * lift;
+      x = 423 + 460 * u - 24 * lift;
+      y = 505 - 199 * lift;
+      break;
+    }
+    case "pursuit":
+      zoom = 1.15 - 0.12 * ease(u);
+      roll = 0.064 * (1 - u);
+      x = 690 - 50 * u;
+      y = 370;
+      break;
+    case "vault":
+      zoom = 1.12 - 0.07 * arc;
+      roll = -0.052 * Math.cos(u * Math.PI);
+      x = 683 - 86 * u;
+      y = 361;
+      break;
+    case "turn":
+      zoom = 1.08 + 0.17 * ease(u);
+      roll = -0.035 * arc;
+      x = 612;
+      y = 342;
+      break;
+    case "pounce":
+      zoom =
+        1.11 + 0.32 * ease((u - 0.45) / 0.29) - 0.18 * ease((u - 0.74) / 0.26);
+      roll = 0.04 - 0.095 * arc;
+      x = 676 - 114 * ease(u);
+      y = 380;
+      break;
+    case "counter": {
+      if (!warm) break;
+      const snap = ease((u - 0.28) / 0.18) - ease((u - 0.55) / 0.35);
+      zoom = 1.12 + 0.44 * snap;
+      roll = -0.055 + 0.135 * snap;
+      x = 640 - 95 * snap;
+      y = 375;
+      break;
+    }
+    case "ride":
+      zoom = 1.34 - 0.22 * ease(u);
+      roll = -0.046 * arc;
+      x = 504 + 183 * u;
+      y = 359;
+      break;
+    case "retreat":
+      zoom = 1.19 - 0.16 * ease(u);
+      roll = 0.065 * (1 - u);
+      x = 589 + 51 * u;
+      y = 380;
+      break;
+    case "finish":
+      zoom = warm ? 1 + 0.19 * ease(u) : 1;
+      break;
+  }
+  // Keep all four screen corners on the painted set during rolls.
+  const co = Math.abs(Math.cos(roll)),
+    si = Math.abs(Math.sin(roll));
+  const w = (640 * co + 360 * si) / zoom,
+    h = (360 * co + 640 * si) / zoom;
+  return {
+    zoom,
+    roll,
+    x: Math.max(w, Math.min(1280 - w, x)),
+    y: Math.max(h, Math.min(720 - h, y)),
+    phase,
+  };
+}
 export function drawInk(
   c: C,
   s: Shot,
@@ -70,7 +163,8 @@ export function drawInk(
   const b = s.ink ?? "sprint",
     warm = !!s.amber,
     sec = s.seconds * u,
-    phase = ((Math.floor(sec * 15) / 15) * 2 + 0.25) % 1;
+    cam = tracking(b, u, s.seconds, warm),
+    phase = cam.phase;
   const fast =
     ["sprint", "pursuit", "hunt", "ride", "retreat", "vault"].includes(b) ||
     (b === "finish" && !warm);
@@ -86,11 +180,31 @@ export function drawInk(
             : -1;
   const dt = (u - impact) * s.seconds;
   const kick = dt >= 0 ? unit(1 - dt * 4) ** 2 : 0;
-  const scroll = fast ? sec * (b === "sprint" ? 690 : 1150) : 120 * ease(u);
+  const scroll = fast
+    ? b === "sprint"
+      ? 690 * sec
+      : b === "pursuit"
+        ? sec * (890 + 260 * u)
+        : b === "finish"
+          ? 1150 * t
+          : b === "ride"
+            ? 1150 * t
+            : 1150 * sec
+    : 120 * ease(u);
+  function frame() {
+    c.translate(640, 360);
+    c.rotate(cam.roll);
+    c.scale(cam.zoom, cam.zoom);
+    c.translate(-cam.x, -cam.y);
+  }
+  c.save();
+  frame();
   forest(c, scroll, t, warm, false);
+  c.restore();
   if (style === "pulse" || !style) lettering(c, s, u, false);
   c.save();
-  c.translate(17 * kick * Math.sin(dt * 146), 12 * kick * Math.cos(dt * 110));
+  frame();
+  c.translate(9 * kick * Math.sin(dt * 65), 7 * kick * Math.sin(dt * 48));
   function actor(
     kind: "cat" | "kid",
     x: number,
@@ -103,18 +217,43 @@ export function drawInk(
     c.save();
     c.fillStyle = "#07091172";
     c.beginPath();
-    c.ellipse(x, 601, (kind === "kid" ? 94 : 218) * size, 14 * size, 0, 0, 7);
+    if (!(kind === "kid" && (b === "ride" || (b === "finish" && !warm))))
+      c.ellipse(x, 601, (kind === "kid" ? 94 : 218) * size, 14 * size, 0, 0, 7);
     c.fill();
     c.translate(x, y);
-    c.scale(flip ? -size : size, size);
-    c.rotate(rot);
-    if (kind === "cat") beast(c, phase, pose as Parameters<typeof beast>[2]);
+    const width =
+      kind === "kid"
+        ? s.hero === "Bot"
+          ? 1.24
+          : s.hero === "Hare"
+            ? 0.88
+            : 1
+        : 1;
+    c.scale((flip ? -size : size) * width, size);
+    // Tuck around the hips, keeping the feet fixed on takeoff and landing.
+    if (rot) {
+      c.translate(0, -105);
+      c.rotate(rot);
+      c.translate(0, 105);
+    }
+    if (kind === "kid" && b === "vault") {
+      const squash =
+        0.19 *
+        (Math.sin(Math.PI * unit(u / 0.12)) +
+          Math.sin(Math.PI * unit((u - 0.88) / 0.12)));
+      c.scale(1 + squash * 0.5, 1 - squash);
+    }
+    if (kind === "cat" && s.mount && s.mount !== "Lynx")
+      mount(c, s.mount, phase, pose);
+    else if (kind === "cat")
+      beast(c, phase, pose as Parameters<typeof beast>[2]);
     else
       runner(
         c,
         phase,
         pose as Parameters<typeof runner>[2],
-        warm ? "#098e96" : "#d12b35",
+        s.hero === "Bot" ? "#395ea3" : warm ? "#098e96" : "#d12b35",
+        s.hero,
       );
     c.restore();
   }
@@ -144,19 +283,28 @@ export function drawInk(
     cat(100 + 1110 * u, 605, 1.07, "run");
     kid(
       880 - 440 * a,
-      600 - 382 * 4 * a * (1 - a),
+      600 - 300 * 4 * a * (1 - a),
       1,
       a === 0 ? "run" : a === 1 ? "brace" : "jump",
-      a === 1,
-      6.28 * ease(a),
+      false,
+      Math.PI * 2 * (a - Math.sin(2 * Math.PI * a) * 0.085),
     );
   }
   if (b === "turn") {
-    const z = 1.9 + 1.35 * Easing.Exponential.Out(u);
-    kid(502, 358 + 205 * z, z, u < 0.27 ? "brace" : "idle", false);
+    const z =
+      s.hero === "Hare"
+        ? 1.7 + 0.48 * ease(u)
+        : 1.9 + 1.35 * Easing.Exponential.Out(u);
+    kid(
+      502,
+      (s.hero === "Hare" ? 470 : 358) + 205 * z,
+      z,
+      u < 0.27 ? "brace" : "idle",
+      false,
+    );
   }
   if (b === "pounce") {
-    const a = unit(u / 0.74);
+    const a = unit(u / 0.74) ** 1.65;
     kid(310, 600, 1.14, "brace");
     cat(
       1350 - 610 * a,
@@ -167,7 +315,7 @@ export function drawInk(
     );
   }
   if (b === "counter") {
-    const a = ease(u / 0.46),
+    const a = unit(u / 0.46) ** 2.4,
       d = ease((u - 0.54) / 0.46);
     cat(
       780 + (warm ? 410 * d : 0),
@@ -178,26 +326,41 @@ export function drawInk(
     );
     kid(
       310 + (warm ? 171 : 270) * a + (warm ? -65 : 230) * d,
-      600 - (warm ? 65 : 333) * a + (warm ? 65 : 67) * d,
+      600 - (warm ? 65 : 275) * a + (warm ? 65 : 9) * d,
       1.12,
-      warm ? "strike" : "jump",
+      u < 0.18
+        ? "brace"
+        : warm
+          ? u > 0.76
+            ? "idle"
+            : "strike"
+          : u > 0.85
+            ? "brace"
+            : "jump",
       !warm && a === 1,
     );
   }
   if (b === "ride" || (b === "finish" && !warm)) {
-    const x = b === "ride" ? 380 + 420 * u : 640 + 580 * u;
+    const x = b === "ride" ? 380 + 420 * u : 800 + 408 * u;
     cat(x, 605, 1.26, "run");
-    kid(x - 45, 332 + 22 * Math.sin(phase * 6.28), 0.98, "brace");
+    kid(
+      x - 45,
+      (s.mount === "Ray" ? 346 : 332) + 1.26 * suspension(s.mount, phase),
+      0.98,
+      "brace",
+    );
   }
   if (b === "retreat") {
     cat(720 + 970 * u, 600, 1.15, "run");
     kid(280 - 170 * u, 600, 1.21, "idle");
   }
-  if (b === "finish" && warm) kid(650, 700, 1.88 + 0.16 * u, "idle");
+  if (b === "finish" && warm)
+    kid(650, s.hero === "Hare" ? 790 : 700, 1.88 + 0.16 * u, "idle");
   c.restore();
   if (fast) {
     c.save();
     c.globalAlpha = s.line ? 0.31 : 1;
+    frame();
     forest(c, scroll, t, warm, true);
     c.restore();
   }

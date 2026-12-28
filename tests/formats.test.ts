@@ -38,3 +38,30 @@ test("ink films preserve the two physical outcomes and their cue timing", () => 
     assert.ok(shots.every(s=>s.ink && s.amber===(format.id==="duel")));
   }
 });
+
+import { tracking } from "../app/roblox/cinema/ink";
+import { filmSchema } from "../app/roblox/cinema/script";
+
+test("each ink pairing survives serialization in both cuts",()=>{
+ for(const f of formats.filter(x=>x.id==="ride"||x.id==="duel")){
+  for(const hero of ["Courier","Bot","Hare"] as const) for(const mount of ["Lynx","Walker","Ray"] as const){
+   const plan=formatPlan(f,f.hooks[0],f.ending,true,{hero,mount});
+   const film=filmSchema.parse(JSON.parse(JSON.stringify(plan)));
+   assert.ok(film.shots.every(s=>s.hero===hero && s.mount===mount));
+  }
+ }
+});
+test("camera rolls keep all four corners covered and stride advances every frame",()=>{
+ for(const f of formats.filter(x=>x.id==="ride"||x.id==="duel")){
+  for(const s of formatPlan(f,f.hooks[0],f.ending,true).shots){
+   let prev=-1;
+   for(let i=0;i<=30*s.seconds;i++){
+    const {x,y,zoom,roll,phase}=tracking(s.ink!,i/(30*s.seconds),s.seconds,!!s.amber);
+    assert.notEqual(phase,prev);prev=phase;
+    const co=Math.cos(roll),si=Math.abs(Math.sin(roll));
+    assert.ok(Math.abs(x-640)+(640*co+360*si)/zoom<=640.0001,s.ink);
+    assert.ok(Math.abs(y-360)+(360*co+640*si)/zoom<=360.0001,s.ink);
+   }
+  }
+ }
+});

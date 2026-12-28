@@ -70,6 +70,8 @@ export const beat = z.object({
   chat: z.enum(["reaction", "sent", "typing", "received", "blackout"]).optional(),
   sceneStart: z.boolean().optional(),
   visitor: z.enum(["dragon", "ghost"]).optional(),
+  hero: z.enum(["Courier","Hare","Bot"]).optional(),
+  mount: z.enum(["Lynx","Ray","Walker"]).optional(),
   ink: z.enum(["sprint","hunt","pursuit","vault","turn","pounce","counter","ride","retreat","finish"]).optional(),
   amber: z.boolean().optional(),
   storyCut: z.boolean().optional(),

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formats, formatPlan, type Format } from "./formats";
-import { total } from "./script";
+import { total,type Shot } from "./script";
 import type { Outline } from "./outline";
 
 export function FormatPicker({ disabled, start }: {
@@ -8,6 +8,8 @@ export function FormatPicker({ disabled, start }: {
   start: (plan: Outline, brief: string, edit: boolean) => void;
 }) {
   const [format, choose] = useState<Format>(formats[0]);
+  const [hero,setHero]=useState<Shot["hero"]>("Courier");
+  const [mount,setMount]=useState<Shot["mount"]>("Lynx");
   const [captions, silent] = useState(false);
   const [drafts, save] = useState<Record<string, { hook: string; end: string }>>({});
   const draft = drafts[format.id] ?? { hook: format.hooks[0], end: format.ending };
@@ -15,7 +17,7 @@ export function FormatPicker({ disabled, start }: {
     save({ ...drafts, [format.id]: { ...draft, ...patch } });
   }
   const plan = draft.hook.trim() && draft.end.trim()
-    ? formatPlan(format, draft.hook, draft.end, captions) : null;
+    ? formatPlan(format, draft.hook, draft.end, captions,{hero,mount}) : null;
   const brief = format.score + " · " + format.premise + (captions ? " No dialogue." : "");
   return <details className="short-formats">
     <summary>Start with a Shorts format</summary>
@@ -25,6 +27,12 @@ export function FormatPicker({ disabled, start }: {
     </div>
     <h3>{format.title}</h3>
     <p>{format.premise}</p>
+    {(format.id==="ride"||format.id==="duel")&&<>
+      <h4>Lead character</h4>
+      <div className="format-grid">{(["Courier","Hare","Bot"] as const).map(x=><button type="button" key={x} aria-pressed={hero===x} onClick={()=>setHero(x)}>{x}</button>)}</div>
+      <h4>Chaser</h4>
+      <div className="format-grid">{(["Lynx","Ray","Walker"] as const).map(x=><button type="button" key={x} aria-pressed={mount===x} onClick={()=>setMount(x)}>{x}</button>)}</div>
+    </>}
     <div className="format-grid">
       {format.hooks.map((hook, i) => <button key={hook} type="button"
         aria-pressed={draft.hook === hook} onClick={() => edit({ hook })}>
@@ -45,3 +53,4 @@ export function FormatPicker({ disabled, start }: {
     </div>
   </details>;
 }
+

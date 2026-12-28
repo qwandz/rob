@@ -668,6 +668,16 @@ export function rooftopScene(canvas, hd, models) {
       key.intensity=night && !dawn ? 1.65 : 2.15;
       amb.groundColor.setHex(0x949bc7);
       bounce.intensity=1.4;
+      amb.color.setHex(night && !dawn ? 0xc1d7ff : 0xfff6fa);
+      amb.intensity=1.86;
+      key.intensity+=.52;
+      if(place==="camp"){
+        bounce.position.set(0,1.8,-.9);
+        bounce.intensity=3+Math.sin(19*t)+9*E((step??0)+u,3,3.65);
+      }else bounce.position.set(0,2.5,1.7);
+    }else{
+      amb.intensity=1.35;
+      bounce.position.set(0,2.5,1.7);
     }
     S.fog = forest && !custom ? forestMist : null;
     bulbs.visible = memory;
@@ -751,6 +761,11 @@ export function rooftopScene(canvas, hd, models) {
       const tandem = actor === 2 && (move === "run" || move === "arrive");
       x += s * motion.offset * (tandem ? 0.11 : 1);
       x += dance * 0.18;
+      // Leave a sightline to interactive props, then close it for the embrace.
+      if(activeRound && !route && !["town","island","hotel","mystery"].includes(place)){
+        const together = ["pet","camp"].includes(place) ? E(step+u,4.6,5.24) : 0;
+        x += s*(1-together)*(place==="camp"?.84:place==="runway"?.24:.55);
+      }
       const bend = move === "find" ? E(u, 0, 0.24) * (1 - E(u, 0.31, 0.78)) : 0;
       const flinch = move === "startle" ? sin(pi * u) * Math.exp(-u * 2) : 0;
       x += s * (0.46 * flinch - 0.23 * bend);
@@ -881,10 +896,13 @@ export function rooftopScene(canvas, hd, models) {
       a.neck.rotation.z += s * (0.13 * concern - 0.095 * joy);
       a.body.rotation.x += 0.095 * angry - 0.12 * shock;
       if(route){
-        a.root.position.z=route.z;
+        const race = step+u;
+        const lead = .63*sin(race*pi*.8)*(1-E(race,4.52,4.96));
+        a.root.position.z=route.z+s*lead;
+        a.root.position.x+=s*(.38+.18*sin(race*pi))*(1-E(race,4.7,5.1));
         a.root.position.y=route.y+route.lift+Math.abs(dance)*.1;
         a.root.rotation.y=step===5 ? Math.PI*(1-E(u,0,.32)) - s*.22 : Math.PI;
-        a.shadow.position.set(x,route.y+.036,route.z);
+        a.shadow.position.set(a.root.position.x,route.y+.036,a.root.position.z);
         a.shadow.visible=visible && route.lift<1.75;
         a.shadow.material.opacity=.8-.3*route.lift;
       }
@@ -1061,6 +1079,11 @@ export function rooftopScene(canvas, hd, models) {
               arm.rotation.z) *
             reach;
           arm.position.y += reach * (high ? 0.02 : -0.155);
+        }
+        if(route && step<5) {
+          const air=route.lift/2.4;
+          a.arms[j].rotation.x+=q*.58*sin(u*2*pi);
+          a.arms[j].rotation.z+=q*1.18*air;
         }
         a.legs[j].position.y = 1.21 - 0.84 * down;
         a.legs[j].rotation.x =
@@ -1360,21 +1383,42 @@ export function rooftopScene(canvas, hd, models) {
         single === undefined ? 54 : 46,
       );
     }
+    // Track the challenge in world space. Cuts follow takeoff, impact and payoff.
+    const landing = activeRound && cue?.action==="jump" ?
+      Math.sin(28*(u-.8))*Math.exp(-16*Math.max(0,u-.8))*Number(u>.8) : 0;
     if(route){
       const {y,z,lift}=route;
-      const h=y+2+lift*.45;
-      const sign=step%2 ? 1 : -1;
-      if(step===5) cam([1.3-2*u,h+1.7,z+10-u],[0,h,z],56);
-      else if(step===2) cam([6,h+5,z+9],[0,h,z],56);
-      else cam([sign*(1.25-.8*u),h+5.9,z+9.6],[0,h,z-1.2],56);
+      const h=y+2+lift*.53+.23*landing;
+      const target=[0,h,z-.95];
+      if(step===5) cam([1.6-2.6*push,h+1.6,z+10.6-2.45*push],[0,h+.2,z],56);
+      else if(step===2) cam([4.4,h+6,z+10],target,57,-.05*sin(pi*u));
+      else if(step===1) cam([.5,h+3.4,z-11.7],[0,h+.15,z],55);
+      else if(step===3) cam([-2+4*push,h+10,z+6],target,55);
+      else cam([1.8-2.4*push,h+6.25,z+10.5-.9*push],target,56+4*lift/2.4);
     }else if(activeRound){
-      const wide=step===0 || step===3 || step>=4;
-      const drift=step%2 ? -1 : 1;
-      const h=wide ? 2.4 : 2.1;
-      const x=wide ? 0 : cue?.actor===1 ? .7 : -.7;
-      const hop=cue?.action==="jump" ? .6*sin(u*pi) : 0;
-      cam([drift*(wide?1.6:3)*(1-.5*push),h+(wide?3.6:1.3)+hop,wide?11.3-push:9.1],
-        [x,h+hop,-.55],wide?54:52);
+      const drift=step%2?-1:1;
+      const hop=cue?.action==="jump"?.68*sin(u*pi):0;
+      const h=2.28+hop+.17*landing;
+      const focus=cue?.actor===1?boy:girl;
+      const impact=["camp","dock","garden","pet","factory","hotel","mystery"].includes(place);
+      if(step===1 && cue?.actor!==2 && !["town","camp","pet"].includes(place)){
+        const x=focus.root.position.x;
+        const face=focus.neck.getWorldPosition(new T.Vector3());
+        cam([x*.3,face.y+1.1,6.8-push],[x,face.y+.24,0],46);
+      } else if(place==="town" && (step===2||step===4)){
+        cam([drift*3.7,1.4+u,11.5],[0,2.35,0],56,.045*sin(u*pi));
+      } else if(step===3 && impact){
+        cam([.7-1.4*push,6.9,11.6-1.25*push],[0,h,-1.5],55);
+      } else if(step===5 && ["hotel","mystery"].includes(place)){
+        cam([0,5.3,11.5-2*push],[0,2.5,-2],58);
+      } else if(step===5){
+        const close=cue?.action==="hug";
+        cam([-2.2+3.2*push,h+1.45,11.7-(close?4:1.5)*push],[0,h,0],54);
+      } else {
+        const angle=impact?.65:2.1;
+        cam([drift*angle*(1-1.6*push),h+(step===2?5.3:2.3),12.7-1.4*push],
+          [0,h,-.55],54,landing*.025);
+      }
     }
     if (mood === "Title") {
       ctx.fillStyle = "#09081b";

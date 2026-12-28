@@ -776,7 +776,7 @@ export default function Studio() {
           attached = true;
           return { ...r, draw: (t) => r.draw(t, item.film, track.lips) };
         },
-        24,
+        item.film.shots.some(shot => shot.world) ? 30 : 24,
         !!item.fullHD,
       );
     } finally {

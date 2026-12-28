@@ -179,32 +179,7 @@ export async function mix(f: Film, music?: Blob, level = 18) {
     return target;
   }
   let start = 0;
-  // Isolated one-shot game effects. Never feed the lip-sync envelope.
-  function effect(at: number, from: number, to: number, length: number, volume: number) {
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(from, at);
-    oscillator.frequency.exponentialRampToValueAtTime(to, at + length);
-    gain.gain.setValueAtTime(0, at);
-    gain.gain.linearRampToValueAtTime(volume, at + .008);
-    gain.gain.exponentialRampToValueAtTime(.0001, at + length);
-    oscillator.connect(gain).connect(ctx.destination);
-    oscillator.start(at);
-    oscillator.stop(at + length);
-  }
   for (const [index, shot] of f.shots.entries()) {
-    if (shot.world && shot.roundStep !== undefined && f.volume > 0) {
-      const at = (p:number) => start + shot.seconds * p;
-      const scale = Math.min(1,f.volume / 100);
-      if (shot.blocking?.action === "jump") {
-        effect(at(.14), 215, 775, .19, .084*scale);
-        effect(at(.8), 148, 41, .16, .135*scale);
-      }
-      if (shot.blocking?.action === "give") effect(at(.58),1100,530,.11,.08*scale);
-      if (shot.roundStep===3) effect(at(.02),75,285,.27,.09*scale);
-      if (shot.roundStep===5) effect(at(.03),480,1490,.34,.105*scale);
-    }
     if (shot.voice || shot.sample !== undefined) {
       const offset = shot.voice ? 0 : (shot.sample ?? 0);
       const buffer = shot.voice
@@ -278,9 +253,111 @@ export async function mix(f: Film, music?: Blob, level = 18) {
   }
   if (music) play(await decode(music), 0, 0, start, level);
   const out = await ctx.startRendering();
+  gameEffects(out, f);
   for (let i = 0; i < 2; i++) {
     const a = out.getChannelData(i);
     for (let j = 0; j < a.length; j++) a[j] = ceiling(a[j]);
   }
   return { lips, file: wave(out) };
+}
+
+
+// Render directly into the stereo mix, after voice analysis and before the
+// peak ceiling. Seeds depend on the cut, so repeated exports sound identical.
+export function gameEffects(buffer: AudioBuffer, film: Film) {
+  if (!(film.volume > 0) || !film.shots.some(s => s.world)) return;
+  const hz = buffer.sampleRate;
+  const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+  let elapsed = 0;
+  for (const [index, shot] of film.shots.entries()) {
+    const start = elapsed;
+    elapsed += shot.seconds;
+    const { world, roundStep: step, blocking } = shot;
+    if (!world) continue;
+    const level = Math.min(1, film.volume / 100) * (shot.speaker === "Text" ? 1 : .68);
+    let seed = 31279 + index * 1543 + world.charCodeAt(0);
+    const side = blocking?.actor === 0 ? -.32 : blocking?.actor === 1 ? .32 : 0;
+
+    // Blend a sliding resonant impact with filtered air. Fast attacks give
+    // hard surfaces a click, slower attacks create a moving rush of air.
+    function burst(p: number, seconds: number, hz0: number, hz1: number,
+      grit: number, gain: number, pan = side, endPan = pan, soft = false) {
+      const offset = Math.round((start + p * shot.seconds) * hz);
+      const n = Math.min(Math.round(seconds * hz), left.length - offset);
+      let phase = 0, low = 0;
+      for (let i = 0; i < n; ++i) {
+        const t = i / n;
+        const env = soft ? Math.sin(Math.PI * t) ** 2 :
+          Math.min(1, i / (.002 * hz)) * (1 - t) ** 4;
+        const freq = hz0 + (hz1 - hz0) * (soft ? t : 1 - (1 - t) ** 4);
+        phase += 2 * Math.PI * freq / hz;
+        seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+        const noise = seed / 2147483648 - 1;
+        low += (noise - low) * Math.min(.85, .09 + freq / 2200);
+        const sample = gain * level * env *
+          ((1 - grit) * Math.sin(phase) + grit * (1.65 * low + .18 * noise));
+        const position = pan + (endPan - pan) * t;
+        left[offset + i] += sample * (1 - .65 * position);
+        right[offset + i] += sample * (1 + .65 * position);
+      }
+    }
+    const action = blocking?.action;
+    if (action === "jump") {
+      burst(.12,.28,260,790,.78,.112,side,-side,true);
+      burst(.8,.23,222,54,.26,.25);
+      burst(.81,.105,1650,320,.96,.13);
+    } else if (action === "give" || action === "find") {
+      burst(action === "give" ? .55 : .33,.14,1700,580,.4,.128);
+    } else if (action === "run") {
+      for(let j=0;j<6;j++) burst(.08+j*.15,.11,215,73,.47,.148,j%2 ? .2 : -.2);
+    }
+    if (step === undefined) continue;
+    switch(world) {
+      case "tower":
+        if (step === 4) burst(.6,.38,140,610,.62,.14,0,0,true);
+        break;
+      case "town":
+      case "island":
+        if (step === (world === "town" ? 2 : 1) || step === 4) {
+          const direction = step === 4 && world === "town" ? 1 : -1;
+          const vehicle = world === "town";
+          burst(vehicle ? .18 : .28,shot.seconds*(vehicle ? .58 : .4),
+            vehicle ? 202 : 870,vehicle ? 83 : 235,.7,.2,direction,-direction,true);
+        }
+        break;
+      case "camp":
+        for (let j=0;j<4;j++) burst(.09+j*.22,.08,1100+j*330,215,.96,step===2 ? .025 : .086,j%2 ? .3 : -.3);
+        if(step===3) burst(.02,.72,245,910,.98,.18,0,0,true);
+        break;
+      case "garden":
+        if(step===2 || step===3) for(let j=0;j<4;j++)
+          burst(.04+j*.22,.19,250+j*42,1150,.21,.13,j%2 ? .4 : -.4);
+        break;
+      case "pet":
+        if(step===2) for(let j=0;j<3;j++) burst(.54+j*.16,.11,2200,267,.94,.2);
+        if(step===3) for(const d of [-1,1]) burst(.02+d*.02,.33,384,1530+d*240,.2,.18,0,d*.65,true);
+        break;
+      case "hotel":
+      case "mystery":
+        if(step===4) {
+          burst(0,.86,94,208,.69,.165,0,0,true);
+          burst(.53,.27,215,57,.48,.25);
+        }
+        break;
+      case "dock":
+        if(step===2 || step===3) burst(.03,.64,525,1850,.99,.145,-.35,.35,true);
+        break;
+      case "runway":
+        if(step<5) burst(.6,.12,2450,710,.91,.18,step%2 ? .47 : -.47);
+        break;
+      case "factory":
+        for(let j=0;j<=step;j++) burst((j+.2)/(step+1),.115,380,92,.52,.13,j%2 ? .35 : -.35);
+        break;
+      case "arena":
+        burst(.01,.2,835,111,.34,.19,step%2?-.58:.58);
+        burst(.15,shot.seconds*.7,290,540,.8,.104,step%2?-.7:.7,step%2 ? .7 : -.7,true);
+        break;
+    }
+    if(step===5) burst(.06,.44,540,1560,.31,.116,0,0,true);
+  }
 }

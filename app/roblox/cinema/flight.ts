@@ -1,3 +1,4 @@
+import { formation, rabbit } from "./pursuit";
 import { sky, travelEase, turbulence, bloom } from "./panorama";
 import type { Art } from "./art-schema";
 type C = CanvasRenderingContext2D;
@@ -260,48 +261,61 @@ export function flight(c: C, a: Art, t: number, u: number) {
   const boost = cut === "boost",
     escape = cut === "escape",
     side = cut === "bank";
-  const x = 180 + sin(t * 2.1) * 44,
-    y = 412 + 18 * sin(t * 3) - (escape ? pan * 230 : 0);
-  c.translate(x, y);
-  c.save();
-  c.globalCompositeOperation = "lighter";
-  for (const d of [-1, 1]) {
-    const trail = c.createLinearGradient(0, 0, 0, 204);
-    trail.addColorStop(0, "#34d5ff99");
-    trail.addColorStop(1, "#196cff00");
-    c.beginPath();
-    for (let j = 0; j <= 22; j++) {
-      const dt = j * 0.019;
-      c.lineTo(
-        44 * sin((t - dt) * 2.1) -
-          44 * sin(t * 2.1) +
-          d * (9 + j * 0.56) +
-          turn * 40,
-        28 + j * 9,
-      );
+  if (a.pursuit) {
+    const group = formation(a, t, u);
+    for (const f of group.fleet) {
+      c.save();
+      c.translate(f.x, f.y);
+      c.scale(f.size, f.size);
+      ship(c, { ...a, accent: "#59edff" }, t, f.bank * 0.4, -0.56, f.bank);
+      c.restore();
     }
-    c.strokeStyle = trail;
-    c.lineWidth = boost ? 6 : 2;
-    c.stroke();
+    const b = group.rabbit;
+    rabbit(c, t, a.accent, b.x, b.y, b.size);
+  } else {
+    const x = 180 + sin(t * 2.1) * 44,
+      y = 412 + 18 * sin(t * 3) - (escape ? pan * 230 : 0);
+    c.translate(x, y);
+    c.save();
+    c.globalCompositeOperation = "lighter";
+    for (const d of [-1, 1]) {
+      const trail = c.createLinearGradient(0, 0, 0, 204);
+      trail.addColorStop(0, "#34d5ff99");
+      trail.addColorStop(1, "#196cff00");
+      c.beginPath();
+      for (let j = 0; j <= 22; j++) {
+        const dt = j * 0.019;
+        c.lineTo(
+          44 * sin((t - dt) * 2.1) -
+            44 * sin(t * 2.1) +
+            d * (9 + j * 0.56) +
+            turn * 40,
+          28 + j * 9,
+        );
+      }
+      c.strokeStyle = trail;
+      c.lineWidth = boost ? 6 : 2;
+      c.stroke();
+    }
+    c.restore();
+    const size = escape
+      ? 1.15 - 0.98 * pan
+      : side
+        ? 1.35 - 0.42 * pan
+        : boost
+          ? 0.93 - 0.28 * pan
+          : 0.65 + 0.25 * pan;
+    c.scale(size, size);
+    ship(
+      c,
+      a,
+      t,
+      side ? 1.07 - 0.89 * pan : turn * 0.57,
+      escape ? -0.64 : -0.34 - 0.14 * sin(t),
+      turn + (side ? sin(u * PI) * 1.2 : 0),
+    );
+    c.restore();
   }
-  c.restore();
-  const size = escape
-    ? 1.15 - 0.98 * pan
-    : side
-      ? 1.35 - 0.42 * pan
-      : boost
-        ? 0.93 - 0.28 * pan
-        : 0.65 + 0.25 * pan;
-  c.scale(size, size);
-  ship(
-    c,
-    a,
-    t,
-    side ? 1.07 - 0.89 * pan : turn * 0.57,
-    escape ? -0.64 : -0.34 - 0.14 * sin(t),
-    turn + (side ? sin(u * PI) * 1.2 : 0),
-  );
-  c.restore();
   if (boost || escape) {
     c.save();
     c.translate(180, 300);

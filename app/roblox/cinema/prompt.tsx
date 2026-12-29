@@ -1,6 +1,7 @@
 import { SceneBoard, restoreScenario } from "./scene-board";
 import { scenarios, assemble, type Scenario } from "./scenarios";
-import { levels, round, gameBrief } from "./worlds";
+import { gamePlan, stagePrompt } from "./prompt-direction";
+import { levels } from "./worlds";
 import { perform, missedCall, reunion } from "./performance";
 import { directorPrompt, parseProduction } from "./production";
 import { useEffect, useState } from "react";
@@ -9,11 +10,12 @@ import { direct, writeEpisode, browserWriter } from "./director";
 import { PromptLimit, type Outline } from "./outline";
 import { MAX_SHOTS, filmSchema } from "./script";
 export function Prompt({
-  text, type, series,
+  text, type, series, advanced=false,
   names,
   accept,
   disabled,
 }: {
+  advanced?: boolean;
   series: string;
   text: string;
   type: (value:string)=>void;
@@ -71,12 +73,14 @@ export function Prompt({
     change(next);
   }
   async function generate() {
+    if (busy || disabled || (mode !== "director" && !text.trim())) return;
+    const submit = (plan:Outline) => accept(mode==="auto"?stagePrompt(plan,text):plan,text.trim());
     const ai = mode === "cloud";
     fail("");
     wait(true);
     try {
-      if (chosen || (mode==="auto" && !text.trim())) {
-        const selection=chosen ?? restoreScenario(scenarios[Math.floor(Math.random()*scenarios.length)],series);
+      if (chosen) {
+        const selection=chosen;
         change(selection.title);
         await accept(assemble(selection),selection.title);
         return;
@@ -112,27 +116,12 @@ export function Prompt({
         return;
       }
       if (!ai) {
-        const game = mode === "auto" && gameBrief(text, names);
-        if (game) {
-          const {level, script} = game;
-          const plan = script ? perform(direct(script, names), script) : round(level, quiet.test(text));
-          for (const shot of plan.shots) shot.world = level.id;
-          if (script && !quiet.test(text) && !plan.shots.some(s=>s.speaker !== "Text") && !/^[ ]*caption:/im.test(script)) {
-            const call = plan.shots.find(s => s.stageOnly);
-            if(call){
-              call.line=level.calls[0];
-              call.speaker=(call.blocking?.solo ?? call.blocking?.actor)===1 ? "Right" : "Left";
-              call.stageOnly=false;
-              call.pace="quick";
-            }
-          }
-          await accept(plan, text.trim());
-          return;
-        }
+        const game = mode === "auto" && gamePlan(text, names);
+        if(game) return await submit(game);
         const episode = mode === "auto" && !quiet.test(text) &&
           (missedCall(text.trim(), names) ?? reunion(text.trim(), names));
         if (episode) {
-          await accept(episode, text.trim());
+          await submit(episode);
           return;
         }
         const writer = browserWriter();
@@ -163,12 +152,11 @@ export function Prompt({
             }
           }
           setWriting(false);
-          await accept(mode === "auto" ? perform(plan, text) : plan, text.trim());
+          await submit(mode === "auto" ? perform(plan, text) : plan);
           return;
         }
-        await accept(
+        await submit(
           mode === "auto" ? perform(story(text.trim(), names), text) : direct(text.trim(), names),
-          text.trim(),
         );
         return;
       }
@@ -207,7 +195,7 @@ export function Prompt({
   }
   return (
     <div className="briefbox">
-      {mode==="auto" && <div className="story-picks">
+      {advanced && mode==="auto" && <div className="story-picks">
         {scenarios.map((s,i)=><button type="button" key={s.title} disabled={busy}
           aria-pressed={chosen?.title===s.title} onClick={()=>{
             if(text.trim() && !chosen && !levels.some(l=>l.name===text) && !confirm("Replace the current idea with this story?")) return;
@@ -218,9 +206,10 @@ export function Prompt({
         <SceneBoard key={chosen.title} initial={chosen} series={series} names={names} disabled={busy} change={setBoard}/>
         <button type="button" disabled={busy} onClick={()=>change("")}>Write a different idea</button>
       </> : <label>
-        {mode==="auto" ? "Your idea (optional)" : "Your idea"}
+        What happens in your video?
         <textarea
-          rows={3}
+          rows={5}
+          onKeyDown={e=>{if(e.key==="Enter" && (e.ctrlKey||e.metaKey)){e.preventDefault();void generate()}}}
           disabled={busy}
           maxLength={1200}
           value={text}
@@ -228,7 +217,7 @@ export function Prompt({
           placeholder={names.join(" and ") + " race through an obby."}
         />
       </label>}
-      {mode==="auto" && !chosen && <div className="idea-picks">
+      {advanced && mode==="auto" && !chosen && <div className="idea-picks">
         {Object.entries({"Gem Rush":"Gem Rush","Lava Rush":"Lava Rush","Sky Sprint":"Obby race","Hatch Plaza":"Pet hatch","Room Zero":"Escape"}).map(([name,label])=>(
           <button key={name} type="button" disabled={busy} aria-pressed={text.split("\n")[0]===name}
             onClick={()=>pick(name)}>{label}</button>
@@ -238,7 +227,7 @@ export function Prompt({
         className="primary"
         type="button"
         disabled={
-          disabled || busy || (mode === "director" ? !imported : mode!=="auto" && !text.trim())
+          disabled || busy || (mode === "director" ? !imported : !text.trim())
         }
         onClick={() => generate()}
       >
@@ -246,11 +235,11 @@ export function Prompt({
           ? "Writing episode…"
           : busy
             ? "Creating video…"
-            : mode==="auto" && !text.trim() ? "Make a surprise story →" : "Create video →"}
+            : "Create video →"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {chosen ? <small>Clean client export · Full HD · captions and effects · no music or watermark</small> : mode==="auto" && <small>Voices, captions and music are automatic. Use Wi-Fi for the first voice download.</small>}
-      {mode === "auto" && !chosen && (
+      {chosen ? <small>Clean client export · Full HD · captions and effects · no music or watermark</small> : mode==="auto" && <small>Your video will open in preview with voices, captions and music.</small>}
+      {advanced && mode === "auto" && !chosen && (
         <details className="episode-tools">
           <summary>Browse all {levels.length} game worlds</summary>
           <p>Tap a world to set the first line. Add your script below it or leave it to play the challenge.</p>
@@ -277,7 +266,7 @@ export function Prompt({
         </div>
       )}
 
-      <details className="episode-tools">
+      {advanced && <details className="episode-tools">
         <summary>
           {mode === "auto" ? "Writing tools" : "Writing tools · " + mode}
         </summary>
@@ -426,7 +415,7 @@ ${names[1]} says, “Every word.”`}</pre>
             with their name and a colon.
           </p>
         </details>
-      </details>
+      </details>}
     </div>
   );
 }

@@ -1,9 +1,11 @@
-# ROB Studio
+# Folio
 
-Run npm ci and npm run dev with Node 22 or later. Use npm test and npm run build before deployment.
+Install with npm ci on Node 24. Run npm run dev, npm test, npm run lint and npm run build. Open over HTTPS or localhost.
 
-Enter a personal fal inference key in Connect fal. It is kept in React state and relayed by the Next.js route on each request. Do not configure logging of request headers. No environment key or shared balance is used. Only Generate starts a billable job. Price estimates use the published silent rate of USD 0.07/s as of the rebuild. Verify pricing before use.
+A story becomes a validated drawing and shot list. Use the brief with a chat subscription and paste the JSON back, paste a saved plan directly, or supply a Gemini API key for direct planning. Only direct planning sends the brief to Google and it may incur charges. Artwork quality and factual accuracy require review. Sample is an original cartoon interpretation of the 1932 Emu War, with fictional visual jokes.
 
-The entire prompt goes to Kling 2.6 Pro through fal. Output is silent. Prompt drafts and one pending job are saved locally. Completed files use IndexedDB where possible. Download important videos before clearing storage. Avoid simultaneous generations in multiple tabs. If submission is interrupted before an ID is returned, inspect fal history before retrying. Forgetting a request does not cancel billing.
+The renderer uses Canvas, projected ground coordinates, flat vector actors and four procedural environments. No generated JavaScript runs. No Blender or paid video endpoint. See app/plan.mjs for the drawing contract. Background reading includes the 2.5D workflow by treyscalez and Histórias em Código by paullabs. No third-party engine or artwork copied.
 
-The former studio remains in Git history at e7a19bc. New storage keys leave its browser data untouched. This version does not open legacy projects.
+Check the cue stills, adjust staging, watch the preview, then export. Attach voice and a licensed soundtrack under shot adjustments. Narration timing is estimated from signal energy. Supply word starts for precise sync. No speech synthesis. The browser caches JPEG frames by scene in IndexedDB. Restart export to reuse completed frames and re-encode. Clear frames to release disk space. Save the story JSON before starting a new film. Audio must be reattached after a reload.
+
+Requires WebCodecs AVC encoding for MP4, adequate RAM and free browser storage. Keep the tab active. AAC fallback uses @mediabunny/aac-encoder. Test the draft before committing to a long render.

@@ -1,7 +1,7 @@
 import "./style.css";
 export const metadata = {
-  title: "ROB Studio",
-  description: "Generate a video from your own direction.",
+  title: "Folio • Cartoon studio",
+  description: "Direct and render a vertical short on this device.",
 };
 export default function Layout({ children }) {
   return (

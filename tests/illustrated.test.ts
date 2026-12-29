@@ -40,3 +40,24 @@ test("prompt changes subject, environment and ordered movement without stock dia
   );
   assert.throws(() => draw("A helicopter circles a castle"));
 });
+test("flight preview and export have the same ordered environments, camera cues and duration", () => {
+  const t =
+    "A red starfighter chases through a neon city, then banks through a canyon, then boosts into space, then escapes past a planet.";
+  const p = draw(t);
+  assert.deepEqual(p, draw(t));
+  assert.deepEqual(
+    p.shots.map((s) => s.illustration?.flight),
+    ["chase", "bank", "boost", "escape"],
+  );
+  assert.deepEqual(
+    p.shots.map((s) => s.illustration?.scene),
+    ["city", "dunes", "space", "space"],
+  );
+  assert.equal(
+    p.shots.reduce((n, s) => n + s.seconds, 0),
+    16,
+  );
+  assert.deepEqual(filmSchema.parse(JSON.parse(JSON.stringify(p))), p);
+  assert.throws(() => draw("A starfighter flies for 65 seconds"));
+  assert.equal(draw("A rocket rises").shots[0].illustration?.flight, undefined);
+});

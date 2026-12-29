@@ -229,7 +229,7 @@ export function Prompt({
           maxLength={1200}
           value={text}
           onChange={(e) => change(e.target.value)}
-          placeholder="A red fox runs through a snowy forest, then jumps."
+          placeholder="A starfighter chases through a neon city, then banks over a canyon, then boosts into space."
         />
       </label>}
       {advanced && mode==="auto" && !chosen && <div className="idea-picks">
@@ -238,7 +238,7 @@ export function Prompt({
             onClick={()=>pick(name)}>{label}</button>
         ))}
       </div>}
-      {original && (typeof sketch==="string"?<p role="status">{sketch}</p>:sketch?<LiveSketch plan={sketch}/>:<small>Try a fox, rabbit, cat, robot, whale, rocket or people. Ask for Roblox style to use the block characters.</small>)}
+      {original && !busy && (typeof sketch==="string"?<p role="status">{sketch}</p>:sketch?<LiveSketch plan={sketch}/>:<small>Try a starfighter, fox, rabbit, cat, robot, whale, rocket or people. Ask for Roblox style to use the block characters.</small>)}
       {!original && !advanced && <small>Roblox style · block characters</small>}
       <button
         className="primary"

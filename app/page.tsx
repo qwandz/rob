@@ -59,6 +59,7 @@ import { artwork } from "./branding";
 import { findAssets, type AssetIndex } from "./roblox/cinema/search";
 import { cover } from "./roblox/cinema/art";
 import { mix } from "./roblox/cinema/audio";
+import { paint } from "./roblox/cinema/paint";
 import { rooftopScene } from "./roblox/cinema/rooftop";
 import { encode } from "./roblox/export";
 import {
@@ -795,7 +796,8 @@ export default function Studio() {
     proof = false,
   ) {
     await loadCaptions();
-    const assets = await loadStage(item.stage);
+    const illustrated = item.film.shots.every(s=>s.illustration);
+    const assets = await loadStage(illustrated ? undefined : item.stage);
     let attached = false;
     try {
       return await encode(
@@ -804,6 +806,17 @@ export default function Studio() {
         ctrl.signal,
         G,
         (c) => {
+          if(illustrated){
+            const scale=item.fullHD?3:2;
+            c.width=360*scale;
+            c.height=640*scale;
+            const ctx=c.getContext("2d",{willReadFrequently:true})!;
+            ctx.scale(scale,scale);
+            return {draw(t:number){
+              const {shot,progress}=locate(item.film.shots,t);
+              paint(ctx,shot,t,progress,item.film.captionStyle);
+            },lost:()=>ctx.isContextLost?.()??false,dispose(){}};
+          }
           const r = rooftopScene(c, item.fullHD ? 1080 : true, item.cast);
           r.attach(assets);
           if(item.film.shots[0]?.ink) r.draw(0,item.film,track.lips);

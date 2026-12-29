@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { illustrate, blockStyle } from "../app/roblox/cinema/illustrated";
+import { filmSchema } from "../app/roblox/cinema/script";
+const draw = (text: string) => illustrate(text, ["Mia", "Eli"]);
+test("only an explicit style request selects block characters", () => {
+  for (const s of [
+    "Mia and Eli race through an obby.",
+    "not Roblox",
+    "no Roblox",
+    "non-Roblox",
+    'Mia says "Roblox"',
+  ])
+    assert.equal(blockStyle(s), false);
+  assert.equal(blockStyle("Roblox style: Mia runs"), true);
+  const plan = draw("Mia and Eli race through an obby.");
+  assert.ok(
+    plan.shots.every((s) => s.illustration?.course && !s.world && !s.line),
+  );
+});
+test("prompt changes subject, environment and ordered movement without stock dialogue", () => {
+  const fox = draw("A red fox runs through a snowy forest, then jumps.");
+  assert.deepEqual(
+    fox.shots.map((s) => s.blocking?.action),
+    ["run", "jump"],
+  );
+  assert.equal(fox.shots[0].illustration?.scene, "woods");
+  assert.equal(fox.shots[0].atmosphere, "Snow");
+  const whale = draw("A blue whale swims underwater then dives.");
+  assert.deepEqual(
+    whale.shots.map((s) => s.illustration?.motion),
+    ["fly", "dive"],
+  );
+  assert.ok(
+    whale.shots.every((s) => s.illustration?.scene === "sea" && !s.line),
+  );
+  assert.deepEqual(
+    filmSchema.parse(JSON.parse(JSON.stringify(whale))).shots,
+    JSON.parse(JSON.stringify(whale.shots)),
+  );
+  assert.throws(() => draw("A helicopter circles a castle"));
+});

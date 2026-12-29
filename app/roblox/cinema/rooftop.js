@@ -1,3 +1,4 @@
+import {paint} from "./paint";
 import { atmosphere } from "./atmosphere";
 import { drawInk } from "./ink";
 import { buildVisitor } from "./visitor";
@@ -614,6 +615,7 @@ export function rooftopScene(canvas, hd, models) {
       canvas.style.width=wide?"100%":"";
     }
     if(wide) return drawInk(ctx,shot,t,u,film.captionStyle);
+    if(shot.illustration) return paint(ctx,shot,t,u,film.captionStyle);
     const cue = shot.blocking;
     if (shot.visitor && !visitor) visitor = buildVisitor(S,group,box,orb);
     visitor?.(shot.visitor,index===film.shots.length-1?"reveal":"pursuit",u,t);

@@ -24,6 +24,9 @@ const aliases: Record<string, Art["cast"][number]> = {
   bunny: "rabbit",
   kitten: "cat",
   spaceship: "rocket",
+  starship: "rocket",
+  spacecraft: "rocket",
+  starfighter: "rocket",
   astronaut: "robot",
   bot: "robot",
   woman: "girl",
@@ -91,6 +94,75 @@ export function illustrate(text: string, names: string[]): Outline {
       : cast[0] === "robot"
         ? "#5bdcd6"
         : "#ff7446");
+  if (
+    cast.length === 1 &&
+    cast[0] === "rocket" &&
+    /\b(starship|starfighter|spacecraft|spaceship|chase|hyperspace|warp|boost)\b/.test(
+      raw,
+    ) &&
+    !/[“"]/.test(text)
+  ) {
+    const requested = Number(
+      raw.match(/\b(\d+)\s*(?:s\b|seconds?)/)?.[1] ?? 16,
+    );
+    if (requested < 2 || requested > 60)
+      throw new PromptLimit("Choose a flight from 2 to 60 seconds.");
+    const cues = raw
+      .split(/\b(?:then|next)\b|[.;\n]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    const count = Math.max(
+      Math.ceil(requested / 8),
+      cues.length,
+      Math.min(4, requested),
+    );
+    if (count > 40 || count > requested)
+      throw new PromptLimit(
+        "Allow at least a second for each shot, up to 40 shots.",
+      );
+    let scene = environment(cues[0] ?? "") ?? "space";
+    const shots = Array.from({ length: count }, (_, i): Shot => {
+      const cue = cues[i] ?? "";
+      scene = environment(cue) ?? scene;
+      const flight: Art["flight"] = /escape|vanish|climb/.test(cue)
+        ? "escape"
+        : /boost|warp|hyperspace/.test(cue)
+          ? "boost"
+          : /bank|turn|roll/.test(cue)
+            ? "bank"
+            : /chase|follow/.test(cue)
+              ? "chase"
+              : i === count - 1
+                ? "escape"
+                : i % 3 === 1
+                  ? "bank"
+                  : i % 3 === 2
+                    ? "boost"
+                    : "chase";
+      const illustration: Art = {
+        cast,
+        scene,
+        accent,
+        seed,
+        tint: scene === "dunes" ? "gold" : "night",
+        motion: "fly",
+        flight,
+      };
+      return {
+        illustration,
+        camera: "Track",
+        mood: "Talk",
+        seconds:
+          (Math.floor(((i + 1) * requested * 100) / count) -
+            Math.floor((i * requested * 100) / count)) /
+          100,
+        line: "",
+        stageOnly: true,
+        speaker: "Text",
+      };
+    });
+    return stagePrompt({ title: "Beyond the rings", shots }, text);
+  }
   const script = text.replace(/"[^"]*"|“[^”]*”|\b(?:and then|then)\b/gi, (m) =>
     /^["“]/.test(m) ? m : ". ",
   );

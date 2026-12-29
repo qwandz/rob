@@ -1,3 +1,5 @@
+import { flight } from "./flight";
+import { sky as drawSky, grade, ridges, travelEase } from "./panorama";
 import type { Art } from "./art-schema";
 import type { Film, Shot } from "./script";
 import { atmosphere } from "./atmosphere";
@@ -21,6 +23,15 @@ export function paint(
   style: Film["captionStyle"],
 ) {
   const a = s.illustration!;
+  if (a.flight) {
+    c.save();
+    flight(c, a, time, u);
+    grade(c, time);
+    atmosphere(c, s.atmosphere, time, 360, 640);
+    captions(c, s, u, style, false);
+    c.restore();
+    return;
+  }
   const { scene, seed, cast, motion } = a;
   const sea = scene === "sea",
     space = scene === "space";
@@ -64,6 +75,7 @@ export function paint(
   c.save();
   c.fillStyle = fade(0, 540, sky, mid, haze);
   c.fillRect(0, 0, 360, 640);
+  if (space || (!sea && a.tint === "night")) drawSky(c, a, time);
   const speed = a.course
     ? 86
     : s.blocking?.action === "run" || motion === "fly"
@@ -114,47 +126,49 @@ export function paint(
     if (i % 11 === 0) glow(x, y, 6 + 4 * sin(i + time * 2), "#fff8d999");
   }
   if (!space) {
-    for (let l = 0; l < 3; l++) {
-      const scale = 1 + l * 0.75;
-      const offset = drift * (l + 1) * 0.27;
-      const pitch = scene === "city" ? 44 : scene === "woods" ? 61 : 133;
-      c.fillStyle = dark;
-      c.globalAlpha = 0.19 + l * 0.21;
-      for (
-        let j = Math.floor(offset / pitch) - 2;
-        j < (offset + 360) / pitch + 2;
-        j++
-      ) {
-        const x = j * pitch - offset,
-          y = 384 + l * 50 - rand(j + 17 * l) * 145;
-        c.save();
-        c.translate(x, y);
-        if (scene === "city") {
-          c.fillStyle = dark;
-          c.fillRect(0, 0, 45, 520);
-          c.fillRect(10, -10, 20, 11);
-          for (let k = 0; k < 42; k++)
-            if (rand(j * 77 + k) > 0.54) {
-              c.fillStyle = k % 2 ? "#ffcb84" : "#8affff";
-              c.fillRect(5 + (k % 4) * 10, 9 + Math.floor(k / 4) * 13, 5, 7);
-            }
-        } else if (scene === "woods") {
-          c.scale(scale, scale);
-          path(
-            "M0 0L-24 53L-12 48L-37 82L-19 78L-45 115L-4 108L-4 350H4V108L45 115L19 78L37 82L12 48L24 53Z",
-            dark,
-          );
-        } else if (scene === "dunes" || sea) {
-          oval(0, 126, 184, 114, dark, 0.25 * sin(j));
-          c.fillStyle = dark;
-          c.fillRect(-90, 130, 190, 380);
-        } else {
-          path("M-155 190L-58 79L0 0L120 149L164 211V490H-155Z", dark);
-          path("M-58 79L0 0L60 75L20 54L4 69L-10 47Z", "#fff6df");
+    if (scene === "mountains" || scene === "dunes") ridges(c, a, time, drift);
+    else
+      for (let l = 0; l < 3; l++) {
+        const scale = 1 + l * 0.75;
+        const offset = drift * (l + 1) * 0.27;
+        const pitch = scene === "city" ? 44 : scene === "woods" ? 61 : 133;
+        c.fillStyle = dark;
+        c.globalAlpha = 0.19 + l * 0.21;
+        for (
+          let j = Math.floor(offset / pitch) - 2;
+          j < (offset + 360) / pitch + 2;
+          j++
+        ) {
+          const x = j * pitch - offset,
+            y = 384 + l * 50 - rand(j + 17 * l) * 145;
+          c.save();
+          c.translate(x, y);
+          if (scene === "city") {
+            c.fillStyle = dark;
+            c.fillRect(0, 0, 45, 520);
+            c.fillRect(10, -10, 20, 11);
+            for (let k = 0; k < 42; k++)
+              if (rand(j * 77 + k) > 0.54) {
+                c.fillStyle = k % 2 ? "#ffcb84" : "#8affff";
+                c.fillRect(5 + (k % 4) * 10, 9 + Math.floor(k / 4) * 13, 5, 7);
+              }
+          } else if (scene === "woods") {
+            c.scale(scale, scale);
+            path(
+              "M0 0L-24 53L-12 48L-37 82L-19 78L-45 115L-4 108L-4 350H4V108L45 115L19 78L37 82L12 48L24 53Z",
+              dark,
+            );
+          } else if (sea) {
+            oval(0, 126, 184, 114, dark, 0.25 * sin(j));
+            c.fillStyle = dark;
+            c.fillRect(-90, 130, 190, 380);
+          } else {
+            path("M-155 190L-58 79L0 0L120 149L164 211V490H-155Z", dark);
+            path("M-58 79L0 0L60 75L20 54L4 69L-10 47Z", "#fff6df");
+          }
+          c.restore();
         }
-        c.restore();
       }
-    }
     c.globalAlpha = 1;
     c.fillStyle = fade(461, 640, sea ? "#086883" : dark, "#080f2b");
     c.fillRect(0, 461, 360, 190);
@@ -182,7 +196,10 @@ export function paint(
   const jump = s.blocking?.action === "jump";
   const run = s.blocking?.action === "run";
   const close = s.camera === "Left" || s.camera === "Right";
-  const zoom = close && !a.course ? 1.37 + 0.08 * u : 1 + 0.065 * u;
+  const zoom =
+    close && !a.course
+      ? 1.26 + 0.25 * travelEase(u)
+      : 1 + 0.095 * travelEase(u);
   const focus =
     cast.length === 1
       ? 180
@@ -404,6 +421,7 @@ export function paint(
       );
     else glow(x, y, 8 + rand(i) * 12, "#ffd37c33");
   }
+  grade(c, time);
   atmosphere(c, s.atmosphere, time, 360, 640);
   captions(c, s, u, style, false);
   c.restore();

@@ -10,6 +10,7 @@ export const subjects = [
   "cat",
 ] as const;
 export const illustration = z.object({
+  flight: z.enum(["chase", "bank", "boost", "escape"]).optional(),
   course: z.boolean().optional(),
   scene: z.enum(["woods", "city", "space", "sea", "dunes", "mountains"]),
   cast: z.array(z.enum(subjects)).min(1).max(2),

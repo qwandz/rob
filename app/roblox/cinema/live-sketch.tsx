@@ -37,11 +37,15 @@ export function LiveSketch({ plan }: { plan: Outline }) {
         ref={ref}
         width={540}
         height={960}
-        style={{ width: 153, borderRadius: 14 }}
+        style={{ width: 200, maxWidth: "100%", borderRadius: 14 }}
         aria-label="Live animated preview"
       />
       <div>
-        <b>Illustrated animation</b>
+        <b>
+          {plan.shots[0].illustration?.flight
+            ? "3D flight"
+            : "Illustrated animation"}
+        </b>
         <p>
           {plan.shots.length} shots · {total(plan.shots)}s
         </p>

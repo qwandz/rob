@@ -1,3 +1,4 @@
+import {illustration} from "./art-schema";
 import { motion } from "./ink-motion";
 import { maps } from "./worlds";
 import { places } from "./locations";
@@ -73,6 +74,7 @@ export const beat = z.object({
     .optional(),
   sceneStart: z.boolean().optional(),
   visitor: z.enum(["dragon", "ghost"]).optional(),
+  illustration: illustration.optional(),
   atmosphere: z.enum(["Rain","Snow","Embers","Fireflies"]).optional(),
   tracks:motion.optional(),
   setting: z.enum(["Forest", "Neon", "Canyon"]).optional(),

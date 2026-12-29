@@ -4,7 +4,9 @@ import { gamePlan, stagePrompt } from "./prompt-direction";
 import { levels } from "./worlds";
 import { perform, missedCall, reunion } from "./performance";
 import { directorPrompt, parseProduction } from "./production";
-import { useEffect, useState } from "react";
+import {LiveSketch} from "./live-sketch";
+import {blockStyle,illustrate} from "./illustrated";
+import { useMemo, useEffect, useState } from "react";
 import { story, quiet } from "./story";
 import { direct, writeEpisode, browserWriter } from "./director";
 import { PromptLimit, type Outline } from "./outline";
@@ -56,10 +58,18 @@ export function Prompt({
     } catch (e) {
       problem = e instanceof Error ? e.message : "Invalid plan";
     }
-  const base=mode==="auto" ? scenarios.find(s=>s.title.toLowerCase()===text.trim().toLowerCase()) : undefined;
+  const [selectedPreset,setPreset]=useState(false);
+  const original=mode==="auto"&&!blockStyle(text)&&!selectedPreset;
+  const sketch=useMemo(()=>{
+    if(!original||!text.trim())return;
+    try {return illustrate(text.trim(),names)}
+    catch(e){return e instanceof PromptLimit?e.message:"Try a shorter description."}
+  },[original,text,names]);
+  const base=!original && mode==="auto" ? scenarios.find(s=>s.title.toLowerCase()===text.trim().toLowerCase()) : undefined;
   const chosen=base ? (board?.title===base.title ? board : restoreScenario(base,series)) : undefined;
   const request = directorPrompt(text, names);
-  function change(value: string) {
+  function change(value: string, preset=false) {
+    setPreset(preset);
     type(value.slice(0,1200));
     mark(false);
 
@@ -70,7 +80,7 @@ export function Prompt({
     const body = levels.some(l=>l.name===head) ? rest.join("\n") : text;
     const next = head===name ? body : name + (body ? "\n"+body : "");
     if(next.length>1200){fail("Shorten your idea before adding a world.");return;}
-    change(next);
+    change(next,true);
   }
   async function generate() {
     if (busy || disabled || (mode !== "director" && !text.trim())) return;
@@ -79,9 +89,14 @@ export function Prompt({
     fail("");
     wait(true);
     try {
+      if(original){
+        if(!sketch||typeof sketch==="string")return;
+        await accept(sketch,text.trim())
+        return
+      }
       if (chosen) {
         const selection=chosen;
-        change(selection.title);
+        change(selection.title,true);
         await accept(assemble(selection),selection.title);
         return;
       }
@@ -199,7 +214,7 @@ export function Prompt({
         {scenarios.map((s,i)=><button type="button" key={s.title} disabled={busy}
           aria-pressed={chosen?.title===s.title} onClick={()=>{
             if(text.trim() && !chosen && !levels.some(l=>l.name===text) && !confirm("Replace the current idea with this story?")) return;
-            change(s.title); setBoard(restoreScenario(s,series));
+            change(s.title,true); setBoard(restoreScenario(s,series));
           }}><b>{s.title}</b><span>{s.hook}</span></button>)}
       </div>}
       {chosen ? <>
@@ -214,7 +229,7 @@ export function Prompt({
           maxLength={1200}
           value={text}
           onChange={(e) => change(e.target.value)}
-          placeholder={names.join(" and ") + " race through an obby."}
+          placeholder="A red fox runs through a snowy forest, then jumps."
         />
       </label>}
       {advanced && mode==="auto" && !chosen && <div className="idea-picks">
@@ -223,11 +238,13 @@ export function Prompt({
             onClick={()=>pick(name)}>{label}</button>
         ))}
       </div>}
+      {original && (typeof sketch==="string"?<p role="status">{sketch}</p>:sketch?<LiveSketch plan={sketch}/>:<small>Try a fox, rabbit, cat, robot, whale, rocket or people. Ask for Roblox style to use the block characters.</small>)}
+      {!original && !advanced && <small>Roblox style · block characters</small>}
       <button
         className="primary"
         type="button"
         disabled={
-          disabled || busy || (mode === "director" ? !imported : !text.trim())
+          disabled || busy || typeof sketch==="string" || (mode === "director" ? !imported : !text.trim())
         }
         onClick={() => generate()}
       >
@@ -238,7 +255,7 @@ export function Prompt({
             : "Create video →"}
       </button>
       {error && <p role="alert">{error}</p>}
-      {chosen ? <small>Clean client export · Full HD · captions and effects · no music or watermark</small> : mode==="auto" && <small>Your video will open in preview with voices, captions and music.</small>}
+      {chosen ? <small>Clean client export · Full HD · captions and effects · no music or watermark</small> : mode==="auto" && <small>{original?'Put spoken lines in quotes. Leave them out for a visual story.':'Voices, captions and music are automatic.'}</small>}
       {advanced && mode === "auto" && !chosen && (
         <details className="episode-tools">
           <summary>Browse all {levels.length} game worlds</summary>

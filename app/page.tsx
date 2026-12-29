@@ -937,7 +937,7 @@ export default function Studio() {
         !quiet.test(item.prompt || "") &&
         !/^\s*caption:/im.test(item.prompt || "") &&
         !item.film.shots.some((s) => s.voice || s.sample !== undefined);
-      if (missing || noSpeech) {
+      if (missing || (noSpeech && !item.film.shots.every(s=>s.illustration))) {
         D(item);
         B(!saved);
         H(0);
@@ -1712,7 +1712,7 @@ export default function Studio() {
                     <span className="shot-copy">{s.line || s.camera}</span>
                   </button>
                 ))}
-                <button onClick={() => insert(shots[0]?.ink ? nextShot(shot) : blank().shots[0])}>
+                <button onClick={() => insert(shots[0]?.ink ? nextShot(shot) : {...blank().shots[0],illustration:shot.illustration})}>
                   ＋ New shot
                 </button>
                 <button onClick={() => go("Actions")}>Browse actions</button>

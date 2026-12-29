@@ -90,6 +90,15 @@ export function fitDialogue(
   const padded = Math.min(data.length, end + Math.round(hz * 0.045));
   const needed = Math.max(0, padded - frames);
   if (needed <= earliest) return data.subarray(needed, needed + frames);
+  // For a tight untimed take, spend optional room tone before rejecting
+  // the edit. Keep both 4 ms mixer fades outside detected speech.
+  const fade = Math.ceil(hz * 0.004);
+  const latestStart = first - fade;
+  const requiredStart = end + fade - frames;
+  if (canShift && requiredStart <= latestStart && end + fade <= data.length) {
+    const shift = Math.max(requiredStart, earliest);
+    return data.subarray(shift, shift + frames);
+  }
   const duration = Math.ceil(((padded - earliest) * 100) / hz) / 100;
   throw Error(
     "Shot " +

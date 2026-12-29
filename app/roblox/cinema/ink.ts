@@ -1,3 +1,4 @@
+import { atmosphere } from "./atmosphere";
 import { performanceAt, momentum, effects } from "./ink-performance";
 import { sample, fresh, lens } from "./ink-motion";
 import { insert, impact as impactFrame } from "./ink-angles";
@@ -196,6 +197,7 @@ export function drawInk(
   const acting = tracks ? performanceAt(tracks, u, s.seconds) : undefined;
   if (tracks) Object.assign(cam, lens(sample(tracks.Camera, u * 100)));
   if (insert(c, s, t, u)) {
+    atmosphere(c,s.atmosphere,t,1280,720);
     if (style !== "clean" || s.speaker === "Text")
       lettering(c, s, u, style === "classic" || style === "clean");
     c.restore();
@@ -272,7 +274,6 @@ export function drawInk(
   frame();
   if (!hit) backdrop(c, s, scroll, t, false);
   c.restore();
-  if (!tracks && (style === "pulse" || !style)) lettering(c, s, u, false);
   c.save();
   frame();
   c.translate(9 * kick * Math.sin(dt * 65), 7 * kick * Math.sin(dt * 48));
@@ -563,8 +564,9 @@ export function drawInk(
     border.addColorStop(1, "#04041e94");
     c.fillStyle = border;
     c.fillRect(0, 0, 1280, 720);
-    if (!style || style === "pulse") lettering(c, s, u, false);
   }
+  atmosphere(c,s.atmosphere,t,1280,720);
+  if (!style || style === "pulse") lettering(c,s,u,false);
   if (style === "classic" || (style === "clean" && s.speaker === "Text"))
     lettering(c, s, u, true);
   c.restore();

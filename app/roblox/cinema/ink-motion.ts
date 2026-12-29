@@ -99,6 +99,7 @@ export function nextShot(s: Shot): Shot {
     ink: "free",
     tracks,
     setting: s.setting,
+    atmosphere:s.atmosphere,
     hero: s.hero,
     mount: s.mount,
     amber: s.amber,

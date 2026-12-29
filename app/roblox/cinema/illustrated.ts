@@ -23,6 +23,12 @@ function environment(t: string): Art["scene"] | undefined {
 const aliases: Record<string, Art["cast"][number]> = {
   bunny: "rabbit",
   kitten: "cat",
+  ships: "rocket",
+  ship: "rocket",
+  starships: "rocket",
+  spaceships: "rocket",
+  starfighters: "rocket",
+  rockets: "rocket",
   spaceship: "rocket",
   starship: "rocket",
   spacecraft: "rocket",
@@ -94,16 +100,39 @@ export function illustrate(text: string, names: string[]): Outline {
       : cast[0] === "robot"
         ? "#5bdcd6"
         : "#ff7446");
-  if (
-    cast.length === 1 &&
-    cast[0] === "rocket" &&
-    /\b(starship|starfighter|spacecraft|spaceship|chase|hyperspace|warp|boost)\b/.test(
+  const shipWord =
+    /\b(?:starships?|starfighters?|spaceships?|spacecraft|ships?|rockets?)\b/;
+  const rabbitWord = /\b(?:rabbit|bunny)\b/;
+  const chase =
+    /\b(?:chas(?:e|es|ing|ed)|pursu(?:e|es|ing|ed)|hunt(?:s|ing)?|follow(?:s|ing)?)\b/;
+  const pursuit =
+    cast.includes("rocket") && cast.includes("rabbit") && chase.test(raw);
+  const ships =
+    /\b(?:two|2)\s+(?:starships|ships|spaceships|starfighters|rockets)\b/.test(
       raw,
-    ) &&
+    )
+      ? 2
+      : /\b(?:starships|ships|spaceships|starfighters|rockets|fleet|squadron)\b/.test(
+            raw,
+          )
+        ? 3
+        : 1;
+  const passive = /\b(?:chased|pursued|hunted|followed) by\b/.test(raw);
+  const hunter =
+    raw.search(rabbitWord) < raw.search(shipWord) !== passive
+      ? "rabbit"
+      : "rocket";
+  if (
+    (pursuit ||
+      (cast.length === 1 &&
+        cast[0] === "rocket" &&
+        /\b(starships?|starfighters?|spacecraft|spaceships?|chase|hyperspace|warp|boost)\b/.test(
+          raw,
+        ))) &&
     !/[“"]/.test(text)
   ) {
     const requested = Number(
-      raw.match(/\b(\d+)\s*(?:s\b|seconds?)/)?.[1] ?? 16,
+      raw.match(/\b(\d+)\s*(?:s\b|seconds?)/)?.[1] ?? (pursuit ? 8 : 16),
     );
     if (requested < 2 || requested > 60)
       throw new PromptLimit("Choose a flight from 2 to 60 seconds.");
@@ -147,6 +176,12 @@ export function illustrate(text: string, names: string[]): Outline {
         tint: scene === "dunes" ? "gold" : "night",
         motion: "fly",
         flight,
+        ...(pursuit
+          ? {
+              pursuit: { hunter, ships },
+              accent: /\b(?:blood|crimson)\b/.test(raw) ? "#ca0937" : accent,
+            }
+          : {}),
       };
       return {
         illustration,
@@ -161,7 +196,10 @@ export function illustrate(text: string, names: string[]): Outline {
         speaker: "Text",
       };
     });
-    return stagePrompt({ title: "Beyond the rings", shots }, text);
+    return stagePrompt(
+      { title: pursuit ? "Orbital pursuit" : "Beyond the rings", shots },
+      text,
+    );
   }
   const script = text.replace(/"[^"]*"|“[^”]*”|\b(?:and then|then)\b/gi, (m) =>
     /^["“]/.test(m) ? m : ". ",

@@ -10,6 +10,12 @@ export const subjects = [
   "cat",
 ] as const;
 export const illustration = z.object({
+  pursuit: z
+    .object({
+      ships: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      hunter: z.enum(["rabbit", "rocket"]),
+    })
+    .optional(),
   flight: z.enum(["chase", "bank", "boost", "escape"]).optional(),
   course: z.boolean().optional(),
   scene: z.enum(["woods", "city", "space", "sea", "dunes", "mountains"]),

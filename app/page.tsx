@@ -358,6 +358,7 @@ export default function Studio() {
   }>();
   const [ideas, setIdeas] = useState<Record<string,string>>({});
   const [linkMode, link] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [guided, guide] = useState(true);
   const [draft, D] = useState<Draft>(),
     [films, F] = useState<Draft[]>([]),
@@ -910,7 +911,7 @@ export default function Studio() {
       stage("Preparing your scenes…");
       await checkpoint();
       ctrl.signal.throwIfAborted();
-      const missing =
+      let missing =
         item.reference || !quiet.test(item.prompt || "")
           ? await voiceShots(
               item.film.shots,
@@ -921,6 +922,12 @@ export default function Studio() {
               fitSpeech,
             )
           : 0;
+      // Keep the simple prompt flow usable when the neural voice download fails.
+      // voiceShots only fills missing takes, preserving recorded and timed speech.
+      const compactFallback = missing > 0 && neural && !item.reference && !advanced;
+      if (compactFallback) {
+        missing = await voiceShots(item.film.shots, ctrl.signal, stage, false);
+      }
       stage("Adding sound…");
       item.song = await soundtrack(item.prompt || "", item.song, ctrl.signal, item.film.shots);
       ctrl.signal.throwIfAborted();
@@ -967,7 +974,7 @@ export default function Studio() {
       go("Preview");
       M(
         saved && stored
-          ? "Draft and video saved in this browser."
+          ? (compactFallback ? "Used built-in voices for missing lines. " : "") + "Draft and video saved in this browser."
           : "Storage incomplete. Download the video before leaving.",
       );
     } catch (e) {
@@ -1053,6 +1060,7 @@ export default function Studio() {
     s.toLowerCase().includes(query.trim().toLowerCase());
   function fresh(seriesName = selectedSeries) {
     selectSeries(seriesName);
+    setAdvanced(false);
     link(false);
     guide(true);
 
@@ -1473,11 +1481,11 @@ export default function Studio() {
         )}
         <div className="nav-bottom">
           <button onClick={()=>go("All")}>Asset library</button>
-          <small>OTHER TOOLS</small>
+          <details><summary>Other tools</summary>
           <a href="/roblox">Action studio ↗</a>
           <a href="/roblox/series">Action series ↗</a>
           <a href="/classic">Classic ↗</a>
-          <a href="/tools">Tools ↗</a>
+          <a href="/tools">Tools ↗</a></details>
           <p>
             Local workspace
             <br />
@@ -1578,7 +1586,7 @@ export default function Studio() {
                                 : "Set up your episode."}
                 </p>
               </div>
-              {tab !== "New episode" && tab !== "Preview" && (
+              {tab !== "New episode" && tab !== "Preview" && tab !== "Home" && (
                 <button
                   className="primary"
                   disabled={!ready}
@@ -2613,11 +2621,11 @@ export default function Studio() {
                     Download video
                   </button>
                   {finished.item.film.shots.some(s=>s.storyCut) && <button onClick={()=>void reviewCopy(finished.item)}>Download watermarked review copy</button>}
-                  <button onClick={()=>fresh(finished.item.series)}>Create another video</button>
+                  <button onClick={()=>fresh(finished.item.series)}>New video</button>
                   {finished.item.prompt && !finished.item.reference && <button onClick={()=>{
                     setIdeas(old=>({...old,[finished.item.series]:finished.item.prompt || ""}));
                     fresh(finished.item.series);
-                  }}>Change idea and try again</button>}
+                  }}>Revise prompt</button>}
                   <details className="episode-tools">
                     <summary>Edit and export options</summary>
                   <Finish item={finished.item} video />
@@ -2654,6 +2662,15 @@ export default function Studio() {
             )}
             {tab === "Home" && (
               <>
+                <div className="assetform new-episode"><Prompt
+                          series={selectedSeries}
+                          key={selectedSeries}
+                          text={ideas[selectedSeries] ?? ""}
+                          type={value=>setIdeas(old=>({...old,[selectedSeries]:value}))}
+                          names={(previous ?? pilot).film.names}
+                          disabled={!ready || saving}
+                          accept={begin}
+                        /></div>
                 <div
                   className="hero"
                   style={{
@@ -2910,9 +2927,9 @@ export default function Studio() {
                           key={selectedSeries}
                         />
                       ) : (
-                        <Prompt
+                        <Prompt advanced={advanced}
                           series={selectedSeries}
-                          key={selectedSeries}
+                          key={selectedSeries+String(advanced)}
                           text={ideas[selectedSeries] ?? ""}
                           type={value=>setIdeas(old=>({...old,[selectedSeries]:value}))}
                           names={(previous ?? pilot).film.names}
@@ -2922,6 +2939,8 @@ export default function Studio() {
                       )}
                     </div>
                   )}
+                  {guided && !linkMode && <button className="text-button prompt-tools" type="button" aria-expanded={advanced} onClick={()=>setAdvanced(!advanced)}>{advanced?"Back to simple prompt":"More tools"}</button>}
+                  {(advanced || !guided || linkMode) && <>
                   {guided && !linkMode && (
                     <TrendsPanel disabled={!ready || saving}
                       start={(plan, brief, edit) => void begin(plan, brief, undefined, edit ? "edit" : "video")} />
@@ -2974,6 +2993,7 @@ export default function Studio() {
                       </button>
                     </div>
                   </details>
+                  </>}
                   {!guided && (
                     <>
                       {" "}

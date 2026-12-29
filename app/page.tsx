@@ -810,7 +810,7 @@ export default function Studio() {
             const scale=item.fullHD?3:2;
             c.width=360*scale;
             c.height=640*scale;
-            const ctx=c.getContext("2d")!;
+            const ctx=c.getContext("2d",{willReadFrequently:true})!;
             ctx.scale(scale,scale);
             return {draw(t:number){
               const {shot,progress}=locate(item.film.shots,t);

@@ -238,7 +238,7 @@ export function Prompt({
             onClick={()=>pick(name)}>{label}</button>
         ))}
       </div>}
-      {original && (typeof sketch==="string"?<p role="status">{sketch}</p>:sketch?<LiveSketch plan={sketch}/>:<small>Try a starfighter, fox, rabbit, cat, robot, whale, rocket or people. Ask for Roblox style to use the block characters.</small>)}
+      {original && !busy && (typeof sketch==="string"?<p role="status">{sketch}</p>:sketch?<LiveSketch plan={sketch}/>:<small>Try a starfighter, fox, rabbit, cat, robot, whale, rocket or people. Ask for Roblox style to use the block characters.</small>)}
       {!original && !advanced && <small>Roblox style · block characters</small>}
       <button
         className="primary"

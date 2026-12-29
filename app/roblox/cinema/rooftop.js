@@ -1,3 +1,4 @@
+import { atmosphere } from "./atmosphere";
 import { drawInk } from "./ink";
 import { buildVisitor } from "./visitor";
 import { stunt } from "./stunts";
@@ -1697,6 +1698,7 @@ export function rooftopScene(canvas, hd, models) {
       ctx.restore();
     }
     // Reserve one caption lane per shot so a moving hand never flips it mid-line.
+    atmosphere(ctx,shot.atmosphere,t,360,640);
     captions(ctx, shot, u, film.captionStyle, Boolean(item));
   }
   return {

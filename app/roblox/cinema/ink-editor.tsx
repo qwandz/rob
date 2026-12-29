@@ -1,3 +1,4 @@
+import { frame, modes, stunt, stunts } from "./direction";
 import { useState, useEffect, useRef } from "react";
 import { beat, type Shot } from "./script";
 import {
@@ -97,6 +98,42 @@ export function InkEditor({
   return (
     <section>
       <h3>Ink director</h3>
+      {free && (
+        <details open>
+          <summary>Choreography</summary>
+          <p>
+            Replace actor and camera keys for this shot. Undo restores your
+            timing.
+          </p>
+          <div className="format-grid">
+            {stunts.map((name) => (
+              <button
+                type="button"
+                key={name}
+                onClick={() => {
+                  play(false);
+                  seek(0);
+                  patch({ tracks: stunt(name) });
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <p>Reframe existing movement · replaces camera keys only</p>
+          <div className="format-grid">
+            {modes.map((mode) => (
+              <button
+                type="button"
+                key={mode}
+                onClick={() => change(frame(m, mode))}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {choice(
         "Action",
         shot.ink ?? "free",

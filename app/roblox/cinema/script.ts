@@ -73,6 +73,7 @@ export const beat = z.object({
     .optional(),
   sceneStart: z.boolean().optional(),
   visitor: z.enum(["dragon", "ghost"]).optional(),
+  atmosphere: z.enum(["Rain","Snow","Embers","Fireflies"]).optional(),
   tracks:motion.optional(),
   setting: z.enum(["Forest", "Neon", "Canyon"]).optional(),
   hero: z.enum(["Courier", "Hare", "Bot"]).optional(),

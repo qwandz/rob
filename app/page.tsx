@@ -1,4 +1,5 @@
 "use client";
+import { CutReview } from "./roblox/cinema/cut-review";
 import { TrendsPanel } from "./roblox/cinema/trends-panel";
 import { InkEditor } from "./roblox/cinema/ink-editor";
 import { nextShot } from "./roblox/cinema/ink-motion";
@@ -1930,6 +1931,7 @@ export default function Studio() {
                       </details>
                     )}
                     <h2>Shot {index + 1}</h2>
+                    <CutReview shots={shots} index={index} apply={arrange} select={i=>jump(total(shots.slice(0,i)))}/>
                     <SceneList shots={shots} index={index} sky={f.sky}
                       locked={saving || busy !== undefined} apply={arrange}
                       select={i => { jump(total(shots.slice(0, i))); setAssetName(""); }} />

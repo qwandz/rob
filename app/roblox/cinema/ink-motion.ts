@@ -23,6 +23,7 @@ export const motion = z
     Lead: track,
     Companion: track,
     Camera: track,
+    link: z.enum(["Solar", "Electric"]).optional(),
     front: z.enum(["Lead", "Companion", "Auto"]).optional(),
     solo: z.enum(["Both", "Lead", "Companion"]),
     speed: z.number().min(-1800).max(1800),
@@ -209,5 +210,101 @@ export function freestyle(): Shot[] {
       key(m.Lead, at, { x: x - 9, y: y - 200 });
     }
   });
+  return shots;
+}
+
+export function lastCharge(): Shot[] {
+  const shots: Shot[] = [];
+  function cut(seconds: number, line: string, edit: (m: Motion) => void) {
+    const s = nextShot(
+      shots.at(-1) ?? {
+        hero: "Bot",
+        setting: "Neon",
+        mount: "Walker",
+        seconds: 2,
+        line: "",
+        camera: "Two shot",
+        speaker: "Text",
+        mood: "Talk",
+      },
+    );
+    s.line = line;
+    s.seconds = seconds;
+    edit(s.tracks!);
+    shots.push(s);
+  }
+  function key(a: Key[], at: number, patch: Partial<Key>) {
+    const k = { ...a[a.length - 1], ...patch, at };
+    if (at === 0) a[0] = k;
+    else a.push(k);
+  }
+  cut(1.7, "Battery: 1%", (m) => {
+    m.solo = "Lead";
+    m.speed = 780;
+    key(m.Lead, 0, { x: 333, pose: "run", curve: "Linear" });
+    key(m.Lead, 85, { x: 678, pose: "brace" });
+    key(m.Lead, 100, { x: 700 });
+    key(m.Camera, 0, { x: 365, y: 428, size: 2.42, angle: -5 });
+    key(m.Camera, 100, { x: 687, y: 458, size: 1.75, angle: 5 });
+  });
+  cut(1.5, "Seriously?", (m) => {
+    m.speed = 0;
+    m.solo = "Both";
+    key(m.Companion, 0, { x: 1560, pose: "run", curve: "Brake" });
+    key(m.Companion, 70, { x: 988, pose: "roar" });
+    key(m.Lead, 28, { pose: "jump", curve: "Brake" });
+    key(m.Lead, 55, { x: 438, y: 402, curve: "Accelerate" });
+    key(m.Lead, 85, { x: 306, y: 600, pose: "brace" });
+    key(m.Camera, 45, { x: 640, y: 360, size: 1, angle: 0 });
+  });
+  cut(1.2, "", (m) => {
+    key(m.Camera, 0, { size: 2.4, x: 908, y: 410, angle: -7 });
+    key(m.Camera, 100, { size: 3.1, x: 838, y: 435, angle: 0 });
+    key(m.Companion, 55, { pose: "idle" });
+  });
+  cut(1.8, "Last punch.", (m) => {
+    key(m.Camera, 0, { x: 327, y: 435, size: 2.8, angle: 3 });
+    key(m.Camera, 50, { x: 640, y: 360, size: 1, angle: 0 });
+    key(m.Camera, 76, { x: 730, y: 434, size: 1.8, angle: -7 });
+    key(m.Camera, 100, { size: 1.25, angle: 0 });
+    key(m.Lead, 0, { curve: "Accelerate" });
+    key(m.Lead, 36, { pose: "run", x: 360 });
+    key(m.Lead, 75, { x: 622, pose: "strike", curve: "Brake" });
+    key(m.Lead, 100, { x: 655, pose: "brace" });
+    key(m.Companion, 75, { pose: "hit", curve: "Brake" });
+    key(m.Companion, 100, { x: 1090, pose: "idle" });
+  });
+  cut(1.8, "Uh oh.", (m) => {
+    m.link = "Solar";
+    key(m.Lead, 0, { pose: "strike" });
+    key(m.Lead, 100, { x: 589, pose: "brace" });
+    key(m.Companion, 55, { pose: "roar" });
+    key(m.Camera, 0, { size: 1.6, x: 846, y: 420 });
+    key(m.Camera, 100, { size: 1.97, x: 787, y: 430, angle: 5 });
+  });
+  cut(2, "Wait... 100%?", (m) => {
+    m.link = "Electric";
+    key(m.Camera, 0, { size: 1.3, angle: -4 });
+    key(m.Camera, 73, { x: 700, y: 350, size: 1.42, angle: 3 });
+    key(m.Camera, 100, { x: 611, y: 405, size: 2.6, angle: 0 });
+    key(m.Lead, 0, { pose: "idle" });
+    key(m.Lead, 45, { pose: "jump", curve: "Brake" });
+    key(m.Lead, 65, { y: 493, curve: "Accelerate" });
+    key(m.Lead, 90, { y: 600, pose: "brace" });
+  });
+  cut(2.4, "You're a charger!", (m) => {
+    key(m.Camera, 0, { size: 1.2, x: 738, y: 410 });
+    key(m.Camera, 100, { size: 1.05, x: 649, y: 360 });
+    key(m.Companion, 0, { pose: "idle" });
+    key(m.Companion, 60, { x: 958 });
+    key(m.Lead, 12, { pose: "idle" });
+  });
+  cut(2.6, "Can I bring my phone?", (m) => {
+    key(m.Camera, 0, { size: 2.85, x: 609, y: 414, angle: -4 });
+    key(m.Camera, 100, { size: 3.3, angle: 0 });
+    key(m.Lead, 60, { pose: "brace" });
+    key(m.Lead, 88, { pose: "idle" });
+  });
+  shots[0].sceneStart = true;
   return shots;
 }

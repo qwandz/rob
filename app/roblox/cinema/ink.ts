@@ -1,3 +1,4 @@
+import { performanceAt, momentum, effects } from "./ink-performance";
 import { sample, fresh, lens } from "./ink-motion";
 import { insert, impact as impactFrame } from "./ink-angles";
 import { Easing } from "@tweenjs/tween.js";
@@ -26,8 +27,11 @@ function lettering(c: C, s: Shot, u: number, classic: boolean) {
   c.font = "900 112px Georgia,serif";
   const widths = page.map((w) => c.measureText(w).width + 36);
   const width = widths.reduce((a, b) => a + b, 0);
-  const factor = Math.min(1.35, 1140 / width);
-  c.translate(640, classic ? 640 : 126);
+  const factor =
+    s.ink === "free"
+      ? Math.min(0.94, 1030 / width)
+      : Math.min(1.35, 1140 / width);
+  c.translate(640, classic ? 640 : s.ink === "free" ? 85 : 126);
   c.scale(factor, factor);
   let x = -width / 2;
   page.forEach((w, i) => {
@@ -189,6 +193,7 @@ export function drawInk(
     cam = tracking(b, u, s.seconds, warm),
     phase = cam.phase;
   const tracks = b === "free" ? (s.tracks ?? fresh()) : undefined;
+  const acting = tracks ? performanceAt(tracks, u, s.seconds) : undefined;
   if (tracks) Object.assign(cam, lens(sample(tracks.Camera, u * 100)));
   if (insert(c, s, t, u)) {
     if (style !== "clean" || s.speaker === "Text")
@@ -236,6 +241,15 @@ export function drawInk(
               : 1150 * sec
       : 120 * ease(u);
   function frame() {
+    if (acting?.force) {
+      const f = acting.force;
+      c.translate(
+        640 + 10 * f * Math.sin(sec * 76),
+        360 + 7 * f * Math.cos(sec * 67),
+      );
+      c.scale(1 + 0.09 * f, 1 + 0.09 * f);
+      c.translate(-640, -360);
+    }
     const punch = b === "press" ? 1.1 : b === "counter" && warm ? 0.8 : 0;
     if (punch) {
       const power =
@@ -258,7 +272,7 @@ export function drawInk(
   frame();
   if (!hit) backdrop(c, s, scroll, t, false);
   c.restore();
-  if (style === "pulse" || !style) lettering(c, s, u, false);
+  if (!tracks && (style === "pulse" || !style)) lettering(c, s, u, false);
   c.save();
   frame();
   c.translate(9 * kick * Math.sin(dt * 65), 7 * kick * Math.sin(dt * 48));
@@ -311,6 +325,20 @@ export function drawInk(
         pose as Parameters<typeof runner>[2],
         s.hero === "Bot" ? "#395ea3" : warm ? "#098e96" : "#d12b35",
         s.hero,
+        acting
+          ? {
+              next: acting.to.pose as Parameters<typeof runner>[2],
+              mix: acting.blend,
+              time: t,
+              look:
+                tracks?.solo === "Both"
+                  ? Math.atan2(
+                      acting.from.y - sample(tracks.Companion, u * 100).y,
+                      480,
+                    )
+                  : 0,
+            }
+          : undefined,
       );
     c.restore();
   }
@@ -330,6 +358,7 @@ export function drawInk(
     f = false,
   ) => actor("cat", x, y, z, p, f);
   if (tracks) {
+    momentum(c, tracks, u, s.seconds);
     const layers = (["Companion", "Lead"] as const)
       .filter((name) => tracks.solo === "Both" || tracks.solo === name)
       .map((name) => ({ name, k: sample(tracks[name], u * 100) }))
@@ -350,6 +379,7 @@ export function drawInk(
         k.flip,
         (k.angle * Math.PI) / 180,
       );
+    if (acting) effects(c, tracks, u, s.seconds, acting);
   }
   if (b === "trap" || b === "press" || b === "release") {
     const open = b === "release" ? ease(u / 0.48) : 0;
@@ -526,6 +556,14 @@ export function drawInk(
       c.fill();
     }
     c.restore();
+  }
+  if (tracks) {
+    const border = c.createRadialGradient(640, 342, 270, 640, 342, 771);
+    border.addColorStop(0, "#06082000");
+    border.addColorStop(1, "#04041e94");
+    c.fillStyle = border;
+    c.fillRect(0, 0, 1280, 720);
+    if (!style || style === "pulse") lettering(c, s, u, false);
   }
   if (style === "classic" || (style === "clean" && s.speaker === "Text"))
     lettering(c, s, u, true);

@@ -64,30 +64,50 @@ export function runner(
   pose: Pose,
   color: string,
   hero: "Courier" | "Bot" | "Hare" = "Courier",
+  acting?: { next: Pose; mix: number; time: number; look: number },
 ) {
   const t = phase - Math.floor(phase),
     wave = t * Math.PI * 2;
   const run = pose === "run",
     idle = pose === "idle";
-  const near = run ? cycle(t) : keys[pose][0];
-  const far = run ? cycle((t + 0.5) % 1) : keys[pose][1];
+  const mix = acting?.mix ?? 0,
+    next = acting?.next ?? pose;
+  const blend = (a: number, b: number) => a + (b - a) * mix;
+  const joints = (side: 0 | 1): Angles => {
+    const current = (p: Pose) =>
+      p === "run" ? cycle((t + side * 0.5) % 1) : keys[p][side];
+    const a = current(pose),
+      b = current(next);
+    return a.map((v, i) => blend(v, b[i])) as Angles;
+  };
+  const near = joints(0),
+    far = joints(1);
+  const breath = Math.sin((acting?.time ?? t) * 4.3);
+  const blink = acting
+    ? acting.time % 3.17 > 3.04
+    : idle && t > 0.8 && t < 0.86;
   const rad = Math.PI / 180;
+  const leans = { idle: 3, run: 31, jump: 26, brace: 41, strike: 35 };
   const lean =
-    { idle: 3, run: 31, jump: 26, brace: 41, strike: 35 }[pose] +
-    (run ? 3 * Math.sin(2 * wave) : 2 * Math.sin(wave));
+    blend(leans[pose], leans[next]) +
+    (run ? 3 * Math.sin(2 * wave) : 2 * breath);
   const reach = (a: Angles) =>
     55 * Math.cos(a[0] * rad) +
     53 * Math.cos(a[1] * rad) +
     12 * Math.cos(a[2] * rad) +
     (a[2] > 0 ? 26 : -13) * Math.sin(a[2] * rad);
-  const base = run
-    ? Math.max(reach(near), reach(far), 99 - 10 * Math.sin(wave * 2))
-    : pose === "jump"
+  const height = (p: Pose) =>
+    p === "jump"
       ? 105
-      : Math.max(reach(near), reach(far));
+      : Math.max(
+          reach(near),
+          reach(far),
+          p === "run" ? 99 - 10 * Math.sin(wave * 2) : 0,
+        );
+  const base = blend(height(pose), height(next));
   const shoulderX = 64 * Math.sin(lean * rad),
     shoulderY = -64 * Math.cos(lean * rad);
-  const faceX = shoulderX + (idle ? 1 : 16),
+  const faceX = shoulderX + blend(idle ? 1 : 16, next === "idle" ? 1 : 16),
     faceY = shoulderY - 25;
   function paint(d: string, fill: string, w = 3, edge = ink) {
     const p = new Path2D(d);
@@ -212,7 +232,12 @@ export function runner(
   at(
     faceX,
     faceY,
-    (pose === "brace" ? -10 : idle ? -4 : 6) + 2 * Math.sin(wave),
+    blend(
+      pose === "brace" ? -10 : idle ? -4 : 6,
+      next === "brace" ? -10 : next === "idle" ? -4 : 6,
+    ) +
+      2 * breath -
+      26 * (acting?.look ?? 0),
   );
   if (hero !== "Courier") {
     if (hero === "Hare") {
@@ -228,8 +253,13 @@ export function runner(
         "M-39 24 Q-53 -38 -4 -42 Q39 -44 39 1 Q64 21 25 33 L-13 37Z",
         "#fff3e0",
       );
-      paint("M6 -15 Q26 -28 25 3 Q14 14 7 3Z", ink);
-      paint("M13 -12 L20 -13 L16 -6Z", rim, 0);
+      paint(
+        blink
+          ? "M6 1Q14 5 25 0L25 3Q13 10 6 1Z"
+          : "M6 -15 Q26 -28 25 3 Q14 14 7 3Z",
+        ink,
+      );
+      if (!blink) paint("M13 -12 L20 -13 L16 -6Z", rim, 0);
       paint("M36 6 L49 6 L43 12Z", "#ec6873", 2);
       paint("M-38 0 L-17 5 L-27 13Z", "#c8a0a3", 1);
     } else {
@@ -241,7 +271,17 @@ export function runner(
       );
       paint("M-28 -27 H47 V16 H-28Z", ink);
       for (const x of [-15, 23])
-        paint("M" + x + " -17h12v22h-12Z", "#7fffff", 1);
+        paint(
+          "M" +
+            x +
+            (blink
+              ? " -4h12v2h-12Z"
+              : pose === "strike"
+                ? " -10h15v9h-15Z"
+                : " -17h12v22h-12Z"),
+          "#7fffff",
+          1,
+        );
       paint("M-55 -14H-37V13H-55Z", "#677999");
     }
     c.restore();
@@ -265,7 +305,7 @@ export function runner(
   );
   paint("M-6 13 Q-7 -8 22 -23 Q43 -16 44 -4 L40 17 L26 29 L4 25Z", ink);
   paint("M-4 8 Q8 -13 25 -16 L36 -12 L23 -22 Q1 -14 -4 8Z", gold, 0);
-  const blink = idle && t > 0.8 && t < 0.86;
+
   if (!blink) {
     paint(
       pose === "jump"

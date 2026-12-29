@@ -313,6 +313,10 @@ export function gameEffects(buffer: AudioBuffer, film: Film) {
       };
       if(beat==="free"&&shot.tracks){
         const tracks=shot.tracks;
+        if(tracks.link&&tracks.solo==="Both"){
+          burst(0,shot.seconds,83,195,.46,.115,-.6,.6,true);
+          for(let i=0;i<shot.seconds*13;i++)burst(i/13/shot.seconds,.084,1380,123,.88,.08);
+        }
         for(const name of ["Lead","Companion"] as const){
           if(tracks.solo!=="Both"&&tracks.solo!==name)continue;
           const keys=tracks[name];

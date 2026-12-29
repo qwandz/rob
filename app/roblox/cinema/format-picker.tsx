@@ -1,4 +1,4 @@
-import { freestyle, nextShot } from "./ink-motion";
+import { lastCharge, freestyle, nextShot } from "./ink-motion";
 import { useState } from "react";
 import { formats, formatPlan, type Format } from "./formats";
 import { total, type Shot } from "./script";
@@ -39,6 +39,20 @@ export function FormatPicker({
   return (
     <details className="short-formats">
       <summary>Start with a Shorts format</summary>
+      <button
+        type="button"
+        className="primary"
+        disabled={disabled}
+        onClick={() =>
+          start(
+            { title: "Last charge", shots: lastCharge() },
+            "Ink adventure. No dialogue.",
+            true,
+          )
+        }
+      >
+        Ink · Last charge
+      </button>
       <div className="format-grid">
         <button
           type="button"

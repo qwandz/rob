@@ -226,6 +226,13 @@ export function InkEditor({
             ["Auto", "Lead", "Companion"],
             (v) => change({ front: v as Motion["front"] }),
           )}
+          {choice(
+            "Energy link",
+            m.link ?? "Off",
+            ["Off", "Solar", "Electric"],
+            (v) =>
+              change({ link: v === "Off" ? undefined : (v as Motion["link"]) }),
+          )}
           {choice("Visible", m.solo, ["Both", "Lead", "Companion"], (v) =>
             change({ solo: v as Motion["solo"] }),
           )}

@@ -6,10 +6,12 @@
     "build": "next build --webpack",
     "start": "next start",
     "test": "node --test tests/*.test.mjs",
-    "lint": "node --check app/api/video/provider.mjs && node --check app/api/video/route.js"
+    "lint": "node --check app/render.mjs && node --check app/plan.mjs"
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "^1.66.8",
     "idb-keyval": "6.3.0",
+    "mediabunny": "1.66.8",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"

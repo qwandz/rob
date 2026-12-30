@@ -1,0 +1,16 @@
+fastapi>=0.115,<1
+uvicorn[standard]
+pydantic>=2,<3
+python-multipart
+Pillow
+httpx
+diffusers>=0.38
+transformers>=5
+accelerate
+protobuf
+sentencepiece
+safetensors
+av
+imageio-ffmpeg
+einops
+torchsde

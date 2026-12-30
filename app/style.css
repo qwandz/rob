@@ -166,3 +166,17 @@ button:disabled {
     padding: 11px;
   }
 }
+a {
+  color: #ffc65e;
+}
+header a {
+  margin-left: auto;
+  text-decoration: none;
+}
+video {
+  display: block;
+  margin: 1em auto;
+  max-height: 62vh;
+  max-width: 100%;
+  border-radius: 18px;
+}

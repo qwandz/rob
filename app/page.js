@@ -188,6 +188,7 @@ export default function Page() {
       <header>
         <b>◒ Folio</b>
         <span>CARTOON STUDIO</span>
+        {!plan && <a href="/generate">AI film ↗</a>}
         {plan && (
           <button
             disabled={busy}

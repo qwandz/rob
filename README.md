@@ -1,4 +1,6 @@
 # Folio
+[Experimental self-hosted video generation](engine/README.md) lives at /generate. The rest of this guide describes the browser drawing studio.
+
 
 Install with npm ci on Node 24. Run npm run dev, npm test, npm run lint and npm run build. Open over HTTPS or localhost.
 

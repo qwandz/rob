@@ -6,3 +6,7 @@ node_modules/
 next-env.d.ts
 .vercel/
 public/ocr/
+
+__pycache__/
+productions/
+.venv/

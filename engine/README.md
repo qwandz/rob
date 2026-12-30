@@ -28,3 +28,14 @@ Use a trusted HTTPS reverse proxy to port 8090 with an upload limit of 13 MB and
 Open /generate, enter the HTTPS origin and worker token, describe a story and optionally upload a character reference you can use. The browser saves only the worker origin and latest job ID for this feature. Reenter the token after refreshing. Check last film retrieves progress and the result. Resume reuses completed scene images and clips after a failure or server restart. The server retains all project material under productions/<job> until you remove it. Stop monitoring does not stop inference.
 
 The worker stages stills using the shared cast, then generates five-second audiovisual clips and assembles them with FFmpeg. Output is upscaled from 576×1024 to 720×1280. Voice and identity can drift. Music is excluded. No Pollo calls. The automated test substitutes generated colour clips for model output, runs the actual HTTP handlers, normalization, assembly and decode, and checks runtime and resumption.
+
+## Modal alternative
+
+Use the Modal CLI (tested locally with 1.7.1) from the repository root. Confirm the current workspace and main environment. Set the workspace spend limit to zero and verify available compute credits in Usage & Billing before enabling any renders.
+
+1. Run `python -m engine.pair YOUR-WORKSPACE-SLUG` once. This creates a private pairing volume and a locked gateway secret. Keep folio.json private. It grants access to this studio worker only.
+2. Run `python -m modal deploy -m engine.cloud`. Check that the resulting gateway URL matches the origin in the connection file.
+3. Download folio.json from the folio-pairing volume and select it at /generate on a trusted device. Disconnect clears the local key. To revoke a copied file, rotate the worker secret and redeploy.
+4. Once the billing limits are verified, set FOLIO_ENABLE to 1 in folio-access while preserving FOLIO_TOKEN. Redeploy. Start with five seconds. Each render can request one A100-80GB for up to 30 minutes, plus startup, storage and CPU usage. The container can scale down after two seconds idle. This is not a spending guarantee. Watch the first run. No GPU is requested for status polling.
+
+The API uses a Modal Dict for job state. Project and weight volumes survive restarts. Delete unwanted data from Modal when finished. To suspend GPU submissions, restore FOLIO_ENABLE to 0 and redeploy. Stop existing jobs separately.

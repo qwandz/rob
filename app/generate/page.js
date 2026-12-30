@@ -1,4 +1,5 @@
 "use client";
+import { get, set, del } from "idb-keyval";
 import { useState, useRef, useEffect } from "react";
 export default function Studio() {
   const [url, U] = useState(""),
@@ -7,10 +8,55 @@ export default function Studio() {
     [busy, B] = useState(false),
     [message, M] = useState(""),
     [movie, V] = useState(""),
-    [seconds, S] = useState(45);
+    [seconds, S] = useState(5);
   const active = useRef(null);
+  const [paired, pair] = useState(false);
+  async function connect(file) {
+    if (!file) return;
+    try {
+      if (file.size > 2048) throw Error("Choose your Folio connection file.");
+      const { origin, key } = JSON.parse(await file.text());
+      if (
+        !/^https:\/\/[a-z0-9-]+--folio[.]modal[.]run$/.test(origin) ||
+        typeof key !== "string" ||
+        key.length < 32
+      )
+        throw Error("Invalid Folio connection file.");
+      const res = await fetch(origin + "/health", {
+        headers: { Authorization: "Bearer " + key },
+        redirect: "error",
+      });
+      if (!res.ok) throw Error("Could not verify this device.");
+      const { enabled } = await res.json();
+      await set("folio-pair", { origin, key });
+      if (url !== origin) {
+        J("");
+        localStorage.removeItem("gpu-job");
+      }
+      U(origin);
+      T(key);
+      pair(true);
+      M(
+        enabled
+          ? "Connected"
+          : "Connected · rendering locked until spending is checked",
+      );
+    } catch (e) {
+      M(e.message);
+    }
+  }
+
   useEffect(() => {
     U(localStorage.getItem("gpu-url") || "");
+    get("folio-pair")
+      .then((p) => {
+        if (p) {
+          U(p.origin);
+          T(p.key);
+          pair(true);
+        }
+      })
+      .catch(() => M("Device storage unavailable"));
     J(localStorage.getItem("gpu-job") || "");
     return () => active.current?.abort();
   }, []);
@@ -136,38 +182,73 @@ export default function Studio() {
                 onChange={(e) => S(Number(e.target.value) * 5)}
               />
             </label>
-            <details open={!token || !url}>
-              <summary>Connect your GPU worker</summary>
+            {paired ? (
               <p>
-                Send your story and image only to a worker you trust. Hosting
-                may cost money.{" "}
-                <a
-                  href="https://github.com/qwandz/rob/tree/main/engine"
-                  target="_blank"
-                  rel="noreferrer"
+                Private GPU · paired{" "}
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await del("folio-pair");
+                    pair(false);
+                    T("");
+                    U("");
+                    localStorage.removeItem("gpu-url");
+                    M("");
+                  }}
                 >
-                  Setup guide
-                </a>
+                  Disconnect
+                </button>
               </p>
-              <input
-                type="url"
-                required
-                placeholder="Worker URL"
-                aria-label="Worker URL"
-                value={url}
-                onChange={(e) => U(e.target.value)}
-              />
-              <input
-                type="password"
-                required
-                minLength={32}
-                placeholder="Worker token"
-                aria-label="Worker token"
-                value={token}
-                onChange={(e) => T(e.target.value)}
-              />
-            </details>
-            <button className="go">Generate film</button>
+            ) : (
+              <>
+                <label>
+                  Pair this device
+                  <input
+                    type="file"
+                    accept=".json"
+                    onChange={(e) => connect(e.target.files[0])}
+                  />
+                </label>
+                <p>
+                  Choose folio.json from your private Modal volume. Only pair a
+                  device you control. It remembers your access key.
+                </p>
+                <details>
+                  <summary>Manual worker settings</summary>
+                  <p>
+                    Send your story and image only to a worker you trust.
+                    Hosting may cost money.{" "}
+                    <a
+                      href="https://github.com/qwandz/rob/tree/main/engine"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Setup guide
+                    </a>
+                  </p>
+                  <input
+                    type="url"
+                    required
+                    placeholder="Worker URL"
+                    aria-label="Worker URL"
+                    value={url}
+                    onChange={(e) => U(e.target.value)}
+                  />
+                  <input
+                    type="password"
+                    required
+                    minLength={32}
+                    placeholder="Worker token"
+                    aria-label="Worker token"
+                    value={token}
+                    onChange={(e) => T(e.target.value)}
+                  />
+                </details>
+              </>
+            )}
+            <button className="go" disabled={!token || !url}>
+              Generate film
+            </button>
             {job && (
               <>
                 <button type="button" onClick={() => work(null, "check")}>
